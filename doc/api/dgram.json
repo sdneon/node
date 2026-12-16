@@ -21,7 +21,7 @@
             ],
             "changes": []
           },
-          "desc": "<ul>\n<li>Extends: <a href=\"events.html#class-eventemitter\"><code>&#x3C;EventEmitter></code></a></li>\n</ul>\n<p>Encapsulates the datagram functionality.</p>\n<p>New instances of <code>dgram.Socket</code> are created using <a href=\"#dgramcreatesocketoptions-callback\"><code>dgram.createSocket()</code></a>.\nThe <code>new</code> keyword is not to be used to create <code>dgram.Socket</code> instances.</p>",
+          "desc": "<ul>\n<li>Extends: <code class=\"type\"><a href=\"events.html#class-eventemitter\" class=\"type-link\">EventEmitter</a></code></li>\n</ul>\n<p>Encapsulates the datagram functionality.</p>\n<p>New instances of <code>dgram.Socket</code> are created using <a href=\"#dgramcreatesocketoptions-callback\"><code>dgram.createSocket()</code></a>.\nThe <code>new</code> keyword is not to be used to create <code>dgram.Socket</code> instances.</p>",
           "events": [
             {
               "textRaw": "Event: `'close'`",
@@ -270,7 +270,13 @@
                       "desc": "with no parameters. Called when binding is complete.",
                       "optional": true
                     }
-                  ]
+                  ],
+                  "return": {
+                    "textRaw": "Returns: {dgram.Socket} The socket itself.",
+                    "name": "return",
+                    "type": "dgram.Socket",
+                    "desc": "The socket itself."
+                  }
                 }
               ],
               "desc": "<p>For UDP sockets, causes the <code>dgram.Socket</code> to listen for datagram\nmessages on a named <code>port</code> and optional <code>address</code>. If <code>port</code> is not\nspecified or is <code>0</code>, the operating system will attempt to bind to a\nrandom port. If <code>address</code> is not specified, the operating system will\nattempt to listen on all addresses. Once binding is complete, a\n<code>'listening'</code> event is emitted and the optional <code>callback</code> function is\ncalled.</p>\n<p>Specifying both a <code>'listening'</code> event listener and passing a\n<code>callback</code> to the <code>socket.bind()</code> method is not harmful but not very\nuseful.</p>\n<p>A bound datagram socket keeps the Node.js process running to receive\ndatagram messages.</p>\n<p>If binding fails, an <code>'error'</code> event is generated. In rare cases (e.g.,\nattempting to bind with a closed socket), an <a href=\"errors.html#class-error\"><code>Error</code></a> may be thrown.</p>\n<p>Example of a UDP server listening on port 41234:</p>\n<pre><code class=\"language-mjs\">import dgram from 'node:dgram';\n\nconst server = dgram.createSocket('udp4');\n\nserver.on('error', (err) => {\n  console.error(`server error:\\n${err.stack}`);\n  server.close();\n});\n\nserver.on('message', (msg, rinfo) => {\n  console.log(`server got: ${msg} from ${rinfo.address}:${rinfo.port}`);\n});\n\nserver.on('listening', () => {\n  const address = server.address();\n  console.log(`server listening ${address.address}:${address.port}`);\n});\n\nserver.bind(41234);\n// Prints: server listening 0.0.0.0:41234\n</code></pre>\n<pre><code class=\"language-cjs\">const dgram = require('node:dgram');\nconst server = dgram.createSocket('udp4');\n\nserver.on('error', (err) => {\n  console.error(`server error:\\n${err.stack}`);\n  server.close();\n});\n\nserver.on('message', (msg, rinfo) => {\n  console.log(`server got: ${msg} from ${rinfo.address}:${rinfo.port}`);\n});\n\nserver.on('listening', () => {\n  const address = server.address();\n  console.log(`server listening ${address.address}:${address.port}`);\n});\n\nserver.bind(41234);\n// Prints: server listening 0.0.0.0:41234\n</code></pre>"
@@ -322,7 +328,13 @@
                       "type": "Function",
                       "optional": true
                     }
-                  ]
+                  ],
+                  "return": {
+                    "textRaw": "Returns: {dgram.Socket} The socket itself.",
+                    "name": "return",
+                    "type": "dgram.Socket",
+                    "desc": "The socket itself."
+                  }
                 }
               ],
               "desc": "<p>For UDP sockets, causes the <code>dgram.Socket</code> to listen for datagram\nmessages on a named <code>port</code> and optional <code>address</code> that are passed as\nproperties of an <code>options</code> object passed as the first argument. If\n<code>port</code> is not specified or is <code>0</code>, the operating system will attempt\nto bind to a random port. If <code>address</code> is not specified, the operating\nsystem will attempt to listen on all addresses. Once binding is\ncomplete, a <code>'listening'</code> event is emitted and the optional <code>callback</code>\nfunction is called.</p>\n<p>The <code>options</code> object may contain a <code>fd</code> property. When a <code>fd</code> greater\nthan <code>0</code> is set, it will wrap around an existing socket with the given\nfile descriptor. In this case, the properties of <code>port</code> and <code>address</code>\nwill be ignored.</p>\n<p>Specifying both a <code>'listening'</code> event listener and passing a\n<code>callback</code> to the <code>socket.bind()</code> method is not harmful but not very\nuseful.</p>\n<p>The <code>options</code> object may contain an additional <code>exclusive</code> property that is\nused when using <code>dgram.Socket</code> objects with the <a href=\"cluster.html\"><code>cluster</code></a> module. When\n<code>exclusive</code> is set to <code>false</code> (the default), cluster workers will use the same\nunderlying socket handle allowing connection handling duties to be shared.\nWhen <code>exclusive</code> is <code>true</code>, however, the handle is not shared and attempted\nport sharing results in an error. Creating a <code>dgram.Socket</code> with the <code>reusePort</code>\noption set to <code>true</code> causes <code>exclusive</code> to always be <code>true</code> when <code>socket.bind()</code>\nis called.</p>\n<p>A bound datagram socket keeps the Node.js process running to receive\ndatagram messages.</p>\n<p>If binding fails, an <code>'error'</code> event is generated. In rare cases (e.g.,\nattempting to bind with a closed socket), an <a href=\"errors.html#class-error\"><code>Error</code></a> may be thrown.</p>\n<p>An example socket listening on an exclusive port is shown below.</p>\n<pre><code class=\"language-js\">socket.bind({\n  address: 'localhost',\n  port: 8000,\n  exclusive: true,\n});\n</code></pre>"
@@ -333,7 +345,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.4.0"
+                  "v26.4.0",
+                  "v24.19.0"
                 ],
                 "changes": []
               },
@@ -392,7 +405,13 @@
                       "desc": "Called when the socket has been closed.",
                       "optional": true
                     }
-                  ]
+                  ],
+                  "return": {
+                    "textRaw": "Returns: {dgram.Socket} The socket itself.",
+                    "name": "return",
+                    "type": "dgram.Socket",
+                    "desc": "The socket itself."
+                  }
                 }
               ],
               "desc": "<p>Close the underlying socket and stop listening for data on it. If a callback is\nprovided, it is added as a listener for the <a href=\"#event-close\"><code>'close'</code></a> event.</p>"
@@ -463,7 +482,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.4.0"
+                  "v26.4.0",
+                  "v24.19.0"
                 ],
                 "changes": []
               },
@@ -757,9 +777,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`msg` {Buffer|TypedArray|DataView|string|Array} Message to be sent.",
+                      "textRaw": "`msg` {Buffer | TypedArray | DataView | string | Array} Message to be sent.",
                       "name": "msg",
-                      "type": "Buffer|TypedArray|DataView|string|Array",
+                      "type": "Buffer | TypedArray | DataView | string | Array",
                       "desc": "Message to be sent."
                     },
                     {
@@ -1114,10 +1134,10 @@
                           "desc": "Sets the `SO_SNDBUF` socket value."
                         },
                         {
-                          "textRaw": "`lookup` {Function} Custom lookup function. **Default:** `dns.lookup()`. When the default is used, a literal IP address of the socket's family resolves to itself without calling `dns.lookup()`.",
+                          "textRaw": "`lookup` {Function} Custom lookup function. **Default:** `dns.lookup()`. A literal IP address of the socket's family resolves to itself; the lookup function is not called for it.",
                           "name": "lookup",
                           "type": "Function",
-                          "default": "`dns.lookup()`. When the default is used, a literal IP address of the socket's family resolves to itself without calling `dns.lookup()`",
+                          "default": "`dns.lookup()`. A literal IP address of the socket's family resolves to itself; the lookup function is not called for it",
                           "desc": "Custom lookup function."
                         },
                         {

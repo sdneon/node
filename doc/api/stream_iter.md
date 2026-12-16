@@ -1,6 +1,6 @@
 # Iterable Streams
 
-<!--introduced_in=v25.9.0-->
+<!--introduced_in=v24.20.0-->
 
 > Stability: 1 - Experimental – Enable this API with the [`--experimental-stream-iter`][] CLI flag.
 
@@ -94,6 +94,10 @@ are automatically UTF-8 encoded when passed to `from()`, `push()`, or
 `pipeTo()`. This removes ambiguity around encodings and enables zero-copy
 transfers between streams and native code.
 
+Like [`Buffer.from()`][] for strings, small strings are encoded into a shared
+pool: the resulting {Uint8Array} is a view of a larger {ArrayBuffer}, which
+cannot be transferred.
+
 ### Batching
 
 Each iteration yields a **batch** -- an {Array} of {Uint8Array} chunks
@@ -119,6 +123,10 @@ async function run() {
 }
 ```
 
+Some iterators of this module return iterator results (`{ done, value }`
+objects) that do not inherit from `Object.prototype`. Code should only rely on
+their `done` and `value` properties, as `for await...of` does.
+
 ### Transforms
 
 Transforms come in two forms:
@@ -139,6 +147,15 @@ Both forms receive an `options` parameter with the following property:
   is cancelled, encounters an error, or the consumer stops reading. Transforms
   can check `signal.aborted` or listen for the `'abort'` event to perform
   early cleanup.
+
+Each transform of a pipeline receives its own `options` object, the same one
+for every call of a stateless transform, so a transform can modify its
+`options` without affecting other transforms. The object does not inherit
+from `Object.prototype`. The signal is created when `options.signal` is
+first read, so a pipeline whose transforms never read it does not create one;
+until then, `signal` is an accessor property. It is the same signal for every
+transform of the pipeline. Transforms passed to [`pullSync()`][] receive no
+`options`.
 
 The flush signal (`null`) is sent after the source ends, giving transforms
 a chance to emit trailing data (e.g., compression footers).
@@ -572,7 +589,9 @@ Including the `node:` prefix on the module specifier is optional.
 ### `from(input)`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `input` {string|ArrayBuffer|ArrayBufferView|Iterable|AsyncIterable|Object}
@@ -589,6 +608,10 @@ Objects implementing `Symbol.for('Stream.toAsyncStreamable')` or
 `toAsyncStreamable` protocol takes precedence over `toStreamable`, which takes
 precedence over the iteration protocols (`Symbol.asyncIterator`,
 `Symbol.iterator`).
+
+The readable of a [`push()`][] stream without transforms, the iterables
+returned by [`fromReadable()`][], and the results of `from()` itself already
+yield normalized batches, so `from()` returns them unchanged.
 
 ```mjs
 import { Buffer } from 'node:buffer';
@@ -613,7 +636,9 @@ run().catch(console.error);
 ### `fromSync(input)`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `input` {string|ArrayBuffer|ArrayBufferView|Iterable|Object}
@@ -643,7 +668,9 @@ console.log(textSync(fromSync('hello'))); // 'hello'
 ### `pipeTo(source[, ...transforms], writer[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {AsyncIterable|Iterable} The data source.
@@ -651,7 +678,9 @@ added: v25.9.0
 * `writer` {Object} Destination with `write(chunk)` method.
 * `options` {Object}
   * `signal` {AbortSignal} Abort the pipeline. Aborting fails the destination
-    writer unless `preventFail` is `true`.
+    writer unless `preventFail` is `true`. The signal is passed to the
+    writer's `write()`, `writev()` and `end()` in an options object, the same
+    object for every call.
   * `preventClose` {boolean} If `true`, do not call `writer.end()` when
     the source ends. **Default:** `false`.
   * `preventFail` {boolean} If `true`, do not call `writer.fail()` on
@@ -701,12 +730,14 @@ run().catch(console.error);
 ### `pipeToSync(source[, ...transforms], writer[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {Iterable} The sync data source.
 * `...transforms` {Function|Object} Zero or more sync transforms.
-* `writer` {Object} Destination with `write(chunk)` method.
+* `writer` {Object} Destination with a `writeSync(chunk)` method.
 * `options` {Object}
   * `failOnIncompleteClose` {boolean} If `true`, call `writer.fail()` when
     `writer.endSync()` cannot close the writer synchronously. Ignored when
@@ -719,8 +750,11 @@ added: v25.9.0
 Synchronous version of [`pipeTo()`][]. The `source`, all transforms, and the
 `writer` must be synchronous. Cannot accept async iterables or promises.
 
-The `writer` must have the `*Sync` methods (`writeSync`, `writevSync`,
-`endSync`) and `fail()` for this to work.
+The `writer` must have a `writeSync()` method. The other methods are
+optional: `writevSync()` is used for batches of more than one chunk if it is
+present, `endSync()` is called to close the writer (unless `preventClose` is
+`true`), and `fail()` is called if the pipe fails (unless `preventFail` is
+`true`). A writer without `endSync()` is not closed.
 
 `pipeToSync()` never falls back to the asynchronous writer methods. If
 `writer.endSync()` returns `-1` because the writer cannot close synchronously
@@ -734,7 +768,9 @@ set `failOnIncompleteClose` to fail it with the thrown error instead.
 ### `pull(source[, ...transforms][, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {AsyncIterable|Iterable} The data source.
@@ -811,7 +847,9 @@ ac.abort(); // Pipeline throws AbortError on next iteration
 ### `pullSync(source[, ...transforms])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {Iterable} The sync data source.
@@ -826,7 +864,9 @@ dispatch occur when `pullSync()` is called. All transforms must be synchronous.
 ### `push([...transforms][, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `...transforms` {Function|Object} Optional transforms applied to the
@@ -896,7 +936,9 @@ when backpressure is active.
 ### `duplex([options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `options` {Object}
@@ -975,7 +1017,9 @@ run().catch(console.error);
 ### `array(source[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {AsyncIterable|Iterable} whose chunks must be {Uint8Array\[]}
@@ -990,7 +1034,9 @@ Collect all chunks as an array of `Uint8Array` values (without concatenating).
 ### `arrayBuffer(source[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {AsyncIterable|Iterable} whose chunks must be {Uint8Array\[]}
@@ -1005,7 +1051,9 @@ Collect all bytes into an `ArrayBuffer`.
 ### `arrayBufferSync(source[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {Iterable} whose chunks must be {Uint8Array\[]}
@@ -1019,7 +1067,9 @@ Synchronous version of [`arrayBuffer()`][].
 ### `arraySync(source[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {Iterable} whose chunks must be {Uint8Array\[]}
@@ -1033,7 +1083,9 @@ Synchronous version of [`array()`][].
 ### `bytes(source[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {AsyncIterable|Iterable} whose chunks must be {Uint8Array\[]}
@@ -1066,7 +1118,9 @@ run().catch(console.error);
 ### `bytesSync(source[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {Iterable} whose chunks must be {Uint8Array\[]}
@@ -1155,7 +1209,9 @@ is not synchronously iterable.
 ### `text(source[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {AsyncIterable|Iterable} whose chunks must be {Uint8Array\[]}
@@ -1187,7 +1243,9 @@ run().catch(console.error);
 ### `textSync(source[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {Iterable} whose chunks must be {Uint8Array\[]}
@@ -1204,7 +1262,9 @@ Synchronous version of [`text()`][].
 ### `ondrain(drainable)`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `drainable` {Object} An object implementing the drainable protocol.
@@ -1265,7 +1325,9 @@ run().catch(console.error);
 ### `merge(...sources[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `...sources` {AsyncIterable|Iterable} whose chunks must be {Uint8Array\[]}
@@ -1303,7 +1365,9 @@ run().catch(console.error);
 ### `tap(callback)`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `callback` {Function} `(chunks, options) => void` Called with each batch and
@@ -1348,7 +1412,9 @@ chunks by the tapping callback; but return values are ignored.
 ### `tapSync(callback)`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `callback` {Function}
@@ -1361,7 +1427,9 @@ Synchronous version of [`tap()`][].
 ### `broadcast([options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `options` {Object}
@@ -1460,7 +1528,9 @@ Alias for `broadcast.cancel()`.
 ### `Broadcast.from(input[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `input` {AsyncIterable|Iterable|BroadcastChannel}
@@ -1474,7 +1544,9 @@ automatically and pushed to all subscribers.
 ### `share(source[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {AsyncIterable} The source to share.
@@ -1600,7 +1672,9 @@ Alias for `share.cancel()`.
 ### `shareSync(source[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `source` {Iterable} The sync source to share.
@@ -1623,7 +1697,9 @@ throw `ERR_INVALID_ARG_VALUE`.
 #### Static method: `SyncShare.fromSync(input[, options])`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.20.0
 -->
 
 * `input` {Iterable|SyncShareable}
@@ -1673,7 +1749,9 @@ directly. The minimum contract is described below for each function.
 ### `fromReadable(readable)`
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.20.0
 -->
 
 > Stability: 1 - Experimental
@@ -1728,7 +1806,9 @@ run();
 ### `fromWritable(writable[, options])`
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.20.0
 -->
 
 > Stability: 1 - Experimental
@@ -1800,7 +1880,9 @@ run();
 ### `toReadable(source[, options])`
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.20.0
 -->
 
 > Stability: 1 - Experimental
@@ -1847,7 +1929,9 @@ readable.pipe(createWriteStream('output.gz'));
 ### `toReadableSync(source[, options])`
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.20.0
 -->
 
 > Stability: 1 - Experimental
@@ -1884,7 +1968,9 @@ console.log(readable.read().toString()); // 'hello world'
 ### `toWritable(writer)`
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.20.0
 -->
 
 > Stability: 1 - Experimental
@@ -2331,6 +2417,7 @@ console.log(textSync(stream)); // 'hello world'
 [Iterable Streams API]: https://iter-streams.proposal.wintertc.org/
 [`--experimental-stream-iter`]: cli.md#--experimental-stream-iter
 [`Broadcast.from()`]: #broadcastfrominput-options
+[`Buffer.from()`]: buffer.md#static-method-bufferfromstring-encoding
 [`Share.from()`]: #static-method-sharefrominput-options
 [`SyncShare.fromSync()`]: #static-method-syncsharefromsyncinput-options
 [`array()`]: #arraysource-options
@@ -2346,6 +2433,7 @@ console.log(textSync(stream)); // 'hello world'
 [`pipeTo()`]: #pipetosource-transforms-writer-options
 [`pull()`]: #pullsource-transforms-options
 [`pullSync()`]: #pullsyncsource-transforms
+[`push()`]: #pushtransforms-options
 [`share()`]: #sharesource-options
 [`stream.Readable`]: stream.md#class-streamreadable
 [`stream.Writable`]: stream.md#class-streamwritable

@@ -1133,7 +1133,9 @@ before Node.js receives the first byte of the response from the server.
 ### `performanceResourceTiming.finalResponseHeadersStart`
 
 <!-- YAML
-added: v26.9.0
+added:
+  - v26.9.0
+  - v24.22.0
 -->
 
 * Type: {number}
@@ -1145,7 +1147,9 @@ as opposed to an interim response.
 ### `performanceResourceTiming.firstInterimResponseStart`
 
 <!-- YAML
-added: v26.9.0
+added:
+  - v26.9.0
+  - v24.22.0
 -->
 
 * Type: {number}
@@ -1161,7 +1165,9 @@ added:
   - v18.2.0
   - v16.17.0
 changes:
-  - version: v26.9.0
+  - version:
+    - v26.9.0
+    - v24.22.0
     pr-url: https://github.com/nodejs/node/pull/65017
     description: This property now returns `firstInterimResponseStart`
                  when it is non-zero.
@@ -1256,7 +1262,9 @@ content-codings.
 ### `performanceResourceTiming.renderBlockingStatus`
 
 <!-- YAML
-added: v26.9.0
+added:
+  - v26.9.0
+  - v24.22.0
 -->
 
 * Type: {string}
@@ -1266,7 +1274,9 @@ The render blocking status of the resource. It is either `'blocking'` or `'non-b
 ### `performanceResourceTiming.contentType`
 
 <!-- YAML
-added: v26.9.0
+added:
+  - v26.9.0
+  - v24.22.0
 -->
 
 * Type: {string}
@@ -1277,7 +1287,9 @@ string if it cannot be determined.
 ### `performanceResourceTiming.contentEncoding`
 
 <!-- YAML
-added: v26.9.0
+added:
+  - v26.9.0
+  - v24.22.0
 -->
 
 * Type: {string}
@@ -1760,7 +1772,9 @@ Returns a {RecordableHistogram}.
 ## `perf_hooks.createSlidingWindowHistogram(options)`
 
 <!-- YAML
-added: v26.10.0
+added:
+  - v26.10.0
+  - v24.22.0
 -->
 
 * `options` {Object}
@@ -1815,7 +1829,9 @@ console.log(snapshot.percentile(99));
 ## `perf_hooks.importHistogram(data)`
 
 <!-- YAML
-added: v26.9.0
+added:
+  - v26.9.0
+  - v24.22.0
 changes:
   - version: v26.11.0
     pr-url: https://github.com/nodejs/node/pull/66098
@@ -1929,7 +1945,9 @@ changes:
   - version: v26.11.0
     pr-url: https://github.com/nodejs/node/pull/66115
     description: Added the `lowest`, `highest`, and `figures` options.
-  - version: v26.5.0
+  - version:
+     - v26.5.0
+     - v24.19.0
     pr-url: https://github.com/nodejs/node/pull/62935
     description: Added the `samplePerIteration` option.
 -->
@@ -2085,7 +2103,9 @@ added: v11.10.0
 ### `histogram.burnRate(sloTarget)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `sloTarget` {number} The SLO target as a fraction between 0 and 1
@@ -2140,7 +2160,9 @@ The number of samples recorded by the histogram.
 ### `histogram.ccdf(value)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `value` {number} The value to query.
@@ -2153,7 +2175,9 @@ will exceed `value`. Equivalent to `1 - histogram.cdf(value)`.
 ### `histogram.cdf(value)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `value` {number} The value to query.
@@ -2167,7 +2191,9 @@ than or equal to `value`. This is the inverse operation of
 ### `histogram.cliffsD(other)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `other` {Histogram} The histogram to compare against.
@@ -2182,7 +2208,9 @@ opposite; 0 means no tendency in either direction.
 ### `histogram.cohensD(other)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `other` {Histogram} The histogram to compare against.
@@ -2197,7 +2225,9 @@ Both histograms must have at least 2 recorded values; otherwise returns 0.
 ### `histogram.countAt(value)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `value` {number} The value to query.
@@ -2349,7 +2379,9 @@ Returns `0` when EWMA is disabled or no values have been recorded.
 ### `histogram.ewmaStddev`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * Type: {number}
@@ -2361,7 +2393,9 @@ when EWMA is disabled or no values have been recorded.
 ### `histogram.ewmaErrorRate`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * Type: {number}
@@ -2374,7 +2408,9 @@ recorded.
 ### `histogram.ksTest(other)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `other` {Histogram} The histogram to compare against.
@@ -2388,7 +2424,9 @@ detecting performance regressions by comparing before/after histograms.
 ### `histogram.kurtosis`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * Type: {number}
@@ -2401,7 +2439,9 @@ lighter tails.
 ### `histogram.linearBuckets(stepSize)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `stepSize` {number} The width of each linear bucket.
@@ -2413,7 +2453,9 @@ of `stepSize`. Useful for visualization and export.
 ### `histogram.logBuckets(firstBucket, base)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `firstBucket` {number} The value of the first bucket boundary.
@@ -2427,7 +2469,9 @@ Useful for visualization and export.
 ### `histogram.mannWhitneyTest(other)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `other` {Histogram} The histogram to compare against.
@@ -2477,7 +2521,9 @@ The mean of the recorded event loop delays.
 ### `histogram.meanCI([options])`
 
 <!-- YAML
-added: v26.9.0
+added:
+  - v26.9.0
+  - v24.22.0
 -->
 
 * `options` {Object}
@@ -2558,7 +2604,9 @@ Returns the value at the given percentile.
 ### `histogram.percentileCI(percentile[, options])`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `percentile` {number} A percentile value in the range (0, 100].
@@ -2614,7 +2662,9 @@ Returns a `Map` object detailing the accumulated percentile distribution.
 ### `histogram.percentilesAt(percentiles)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `percentiles` {number\[]} An array of percentile values in the range (0, 100].
@@ -2628,7 +2678,9 @@ efficient pass over the histogram data. More efficient than calling
 ### `histogram.qrde([options])`
 
 <!-- YAML
-added: v26.10.0
+added:
+  - v26.10.0
+  - v24.22.0
 -->
 
 * `options` {Object}
@@ -2726,7 +2778,9 @@ snapshots shows whether the source was reset between them. See
 ### `histogram.skewness`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * Type: {number}
@@ -2781,7 +2835,9 @@ The standard deviation of the recorded event loop delays.
 ### `histogram.welchTest(other[, options])`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `other` {Histogram} The histogram to compare against.
@@ -2905,7 +2961,9 @@ previous call to `recordDelta()` and records that amount in the histogram.
 ### `histogram.recordCorrected(val, expectedInterval)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 changes:
   - version: v26.11.0
     pr-url: https://github.com/nodejs/node/pull/66114
@@ -2925,7 +2983,9 @@ latency.
 ### `histogram.subtract(other)`
 
 <!-- YAML
-added: v26.8.0
+added:
+ - v26.8.0
+ - v24.21.0
 -->
 
 * `other` {RecordableHistogram}
@@ -2937,7 +2997,9 @@ are clamped to zero. Increments `histogram.resetCount`.
 ## Class: `SlidingWindowHistogram`
 
 <!-- YAML
-added: v26.10.0
+added:
+  - v26.10.0
+  - v24.22.0
 -->
 
 Records values into a lazily rotated ring of histogram chunks. Instances are
@@ -2951,7 +3013,9 @@ call `snapshot()` to materialize the current window as a {Histogram}.
 ### `slidingWindowHistogram.record(val)`
 
 <!-- YAML
-added: v26.10.0
+added:
+  - v26.10.0
+  - v24.22.0
 -->
 
 * `val` {number|bigint} The amount to record. Must be an integer greater than or
@@ -2964,7 +3028,9 @@ exceed the configured `highest` value.
 ### `slidingWindowHistogram.reset()`
 
 <!-- YAML
-added: v26.10.0
+added:
+  - v26.10.0
+  - v24.22.0
 -->
 
 Invalidates all chunks in the current window. Allocated chunks are reset
@@ -2973,7 +3039,9 @@ lazily when reused.
 ### `slidingWindowHistogram.snapshot()`
 
 <!-- YAML
-added: v26.10.0
+added:
+  - v26.10.0
+  - v24.22.0
 -->
 
 * Returns: {Histogram}

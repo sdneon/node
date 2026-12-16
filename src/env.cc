@@ -8,6 +8,8 @@
 #include "node_buffer.h"
 #include "node_context_data.h"
 #include "node_contextify.h"
+#include "node_diagnostics_channel.h"
+#include "node_dotenv.h"
 #include "node_errors.h"
 #include "node_file_utils.h"
 #include "node_internals.h"
@@ -132,7 +134,7 @@ void Environment::ResetPromiseHooks(Local<Function> init,
 void AsyncHooks::push_async_context(
     double async_id,
     double trigger_async_id,
-    std::variant<Local<Object>*, Global<Object>*> resource) {
+    const std::variant<Local<Object>*, Global<Object>*>& resource) {
   std::visit([](auto* ptr) { CHECK_IMPLIES(ptr != nullptr, !ptr->IsEmpty()); },
              resource);
 
@@ -160,9 +162,20 @@ void AsyncHooks::push_async_context(
   // False positive: https://github.com/cpplint/cpplint/issues/410
   // NOLINTNEXTLINE(whitespace/newline)
   if (std::visit([](auto* ptr) { return ptr != nullptr; }, resource)) {
-    native_execution_async_resources_.resize(offset + 1);
     // Caveat: This is a v8::Local<>* assignment, we do not keep a v8::Global<>!
-    native_execution_async_resources_[offset] = resource;
+    if (native_execution_async_resources_.size() == offset) {
+      native_execution_async_resources_.push_back(resource);
+    } else {
+      native_execution_async_resources_.resize(offset + 1);
+      native_execution_async_resources_[offset] = resource;
+    }
+  }
+}
+
+void AsyncHooks::CheckLazyClose(double async_id, uint32_t depth) {
+  if (fields_[kCheck] > 0 && (async_id_fields_[kExecutionAsyncId] != async_id ||
+                              fields_[kStackLength] != depth)) [[unlikely]] {
+    FailWithCorruptedAsyncStack(async_id);
   }
 }
 
@@ -170,8 +183,14 @@ void AsyncHooks::push_async_context(
 bool AsyncHooks::pop_async_context(double async_id) {
   // In case of an exception then this may have already been reset, if the
   // stack was multiple MakeCallback()'s deep.
-  if (fields_[kStackLength] == 0) [[unlikely]]
+  if (fields_[kStackLength] == 0) [[unlikely]] {
+    // A scope that skipped the stack still has its id checked.
+    if (fields_[kLazyScopes] > 0 && fields_[kCheck] > 0 &&
+        async_id_fields_[kExecutionAsyncId] != async_id) {
+      FailWithCorruptedAsyncStack(async_id);
+    }
     return false;
+  }
 
   // Ask for the async_id to be restored as a check that the stack
   // hasn't been corrupted.
@@ -195,8 +214,11 @@ bool AsyncHooks::pop_async_context(double async_id) {
                  native_execution_async_resources_[i]);
     }
 #endif
-    native_execution_async_resources_.resize(offset);
-    native_execution_async_resources_.shrink_to_fit();
+    if (native_execution_async_resources_.size() == offset + 1) {
+      native_execution_async_resources_.pop_back();
+    } else {
+      native_execution_async_resources_.resize(offset);
+    }
   }
 
   if (js_execution_async_resources()->Length() > offset) [[unlikely]] {
@@ -226,6 +248,8 @@ void AsyncHooks::clear_async_id_stack() {
   async_id_fields_[kExecutionAsyncId] = 0;
   async_id_fields_[kTriggerAsyncId] = 0;
   fields_[kStackLength] = 0;
+  lazy_top_ = nullptr;
+  fields_[kLazyScopes] = 0;
 }
 
 void AsyncHooks::InstallPromiseHooks(Local<Context> ctx) {
@@ -986,7 +1010,7 @@ Environment::Environment(IsolateData* isolate_data,
                      : thread_id.id),
       thread_name_(thread_name) {
   isolate_data->AddEnvironment();
-#if HAVE_OPENSSL && NCRYPTO_USE_OPENSSL3_PROVIDER
+#if HAVE_OPENSSL && NCRYPTO_USE_OPENSSL_PROVIDER
   provider_digest_cache = std::make_unique<ncrypto::DigestCache>();
   provider_cipher_cache = std::make_unique<ncrypto::CipherCache>();
 #if OPENSSL_WITH_EVP_MAC
@@ -1102,7 +1126,9 @@ Environment::Environment(IsolateData* isolate_data,
   if (options_->permission || options_->permission_audit) {
     permission()->EnablePermissions();
     static const std::array args = {std::string("*")};
-    if (options_->permission_audit) {
+    // --permission takes precedence over --permission-audit.
+    const bool audit_only = options_->permission_audit && !options_->permission;
+    if (audit_only) {
       permission()->EnableWarningOnly();
     }
     // The process shouldn't be able to neither
@@ -1112,7 +1138,7 @@ Environment::Environment(IsolateData* isolate_data,
       // In audit mode addon loading must stay enabled: the denial is
       // published through the diagnostics channel by the permission
       // check in DLOpen() instead of being rejected upfront.
-      if (!options_->permission_audit) {
+      if (!audit_only) {
         options_->allow_native_addons = false;
       }
       permission()->Apply(this, args, permission::PermissionScope::kAddon);
@@ -1140,6 +1166,20 @@ Environment::Environment(IsolateData* isolate_data,
       permission()->Apply(this, args, permission::PermissionScope::kWASI);
     }
 
+    {
+      std::vector<std::string> allow_env =
+          permission::ParseEnvAllowList(options_->allow_env);
+      // Variables defined in env files are allowed. The environment scrub
+      // removed any inherited values they had, so only the files' values
+      // are visible.
+      if (options_->has_env_file_string) {
+        for (std::string& key : per_process::dotenv_file.GetKeys()) {
+          allow_env.push_back(std::move(key));
+        }
+      }
+      permission()->Apply(this, allow_env, permission::PermissionScope::kEnv);
+    }
+
     // Implicit allow entrypoint to kFileSystemRead
     if (!options_->has_eval_string && !options_->force_repl) {
       std::string first_argv;
@@ -1154,7 +1194,7 @@ Environment::Environment(IsolateData* isolate_data,
         }
       }
 
-      if (first_argv != "inspect") {
+      if (!first_argv.empty() && first_argv != "-" && first_argv != "inspect") {
         options_->allow_fs_read.push_back(first_argv);
       }
     }
@@ -1243,6 +1283,7 @@ Environment::~Environment() {
   if (heap_profile_near_heap_limit_callback_added_) {
     RemoveHeapProfileNearHeapLimitCallback(0);
   }
+  RemovePointerCompressionHeapWarningCallback();
 
   isolate()->GetHeapProfiler()->RemoveBuildEmbedderGraphCallback(
       BuildEmbedderGraph, this);
@@ -1294,6 +1335,30 @@ Environment::~Environment() {
     cpu_profiler_ = nullptr;
   }
   isolate_data_->RemoveEnvironment();
+}
+
+void Environment::InitializeThreadPoolWorkChannels() {
+  if (isolate_data()->is_building_snapshot()) return;
+
+  auto* binding =
+      principal_realm()->GetBindingData<diagnostics_channel::BindingData>();
+  CHECK_NOT_NULL(binding);
+  for (size_t i = 0; i < threadpool_work_channels_.size(); i++) {
+    ThreadPoolWorkChannel* entry = &threadpool_work_channels_[i];
+    if (entry->channel.get() != nullptr) continue;
+
+    std::string name = "uv.threadpool.work.";
+    name += kThreadPoolWorkNames[i];
+    BaseObjectPtr<diagnostics_channel::Channel> channel =
+        diagnostics_channel::Channel::Get(this, name);
+    if (!channel) continue;
+
+    binding->SetChannelStatusCallback(
+        channel->index(), [entry](bool active) { entry->active = active; });
+    entry->channel =
+        BaseObjectWeakPtr<diagnostics_channel::Channel>(channel.get());
+    entry->active = channel->HasSubscribers();
+  }
 }
 
 void Environment::InitializeLibuv() {
@@ -1370,13 +1435,25 @@ void Environment::InitializeCompileCache() {
 }
 
 CompileCacheEnableResult Environment::EnableCompileCache(
-    const std::string& cache_dir, EnableOption option) {
+    const std::string& cache_dir,
+    EnableOption option,
+    const std::string& key_root) {
   CompileCacheEnableResult result;
   std::string disable_env;
+  const char* disabled_reason = nullptr;
   if (credentials::SafeGetenv(
           "NODE_DISABLE_COMPILE_CACHE", &disable_env, this)) {
+    disabled_reason = "Disabled by NODE_DISABLE_COMPILE_CACHE";
+#if HAVE_INSPECTOR
+  } else if (coverage_connection() != nullptr) {
+    // V8 cannot collect block coverage for functions deserialized from the
+    // cache.
+    disabled_reason = "Disabled because V8 coverage is being collected";
+#endif  // HAVE_INSPECTOR
+  }
+  if (disabled_reason != nullptr) {
     result.status = CompileCacheEnableStatus::DISABLED;
-    result.message = "Disabled by NODE_DISABLE_COMPILE_CACHE";
+    result.message = disabled_reason;
     Debug(this,
           DebugCategory::COMPILE_CACHE,
           "[compile cache] %s.\n",
@@ -1387,7 +1464,7 @@ CompileCacheEnableResult Environment::EnableCompileCache(
   if (!compile_cache_handler_) {
     std::unique_ptr<CompileCacheHandler> handler =
         std::make_unique<CompileCacheHandler>(this);
-    result = handler->Enable(this, cache_dir, option);
+    result = handler->Enable(this, cache_dir, option, key_root);
     if (result.status == CompileCacheEnableStatus::ENABLED) {
       compile_cache_handler_ = std::move(handler);
       AtExit(
@@ -2316,6 +2393,84 @@ void Environment::TracePromises(PromiseHookType type,
   PrintCurrentStackTrace(isolate);
 }
 
+bool Environment::ShouldWarnAboutPointerCompressionHeap() const {
+#if defined(V8_COMPRESS_POINTERS)
+  // The cage already enforces the limit, so there is nothing to warn about.
+  return false;
+#else
+  // 32-bit address spaces cannot hold a 4 GiB heap in the first place.
+  // --no-warnings and --disable-warning are not checked here: like every
+  // other process warning, they only suppress the default stderr output, and
+  // 'warning' listeners still receive the event.
+  return sizeof(void*) == 8;
+#endif
+}
+
+void Environment::AddPointerCompressionHeapWarningCallback() {
+  if (pointer_compression_heap_warning_callback_added_) return;
+  pointer_compression_heap_warning_callback_added_ = true;
+  // Only full GCs: the heap that survives a mark-compact is the closest
+  // approximation of the live heap, and young-generation GCs are frequent.
+  isolate_->AddGCEpilogueCallback(
+      PointerCompressionHeapWarningCallback, this, v8::kGCTypeMarkSweepCompact);
+}
+
+void Environment::RemovePointerCompressionHeapWarningCallback() {
+  if (!pointer_compression_heap_warning_callback_added_) return;
+  pointer_compression_heap_warning_callback_added_ = false;
+  isolate_->RemoveGCEpilogueCallback(PointerCompressionHeapWarningCallback,
+                                     this);
+}
+
+void Environment::PointerCompressionHeapWarningCallback(
+    Isolate* isolate, v8::GCType type, v8::GCCallbackFlags flags, void* data) {
+  Environment* env = static_cast<Environment*>(data);
+  if (env->pointer_compression_heap_warning_scheduled_) return;
+
+  v8::HeapStatistics stats;
+  isolate->GetHeapStatistics(&stats);
+  const uint64_t used = stats.used_heap_size();
+  if (used < env->pointer_compression_heap_likely_threshold_ &&
+      used < env->pointer_compression_heap_certain_threshold_) {
+    return;
+  }
+  // The wording is decided once, when the warning is first triggered.
+  const bool certain = used >= env->pointer_compression_heap_certain_threshold_;
+
+  // JavaScript cannot run inside a GC callback, and V8 does not allow
+  // removing a GC callback while it is iterating over them, so do both from
+  // an immediate instead.
+  env->pointer_compression_heap_warning_scheduled_ = true;
+  env->SetImmediate(
+      [used, certain](Environment* env) {
+        env->RemovePointerCompressionHeapWarningCallback();
+        constexpr uint64_t kMiB = 1024 * 1024;
+        std::string thread =
+            env->is_main_thread()
+                ? std::string("the main thread")
+                : SPrintF("worker thread %d", env->thread_id());
+        std::string outcome =
+            certain ? "Pointer compression reduces heap usage by at most "
+                      "half, so this heap will exceed that limit, and the "
+                      "application will run out of memory"
+                    : "Pointer compression typically reduces heap usage by "
+                      "about 40%, so this heap is likely to exceed that "
+                      "limit, and the application may run out of memory";
+        std::string message = SPrintF(
+            "The V8 heap of %s is using %d MiB after garbage collection. "
+            "When pointer compression is enabled, the heap of each thread is "
+            "limited to %d MiB. %s in Node.js builds that enable pointer "
+            "compression.",
+            thread,
+            used / kMiB,
+            kPointerCompressionCageSize / kMiB,
+            outcome);
+        USE(ProcessEmitWarningGeneric(
+            env, message, "Warning", kPointerCompressionHeapWarningCode));
+      },
+      CallbackFlags::kUnrefed);
+}
+
 // V8 only invokes the most recently registered near-heap-limit callback.
 // To allow the snapshot and profile handlers to coexist on the same
 // isolate, both register through this single V8-facing entry point. It fans
@@ -2436,15 +2591,31 @@ size_t Environment::HeapSnapshotNearHeapLimitCallback(
     return new_limit;
   }
 
-  // Take the snapshot synchronously.
-  env->is_in_heapsnapshot_heap_limit_callback_ = true;
-
   std::string dir = env->options()->diagnostic_dir;
   if (dir.empty()) {
     dir = Environment::GetCwd(env->exec_path_);
   }
   DiagnosticFilename name(env, "Heap", "heapsnapshot");
   std::string filename = dir + kPathSeparator + (*name);
+
+  auto* permissions = env->permission();
+  // V8 may not allow JavaScript here, so check without publishing to the
+  // diagnostics channel.
+  if (!permissions->is_granted_quiet(
+          env, permission::PermissionScope::kFileSystemWrite, filename) &&
+      !permissions->warning_only()) {
+    env->RemoveHeapSnapshotNearHeapLimitCallback(0);
+    // Defer throwing to avoid interfering with V8's heap-limit handling.
+    env->SetImmediate([filename = std::move(filename)](Environment* env) {
+      HandleScope handle_scope(env->isolate());
+      permission::Permission::ThrowAccessDenied(
+          env, permission::PermissionScope::kFileSystemWrite, filename);
+    });
+    return new_limit;
+  }
+
+  // Take the snapshot synchronously.
+  env->is_in_heapsnapshot_heap_limit_callback_ = true;
 
   Debug(env, DebugCategory::DIAGNOSTICS, "Start generating %s...\n", *name);
 
@@ -2518,8 +2689,8 @@ size_t Environment::HeapProfileNearHeapLimitCallback(
 
   Debug(env, DebugCategory::DIAGNOSTICS, "Writing %s...\n", *name);
 
-  std::ostringstream out;
-  if (!node::SerializeHeapProfile(env->isolate(), out)) {
+  std::string profile;
+  if (!node::SerializeHeapProfile(env->isolate(), profile)) {
     Debug(env,
           DebugCategory::DIAGNOSTICS,
           "No sampling heap profile active; uninstalling callback.\n");
@@ -2527,7 +2698,6 @@ size_t Environment::HeapProfileNearHeapLimitCallback(
     return new_limit;
   }
 
-  std::string profile = std::move(out).str();
   uv_buf_t buffer = uv_buf_init(profile.data(), profile.size());
   const int err = WriteFileSync(filename.c_str(), buffer);
   if (err != 0) {

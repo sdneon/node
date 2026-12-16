@@ -121,6 +121,21 @@
               "displayName": "`--allow-child-process`"
             },
             {
+              "textRaw": "`--allow-env`",
+              "name": "`--allow-env`",
+              "type": "module",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.0.0"
+                ],
+                "changes": []
+              },
+              "stability": 1.1,
+              "stabilityText": "Active development",
+              "desc": "<p>When using the <a href=\"permissions.html#permission-model\">Permission Model</a>, the process starts without the environment\nvariables it has not been granted access to. At startup, every variable that\n<code>--allow-env</code> does not match is removed from the process environment. Removed\nvariables are absent from <code>process.env</code>, from diagnostic reports, from native\ncode calling <code>getenv()</code>, and from the environment of child processes and worker\nthreads.</p>\n<p>The valid values are:</p>\n<ul>\n<li><code>*</code> - Grants access to every environment variable.</li>\n<li>A variable name, for example <code>--allow-env=DATABASE_URL</code>.</li>\n<li>A variable name prefix followed by <code>*</code>, for example <code>--allow-env=APP_*</code>.</li>\n</ul>\n<p>Multiple values can be passed by repeating the flag, or by separating them with\ncommas: <code>--allow-env=PORT,APP_*</code>. Variable names are case-insensitive on\nWindows.</p>\n<p>Example:</p>\n<pre><code class=\"language-js\">console.log(process.env.DATABASE_URL);\nconsole.log(process.env.AWS_SECRET_ACCESS_KEY);\n</code></pre>\n<pre><code class=\"language-console\">$ node --permission --allow-fs-read=* --allow-env=DATABASE_URL index.js\npostgres://localhost/app\nundefined\n(node:1234) Warning: The permission model removed the environment variable \"AWS_SECRET_ACCESS_KEY\" at startup. Use --allow-env to manage permissions.\n</code></pre>\n<p>The variables that Node.js and its bundled dependencies read, such as\n<code>NODE_OPTIONS</code>, <code>PATH</code>, <code>HOME</code>, <code>TZ</code>, and <code>SSL_CERT_FILE</code>, are always kept, as\nare the variables defined in <a href=\"#--env-filefile\"><code>--env-file</code></a> files. <code>NODE_ENV</code> is not kept\nby default, so applications and libraries that read it need\n<code>--allow-env=NODE_ENV</code>. See <a href=\"permissions.html#environment-variable-permissions\">Environment variable permissions</a> for details.</p>",
+              "displayName": "`--allow-env`"
+            },
+            {
               "textRaw": "`--allow-ffi`",
               "name": "`--allow-ffi`",
               "type": "module",
@@ -167,7 +182,7 @@
                   }
                 ]
               },
-              "desc": "<p>This flag configures file system read permissions using\nthe <a href=\"permissions.html#permission-model\">Permission Model</a>.</p>\n<p>The valid arguments for the <code>--allow-fs-read</code> flag are:</p>\n<ul>\n<li><code>*</code> - To allow all <code>FileSystemRead</code> operations.</li>\n<li>Multiple paths can be allowed using multiple <code>--allow-fs-read</code> flags.\nExample <code>--allow-fs-read=/folder1/ --allow-fs-read=/folder2/</code></li>\n</ul>\n<p>Examples can be found in the <a href=\"permissions.html#file-system-permissions\">File System Permissions</a> documentation.</p>\n<p>The initializer module and custom <code>--require</code> modules has a implicit\nread permission.</p>\n<pre><code class=\"language-console\">$ node --permission -r custom-require.js -r custom-require-2.js index.js\n</code></pre>\n<ul>\n<li>The <code>custom-require.js</code>, <code>custom-require-2.js</code>, and <code>index.js</code> will be\nby default in the allowed read list.</li>\n</ul>\n<pre><code class=\"language-js\">process.permission.has('fs.read', 'index.js'); // true\nprocess.permission.has('fs.read', 'custom-require.js'); // true\nprocess.permission.has('fs.read', 'custom-require-2.js'); // true\n</code></pre>",
+              "desc": "<p>This flag configures file system read permissions using\nthe <a href=\"permissions.html#permission-model\">Permission Model</a>.</p>\n<p>The valid arguments for the <code>--allow-fs-read</code> flag are:</p>\n<ul>\n<li><code>*</code> - To allow all <code>FileSystemRead</code> operations.</li>\n<li>Multiple paths can be allowed using multiple <code>--allow-fs-read</code> flags.\nExample <code>--allow-fs-read=/folder1/ --allow-fs-read=/folder2/</code></li>\n</ul>\n<p>Examples can be found in the <a href=\"permissions.html#file-system-permissions\">File System Permissions</a> documentation.</p>\n<p>The initializer module and custom <code>--require</code> modules have an implicit\nread permission. The entrypoint is granted as passed on the command line,\nwithout the module loader's resolution; see the <a href=\"permissions.html#file-system-permissions\">File System Permissions</a>\ndocumentation for details.</p>\n<pre><code class=\"language-console\">$ node --permission -r custom-require.js -r custom-require-2.js index.js\n</code></pre>\n<ul>\n<li>The <code>custom-require.js</code>, <code>custom-require-2.js</code>, and <code>index.js</code> will be\nby default in the allowed read list.</li>\n</ul>\n<pre><code class=\"language-js\">process.permission.has('fs.read', 'index.js'); // true\nprocess.permission.has('fs.read', 'custom-require.js'); // true\nprocess.permission.has('fs.read', 'custom-require-2.js'); // true\n</code></pre>",
               "displayName": "`--allow-fs-read`"
             },
             {
@@ -182,7 +197,7 @@
               },
               "stability": 1.1,
               "stabilityText": "Active development",
-              "desc": "<p>When using the <a href=\"permissions.html#permission-model\">Permission Model</a>, a <a href=\"vfs.html\">virtual file system</a> cannot be\nmounted by default: <a href=\"vfs.html#vfsmount\"><code>vfs.mount()</code></a> throws <code>ERR_INVALID_STATE</code> unless the\nuser explicitly passes the <code>--allow-fs-vfs</code> flag when starting Node.js.</p>\n<p>A mounted VFS serves paths that the file system permissions do not describe,\nso mounting one is gated on its own flag rather than on <code>--allow-fs-read</code> or\n<code>--allow-fs-write</code>.</p>\n<pre><code class=\"language-console\">$ node --experimental-vfs --permission --allow-fs-vfs app.js\n</code></pre>",
+              "desc": "<p>When using the <a href=\"permissions.html#permission-model\">Permission Model</a>, a <a href=\"vfs.html\">virtual file system</a> cannot be\nmounted by default: <a href=\"vfs.html#vfsmount\"><code>vfs.mount()</code></a> throws <code>ERR_INVALID_STATE</code> unless the\nuser explicitly passes the <code>--allow-fs-vfs</code> flag when starting Node.js.\nIn audit mode (<a href=\"#--permission-audit\"><code>--permission-audit</code></a>), mounting is not\nrefused and no message is published to the diagnostics channel.</p>\n<p>A mounted VFS serves paths that the file system permissions do not describe,\nso mounting one is gated on its own flag rather than on <code>--allow-fs-read</code> or\n<code>--allow-fs-write</code>.</p>\n<pre><code class=\"language-console\">$ node --permission --allow-fs-vfs app.js\n</code></pre>",
               "displayName": "`--allow-fs-vfs`"
             },
             {
@@ -249,13 +264,14 @@
               "type": "module",
               "meta": {
                 "added": [
-                  "v26.7.0"
+                  "v26.7.0",
+                  "v24.21.0"
                 ],
                 "changes": []
               },
               "stability": 1.1,
               "stabilityText": "Active development",
-              "desc": "<p>When using the <a href=\"permissions.html#permission-model\">Permission Model</a>, the process will not be able to use\nOpenSSL STORE loaders by default, for example to load a private key from a\n<a href=\"url.html#the-whatwg-url-api\"><code>&#x3C;URL></code></a> passed to <a href=\"crypto.html#cryptocreateprivatekeykey\"><code>crypto.createPrivateKey()</code></a>. Attempts to do so will throw\nan <code>ERR_ACCESS_DENIED</code> unless the user explicitly passes the\n<code>--allow-openssl-store</code> flag. This permission can be dropped at runtime via\n<a href=\"permissions.html#permissiondropscope-reference\"><code>permission.drop()</code></a>.</p>\n<p>This flag grants broad authority to configured OpenSSL STORE loaders. A loader\nmay access files, devices, tokens, or the network. Access performed by a loader\nis not constrained by the <code>fs.read</code>, <code>fs.write</code>, or <code>net</code> permission scopes.</p>",
+              "desc": "<p>When using the <a href=\"permissions.html#permission-model\">Permission Model</a>, the process will not be able to use\nOpenSSL STORE loaders by default, for example to load a private key from a\n<code class=\"type\"><a href=\"url.html#the-whatwg-url-api\" class=\"type-link\">URL</a></code> passed to <a href=\"crypto.html#cryptocreateprivatekeykey\"><code>crypto.createPrivateKey()</code></a>. Attempts to do so will throw\nan <code>ERR_ACCESS_DENIED</code> unless the user explicitly passes the\n<code>--allow-openssl-store</code> flag. This permission can be dropped at runtime via\n<a href=\"permissions.html#permissiondropscope-reference\"><code>permission.drop()</code></a>.</p>\n<p>This flag grants broad authority to configured OpenSSL STORE loaders. A loader\nmay access files, devices, tokens, or the network. Access performed by a loader\nis not constrained by the <code>fs.read</code>, <code>fs.write</code>, or <code>net</code> permission scopes.</p>\n<p>Loaders and the modules they load are subject to <a href=\"#--allow-env\"><code>--allow-env</code></a>, however.\nEnvironment variables they rely on, such as <code>SOFTHSM2_CONF</code> for SoftHSM, are\nremoved at startup unless they are granted explicitly with <code>--allow-env</code>. See\n<a href=\"permissions.html#environment-variable-permissions\">Environment variable permissions</a> for details.</p>",
               "displayName": "`--allow-openssl-store`"
             },
             {
@@ -303,6 +319,21 @@
               "stabilityText": "Experimental",
               "desc": "<p>Starts the Node.js command-line benchmark runner. At least one explicit file or\nglob pattern is required:</p>\n<pre><code class=\"language-console\">node --experimental-bench --bench benchmark.mjs\nnode --experimental-bench --bench 'benchmarks/**/*.js'\n</code></pre>\n<p>The <code>--experimental-bench</code> flag is required to use this flag or any other\n<code>--bench-*</code> option.</p>\n<p>Quote glob patterns to prevent expansion by the shell. Matching files are\nsorted and executed serially. By default, each file runs in a separate child\nprocess. Benchmark files declare benchmarks using <code>node:bench</code>; they must not\ncall <code>run()</code> themselves. See the <a href=\"bench.html#command-line-runner\">benchmark runner</a> documentation for more\ndetails.</p>\n<p>This flag cannot be combined with <code>--test</code>, <code>--watch</code>, <code>--watch-path</code>,\n<code>--check</code>, <code>--eval</code>, or <code>--interactive</code>.</p>",
               "displayName": "`--bench`"
+            },
+            {
+              "textRaw": "`--bench-gc=mode`",
+              "name": "`--bench-gc=mode`",
+              "type": "module",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.2.0"
+                ],
+                "changes": []
+              },
+              "stability": 1,
+              "stabilityText": "Experimental",
+              "desc": "<p>Overrides the garbage collection mode for every selected benchmark. When <code>mode</code>\nis <code>'once'</code>, a full garbage collection runs before the first measured sample.\nWhen <code>mode</code> is <code>'sample'</code>, a full garbage collection runs before every measured\nsample. When <code>mode</code> is <code>'none'</code>, no garbage collection is forced. Without this\noption, each benchmark uses its own <code>gc</code> value, which defaults to <code>'none'</code>.</p>\n<p>Forcing garbage collection requires the <code>--expose-gc</code> flag. With process\nisolation, <code>--expose-gc</code> is added to benchmark child processes automatically\nwhen <code>mode</code> is <code>'once'</code> or <code>'sample'</code>. With <code>--bench-isolation=none</code>,\n<code>--expose-gc</code> must be passed explicitly.</p>",
+              "displayName": "`--bench-gc=mode`"
             },
             {
               "textRaw": "`--bench-isolation=mode`",
@@ -428,7 +459,7 @@
                   }
                 ]
               },
-              "desc": "<p>Generates a snapshot blob when the process exits and writes it to\ndisk, which can be loaded later with <code>--snapshot-blob</code>.</p>\n<p>When building the snapshot, if <code>--snapshot-blob</code> is not specified,\nthe generated blob will be written, by default, to <code>snapshot.blob</code>\nin the current working directory. Otherwise it will be written to\nthe path specified by <code>--snapshot-blob</code>.</p>\n<pre><code class=\"language-console\">$ echo \"globalThis.foo = 'I am from the snapshot'\" > snapshot.js\n\n# Run snapshot.js to initialize the application and snapshot the\n# state of it into snapshot.blob.\n$ node --snapshot-blob snapshot.blob --build-snapshot snapshot.js\n\n$ echo \"console.log(globalThis.foo)\" > index.js\n\n# Load the generated snapshot and start the application from index.js.\n$ node --snapshot-blob snapshot.blob index.js\nI am from the snapshot\n</code></pre>\n<p>The <a href=\"v8.html#startup-snapshot-api\"><code>v8.startupSnapshot</code> API</a> can be used to specify an entry point at\nsnapshot building time, thus avoiding the need of an additional entry\nscript at deserialization time:</p>\n<pre><code class=\"language-console\">$ echo \"require('v8').startupSnapshot.setDeserializeMainFunction(() => console.log('I am from the snapshot'))\" > snapshot.js\n$ node --snapshot-blob snapshot.blob --build-snapshot snapshot.js\n$ node --snapshot-blob snapshot.blob\nI am from the snapshot\n</code></pre>\n<p>For more information, check out the <a href=\"v8.html#startup-snapshot-api\"><code>v8.startupSnapshot</code> API</a> documentation.</p>\n<p>The snapshot currently only supports loading a single entrypoint during the\nsnapshot building process, which can load built-in modules, but not additional user-land modules.\nUsers can bundle their applications into a single script with their bundler\nof choice before building a snapshot.</p>\n<p>As it's complicated to ensure the serializablility of all built-in modules,\nwhich are also growing over time, only a subset of the built-in modules are\nwell tested to be serializable during the snapshot building process.\nThe Node.js core test suite checks that a few fairly complex applications\ncan be snapshotted. The list of built-in modules being\n<a href=\"https://github.com/nodejs/node/blob/b19525a33cc84033af4addd0f80acd4dc33ce0cf/test/parallel/test-bootstrap-modules.js#L24\">captured by the built-in snapshot of Node.js</a> is considered supported.\nWhen the snapshot builder encounters a built-in module that cannot be\nserialized, it may crash the snapshot building process. In that case a typical\nworkaround would be to delay loading that module until\nruntime, using either <a href=\"v8.html#v8startupsnapshotsetdeserializemainfunctioncallback-data\"><code>v8.startupSnapshot.setDeserializeMainFunction()</code></a> or\n<a href=\"v8.html#v8startupsnapshotadddeserializecallbackcallback-data\"><code>v8.startupSnapshot.addDeserializeCallback()</code></a>. If serialization for\nan additional module during the snapshot building process is needed,\nplease file a request in the <a href=\"https://github.com/nodejs/node/issues\">Node.js issue tracker</a> and link to it in the\n<a href=\"https://github.com/nodejs/node/issues/44014\">tracking issue for user-land snapshots</a>.</p>",
+              "desc": "<p>Generates a snapshot blob when the process exits and writes it to\ndisk, which can be loaded later with <code>--snapshot-blob</code>.</p>\n<p>When building the snapshot, if <code>--snapshot-blob</code> is not specified,\nthe generated blob will be written, by default, to <code>snapshot.blob</code>\nin the current working directory. Otherwise it will be written to\nthe path specified by <code>--snapshot-blob</code>.</p>\n<pre><code class=\"language-console\">$ echo \"globalThis.foo = 'I am from the snapshot'\" > snapshot.js\n\n# Run snapshot.js to initialize the application and snapshot the\n# state of it into snapshot.blob.\n$ node --snapshot-blob snapshot.blob --build-snapshot snapshot.js\n\n$ echo \"console.log(globalThis.foo)\" > index.js\n\n# Load the generated snapshot and start the application from index.js.\n$ node --snapshot-blob snapshot.blob index.js\nI am from the snapshot\n</code></pre>\n<p>The <a href=\"v8.html#startup-snapshot-api\"><code>v8.startupSnapshot</code> API</a> can be used to specify an entry point at\nsnapshot building time, thus avoiding the need of an additional entry\nscript at deserialization time:</p>\n<pre><code class=\"language-console\">$ echo \"require('v8').startupSnapshot.setDeserializeMainFunction(() => console.log('I am from the snapshot'))\" > snapshot.js\n$ node --snapshot-blob snapshot.blob --build-snapshot snapshot.js\n$ node --snapshot-blob snapshot.blob\nI am from the snapshot\n</code></pre>\n<p>For more information, check out the <a href=\"v8.html#startup-snapshot-api\"><code>v8.startupSnapshot</code> API</a> documentation.</p>\n<p>The snapshot currently only supports loading a single entrypoint during the\nsnapshot building process, which can load built-in modules, but not additional user-land modules.\nUsers can bundle their applications into a single script with their bundler\nof choice before building a snapshot.</p>\n<p>As it's complicated to ensure the serializablility of all built-in modules,\nwhich are also growing over time, only a subset of the built-in modules are\nwell tested to be serializable during the snapshot building process.\nThe Node.js core test suite checks that a few fairly complex applications\ncan be snapshotted. The list of built-in modules being\n<a href=\"https://github.com/nodejs/node/blob/b19525a33cc84033af4addd0f80acd4dc33ce0cf/test/parallel/test-bootstrap-modules.js#L24\">captured by the built-in snapshot of Node.js</a> is considered supported.\nWhen the snapshot builder encounters a built-in module that cannot be\nserialized, it may crash the snapshot building process. In that case a typical\nworkaround would be to delay loading that module until\nruntime, using either <a href=\"v8.html#v8startupsnapshotsetdeserializemainfunctioncallback-data\"><code>v8.startupSnapshot.setDeserializeMainFunction()</code></a> or\n<a href=\"v8.html#v8startupsnapshotadddeserializecallbackcallback-data\"><code>v8.startupSnapshot.addDeserializeCallback()</code></a>. If serialization for\nan additional module during the snapshot building process is needed,\nplease file a request in the <a href=\"https://github.com/nodejs/node/issues\">Node.js issue tracker</a> and link to it in the\n<a href=\"https://github.com/nodejs/node/issues/44014\">tracking issue for user-land snapshots</a>.</p>\n<p>During snapshot building, a debugger cannot be attached to the process.\n<code>--build-snapshot</code> cannot be used together with <code>--inspect</code>, <code>--inspect-brk</code> or\n<code>--inspect-wait</code>.</p>",
               "displayName": "`--build-snapshot`"
             },
             {
@@ -451,7 +482,7 @@
                   }
                 ]
               },
-              "desc": "<p>Specifies the path to a JSON configuration file which configures snapshot\ncreation behavior.</p>\n<p>The following options are currently supported:</p>\n<ul>\n<li><code>builder</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> Required. Provides the name to the script that is executed\nbefore building the snapshot, as if <a href=\"#--build-snapshot\"><code>--build-snapshot</code></a> had been passed\nwith <code>builder</code> as the main script name.</li>\n<li><code>withoutCodeCache</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#boolean_type\"><code>&#x3C;boolean></code></a> Optional. Including the code cache reduces the\ntime spent on compiling functions included in the snapshot at the expense\nof a bigger snapshot size and potentially breaking portability of the\nsnapshot.</li>\n</ul>\n<p>When using this flag, additional script files provided on the command line will\nnot be executed and instead be interpreted as regular command line arguments.</p>",
+              "desc": "<p>Specifies the path to a JSON configuration file which configures snapshot\ncreation behavior.</p>\n<p>The following options are currently supported:</p>\n<ul>\n<li><code>builder</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> Required. Provides the name to the script that is executed\nbefore building the snapshot, as if <a href=\"#--build-snapshot\"><code>--build-snapshot</code></a> had been passed\nwith <code>builder</code> as the main script name.</li>\n<li><code>withoutCodeCache</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#boolean_type\" class=\"type-link\">boolean</a></code> Optional. Including the code cache reduces the\ntime spent on compiling functions included in the snapshot at the expense\nof a bigger snapshot size and potentially breaking portability of the\nsnapshot.</li>\n</ul>\n<p>When using this flag, additional script files provided on the command line will\nnot be executed and instead be interpreted as regular command line arguments.</p>",
               "displayName": "`--build-snapshot-config`"
             },
             {
@@ -678,7 +709,10 @@
                 ],
                 "changes": [
                   {
-                    "version": "v26.7.0",
+                    "version": [
+                      "v26.7.0",
+                      "v24.20.0"
+                    ],
                     "pr-url": "https://github.com/nodejs/node/pull/64742",
                     "description": "The `--disable-warning` flag is now stable."
                   }
@@ -701,7 +735,8 @@
                 "changes": [
                   {
                     "version": [
-                      "v26.0.0"
+                      "v26.0.0",
+                      "v24.19.0"
                     ],
                     "pr-url": "https://github.com/nodejs/node/pull/62132",
                     "description": "Node.js now automatically disables the trap handler when there is not enough virtual memory available at startup to allocate one cage."
@@ -762,7 +797,7 @@
                 ],
                 "changes": []
               },
-              "desc": "<p>Enable <a href=\"crypto.html#fips-mode\">FIPS mode</a> at startup. With OpenSSL 3, a configured provider named\n<code>fips</code> must be available and initialize successfully. With OpenSSL 1.1.1,\nNode.js must be built against a FIPS-capable OpenSSL.</p>",
+              "desc": "<p>Enable <a href=\"crypto.html#fips-mode\">FIPS mode</a> at startup by adding <code>fips=yes</code> to OpenSSL's default\nproperty query. This does not load or validate a FIPS provider or run its\nself-tests. Configure OpenSSL to load the provider separately.</p>",
               "displayName": "`--enable-fips`"
             },
             {
@@ -771,7 +806,8 @@
               "type": "module",
               "meta": {
                 "added": [
-                  "v26.9.0"
+                  "v26.9.0",
+                  "v24.22.0"
                 ],
                 "changes": []
               },
@@ -903,7 +939,10 @@
                 ],
                 "changes": [
                   {
-                    "version": "v26.5.0",
+                    "version": [
+                      "v26.5.0",
+                      "v24.19.0"
+                    ],
                     "pr-url": "https://github.com/nodejs/node/pull/64221",
                     "description": "This is enabled by default."
                   }
@@ -982,21 +1021,6 @@
               "displayName": "`--experimental-import-meta-resolve`"
             },
             {
-              "textRaw": "`--experimental-import-text`",
-              "name": "`--experimental-import-text`",
-              "type": "module",
-              "meta": {
-                "added": [
-                  "v26.5.0"
-                ],
-                "changes": []
-              },
-              "stability": 1,
-              "stabilityText": "Early development",
-              "desc": "<p>Enable experimental support for importing modules with\n<code>with { type: 'text' }</code>.</p>",
-              "displayName": "`--experimental-import-text`"
-            },
-            {
               "textRaw": "`--experimental-inspector-network-resource`",
               "name": "`--experimental-inspector-network-resource`",
               "type": "module",
@@ -1062,7 +1086,8 @@
               "type": "module",
               "meta": {
                 "added": [
-                  "v26.4.0"
+                  "v26.4.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1082,7 +1107,10 @@
                 ],
                 "changes": [
                   {
-                    "version": "v26.5.0",
+                    "version": [
+                      "v26.5.0",
+                      "v24.20.0"
+                    ],
                     "pr-url": "https://github.com/nodejs/node/pull/64154",
                     "description": "Print the top-level awaits without evaluating the modules."
                   }
@@ -1097,7 +1125,8 @@
               "type": "module",
               "meta": {
                 "added": [
-                  "v25.0.0"
+                  "v25.0.0",
+                  "v24.16.0"
                 ],
                 "changes": []
               },
@@ -1141,7 +1170,8 @@
               "type": "module",
               "meta": {
                 "added": [
-                  "v25.5.0"
+                  "v25.5.0",
+                  "v24.16.0"
                 ],
                 "changes": []
               },
@@ -1156,7 +1186,8 @@
               "type": "module",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1164,6 +1195,21 @@
               "stabilityText": "Experimental",
               "desc": "<p>Enable the experimental <a href=\"stream_iter.html\"><code>node:stream/iter</code></a> module.</p>",
               "displayName": "`--experimental-stream-iter`"
+            },
+            {
+              "textRaw": "`--experimental-strip-private-modules`",
+              "name": "`--experimental-strip-private-modules`",
+              "type": "module",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.0.0"
+                ],
+                "changes": []
+              },
+              "stability": 1,
+              "stabilityText": "Experimental",
+              "desc": "<p>By default, Node.js refuses to strip types from TypeScript files inside\nfolders under a <code>node_modules</code> path. This flag enables type stripping for\nsuch files when they belong to a package whose <code>package.json</code> contains\n<code>\"private\": true</code>. Files belonging to non-private packages still throw\n<a href=\"errors.html#err_unsupported_node_modules_type_stripping\"><code>ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING</code></a>.\nThe limitation to private packages should never be lifted,\nas publishing packages with TypeScript sources\nis highly discouraged.\nStripping types inside <code>node_modules</code> is intended only\nfor local development.</p>",
+              "displayName": "`--experimental-strip-private-modules`"
             },
             {
               "textRaw": "`--experimental-test-coverage`",
@@ -1220,7 +1266,8 @@
               "type": "module",
               "meta": {
                 "added": [
-                  "v26.2.0"
+                  "v26.2.0",
+                  "v24.19.0"
                 ],
                 "changes": []
               },
@@ -1228,21 +1275,6 @@
               "stabilityText": "Early development",
               "desc": "<p>Run only tests that match the provided boolean tag-filter expression. Tests\ndeclare tags via the <code>tags</code> option on <code>test()</code>, <code>it()</code>, <code>suite()</code>, or\n<code>describe()</code>. Tags inherit from suites to nested tests by union.</p>\n<p>The expression supports boolean operators (<code>and</code>/<code>&#x26;&#x26;</code>, <code>or</code>/<code>||</code>,\n<code>not</code>/<code>!</code>), parentheses for grouping, and <code>*</code> wildcards inside identifiers.\nStandard precedence applies: <code>not</code> binds tighter than <code>and</code>, which binds\ntighter than <code>or</code>. See <a href=\"test.html#test-tags\">Test tags</a> for the full grammar and behavior.</p>\n<p>The flag may be specified more than once; multiple expressions are combined\nwith AND, so a test must satisfy every expression to run.</p>\n<p>A malformed expression causes the test runner to exit with a non-zero status\nbefore running any tests.</p>",
               "displayName": "`--experimental-test-tag-filter='<expr>'`"
-            },
-            {
-              "textRaw": "`--experimental-vfs`",
-              "name": "`--experimental-vfs`",
-              "type": "module",
-              "meta": {
-                "added": [
-                  "v26.4.0"
-                ],
-                "changes": []
-              },
-              "stability": 1,
-              "stabilityText": "Experimental",
-              "desc": "<p>Enable the experimental <a href=\"vfs.html\"><code>node:vfs</code></a> module.</p>",
-              "displayName": "`--experimental-vfs`"
             },
             {
               "textRaw": "`--experimental-vm-modules`",
@@ -1337,13 +1369,16 @@
                 ],
                 "changes": [
                   {
-                    "version": "v26.9.0",
+                    "version": [
+                      "v26.9.0",
+                      "v24.22.0"
+                    ],
                     "pr-url": "https://github.com/nodejs/node/pull/65645",
                     "description": "Added the optional `provider` and `strict` modes."
                   }
                 ]
               },
-              "desc": "<p>Enable <a href=\"crypto.html#fips-mode\">FIPS mode</a> at startup and prevent it from being disabled from script\ncode. The same OpenSSL requirements as <a href=\"#--enable-fips\"><code>--enable-fips</code></a> apply.</p>\n<p>An optional mode can be specified using <code>--force-fips=mode</code>:</p>\n<ul>\n<li><code>provider</code>: Preserve the OpenSSL FIPS provider's configured handling of\nnon-approved operations. This is the current default when the mode is\nomitted.</li>\n<li><code>strict</code>: Reject non-approved operations reported through the OpenSSL FIPS\nindicator callback. This mode requires OpenSSL 3.4 or later.</li>\n</ul>\n<p>The <code>strict</code> mode only covers operations reported through the callback for\nOpenSSL's default library context. It does not cover native addons that use\nanother <code>OSSL_LIB_CTX</code> or another copy of <code>libcrypto</code>, nor operation-specific\nindicators that do not invoke the callback.</p>",
+              "desc": "<p>Enable <a href=\"crypto.html#fips-mode\">FIPS mode</a> at startup and prevent it from being disabled from script\ncode. This changes the default property query as described for\n<a href=\"#--enable-fips\"><code>--enable-fips</code></a>.</p>\n<p>An optional mode can be specified using <code>--force-fips=mode</code>:</p>\n<ul>\n<li><code>provider</code>: Preserve the OpenSSL FIPS provider's configured handling of\nnon-approved operations. This is the current default when the mode is\nomitted.</li>\n<li><code>strict</code>: Reject non-approved operations reported through the OpenSSL FIPS\nindicator callback. This mode requires OpenSSL 3.4 or later.</li>\n</ul>\n<p>The <code>strict</code> mode only covers operations reported through the callback for\nOpenSSL's default library context. It does not cover native addons that use\nanother <code>OSSL_LIB_CTX</code> or another copy of <code>libcrypto</code>, nor operation-specific\nindicators that do not invoke the callback.</p>",
               "displayName": "`--force-fips[=mode]`"
             },
             {
@@ -1512,6 +1547,19 @@
               },
               "desc": "<p>Print node command-line options.\nThe output of this option is less detailed than this document.</p>",
               "displayName": "`-h`, `--help`"
+            },
+            {
+              "textRaw": "`--hide-internal-stack-frames`",
+              "name": "`--hide-internal-stack-frames`",
+              "type": "module",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.3.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>Collapse stack frames that originate from Node.js internal modules (those\nwhose file name starts with <code>node:internal/</code>), and from the wrapper scripts\nNode.js generates around <a href=\"#-e---eval-script\"><code>--eval</code></a> and stdin input, in printed stack\ntraces. Each\nrun of consecutive internal frames is replaced with a single\n<code>at &#x3C;node:internal> (N frames hidden)</code> line. Frames from user code and from\npublic built-in modules such as <code>node:fs</code> are kept.</p>\n<pre><code class=\"language-console\">$ node --hide-internal-stack-frames -e \"require('node:fs').readFileSync('missing')\"\n...\nError: ENOENT: no such file or directory, open 'missing'\n    at Object.openSync (node:fs:779:18)\n    at Object.readFileSync (node:fs:625:35)\n    at [eval]:1:20\n    at &#x3C;node:internal> (7 frames hidden) {\n...\n</code></pre>\n<p>This applies to <code>error.stack</code> and to the stack traces Node.js prints itself,\nsuch as those from <a href=\"#--trace-uncaught\"><code>--trace-uncaught</code></a>, <a href=\"#--trace-exit\"><code>--trace-exit</code></a>,\n<a href=\"#--trace-sync-io\"><code>--trace-sync-io</code></a>, <a href=\"#--process-timeoutduration\"><code>--process-timeout</code></a>, and the JavaScript stack in a\n<a href=\"report.html\">diagnostic report</a>.</p>\n<p>Frames are collapsed after V8 collects them, so a trace still contains at most\n<a href=\"errors.html#errorstacktracelimit\"><code>Error.stackTraceLimit</code></a> frames. The flag affects only the default\nformatter: an <code>Error.prepareStackTrace</code> function set by the user still\nreceives every frame, and <a href=\"util.html#utilgetcallsitesframecount-options\"><code>util.getCallSites()</code></a> is unaffected.</p>",
+              "displayName": "`--hide-internal-stack-frames`"
             },
             {
               "textRaw": "`--icu-data-dir=file`",
@@ -1755,19 +1803,6 @@
               "displayName": "`--no-addons`"
             },
             {
-              "textRaw": "`--no-async-context-frame`",
-              "name": "`--no-async-context-frame`",
-              "type": "module",
-              "meta": {
-                "added": [
-                  "v24.0.0"
-                ],
-                "changes": []
-              },
-              "desc": "<p>Disables the use of <a href=\"async_context.html#class-asynclocalstorage\"><code>AsyncLocalStorage</code></a> backed by <code>AsyncContextFrame</code> and\nuses the prior implementation which relied on async_hooks. The previous model\nis retained for compatibility with Electron and for cases where the context\nflow may differ. However, if a difference in flow is found please report it.</p>",
-              "displayName": "`--no-async-context-frame`"
-            },
-            {
               "textRaw": "`--no-deprecation`",
               "name": "`--no-deprecation`",
               "type": "module",
@@ -1834,17 +1869,24 @@
               "displayName": "`--no-experimental-global-navigator`"
             },
             {
-              "textRaw": "`--no-experimental-repl-await`",
-              "name": "`--no-experimental-repl-await`",
+              "textRaw": "`--no-experimental-import-text`",
+              "name": "`--no-experimental-import-text`",
               "type": "module",
               "meta": {
                 "added": [
-                  "v16.6.0"
+                  "v26.5.0",
+                  "v24.19.0"
                 ],
-                "changes": []
+                "changes": [
+                  {
+                    "version": "v27.0.0-alpha.0.3.0",
+                    "pr-url": "https://github.com/nodejs/node/pull/67778",
+                    "description": "Text imports are unflagged but still experimental."
+                  }
+                ]
               },
-              "desc": "<p>Use this flag to disable top-level await in REPL.</p>",
-              "displayName": "`--no-experimental-repl-await`"
+              "desc": "<p>Disable importing modules with <code>with { type: 'text' }</code>.</p>",
+              "displayName": "`--no-experimental-import-text`"
             },
             {
               "textRaw": "`--no-experimental-require-module`",
@@ -1858,7 +1900,8 @@
                 "changes": [
                   {
                     "version": [
-                      "v25.4.0"
+                      "v25.4.0",
+                      "v24.15.0"
                     ],
                     "pr-url": "https://github.com/nodejs/node/pull/60959",
                     "description": "The flag was renamed from `--no-experimental-require-module` to `--no-require-module`, with the former marked as legacy."
@@ -1898,21 +1941,27 @@
                   }
                 ]
               },
-              "desc": "<p>Disable the experimental <a href=\"sqlite.html\"><code>node:sqlite</code></a> module.</p>",
+              "desc": "<p>Disable the <a href=\"sqlite.html\"><code>node:sqlite</code></a> module.</p>",
               "displayName": "`--no-experimental-sqlite`"
             },
             {
-              "textRaw": "`--no-experimental-websocket`",
-              "name": "`--no-experimental-websocket`",
+              "textRaw": "`--no-experimental-vfs`",
+              "name": "`--no-experimental-vfs`",
               "type": "module",
               "meta": {
                 "added": [
-                  "v22.0.0"
+                  "v26.4.0"
                 ],
-                "changes": []
+                "changes": [
+                  {
+                    "version": "v27.0.0-alpha.0.0.0",
+                    "pr-url": "https://github.com/nodejs/node/pull/66318",
+                    "description": "VFS is unflagged but still experimental."
+                  }
+                ]
               },
-              "desc": "<p>Disable exposition of <a href=\"https://developer.mozilla.org/docs/Web/API/WebSocket\"><code>&#x3C;WebSocket></code></a> on the global scope.</p>",
-              "displayName": "`--no-experimental-websocket`"
+              "desc": "<p>Disable the experimental <a href=\"vfs.html\"><code>node:vfs</code></a> module and <code>--vfs-load</code>.</p>",
+              "displayName": "`--no-experimental-vfs`"
             },
             {
               "textRaw": "`--no-experimental-webstorage`",
@@ -2005,14 +2054,16 @@
                 "changes": [
                   {
                     "version": [
-                      "v25.4.0"
+                      "v25.4.0",
+                      "v24.15.0"
                     ],
                     "pr-url": "https://github.com/nodejs/node/pull/60959",
                     "description": "This flag is no longer experimental."
                   },
                   {
                     "version": [
-                      "v25.4.0"
+                      "v25.4.0",
+                      "v24.15.0"
                     ],
                     "pr-url": "https://github.com/nodejs/node/pull/60959",
                     "description": "This flag was renamed from `--no-experimental-require-module` to `--no-require-module`."
@@ -2113,7 +2164,7 @@
                 ],
                 "changes": []
               },
-              "desc": "<p>Load an OpenSSL configuration file on startup. The file can activate an\nOpenSSL 3 FIPS provider or configure a FIPS-capable OpenSSL 1.1.1 build. See\n<a href=\"crypto.html#fips-mode\">FIPS mode</a>.</p>\n<p>This option takes precedence over the <code>OPENSSL_CONF</code> environment variable.</p>",
+              "desc": "<p>Load an OpenSSL configuration file on startup. The file can activate an\nOpenSSL FIPS provider. See <a href=\"crypto.html#fips-mode\">FIPS mode</a>.</p>\n<p>This option takes precedence over the <code>OPENSSL_CONF</code> environment variable.</p>",
               "displayName": "`--openssl-config=file`"
             },
             {
@@ -2127,7 +2178,7 @@
                 ],
                 "changes": []
               },
-              "desc": "<p>Enable OpenSSL 3.0 legacy provider. For more information please see\n<a href=\"https://www.openssl.org/docs/man3.0/man7/OSSL_PROVIDER-legacy.html\">OSSL_PROVIDER-legacy</a>.</p>",
+              "desc": "<p>Enable OpenSSL's legacy provider. For more information please see\n<a href=\"https://www.openssl.org/docs/man3.0/man7/OSSL_PROVIDER-legacy.html\">OSSL_PROVIDER-legacy</a>.</p>",
               "displayName": "`--openssl-legacy-provider`"
             },
             {
@@ -2177,7 +2228,7 @@
                   }
                 ]
               },
-              "desc": "<p>Enable the Permission Model for current process. When enabled, the\nfollowing permissions are restricted:</p>\n<blockquote>\n<p>See also <a href=\"#--permission-audit\"><code>--permission-audit</code></a> for an audit-only mode\nthat logs violations without denying access.</p>\n</blockquote>\n<ul>\n<li>File System - manageable through\n<a href=\"#--allow-fs-read\"><code>--allow-fs-read</code></a>, <a href=\"#--allow-fs-write\"><code>--allow-fs-write</code></a> flags</li>\n<li>Network - manageable through <a href=\"#--allow-net\"><code>--allow-net</code></a> flag</li>\n<li>Child Process - manageable through <a href=\"#--allow-child-process\"><code>--allow-child-process</code></a> flag</li>\n<li>Worker Threads - manageable through <a href=\"#--allow-worker\"><code>--allow-worker</code></a> flag</li>\n<li>WASI - manageable through <a href=\"#--allow-wasi\"><code>--allow-wasi</code></a> flag</li>\n<li>Addons - manageable through <a href=\"#--allow-addons\"><code>--allow-addons</code></a> flag</li>\n<li>FFI - manageable through <a href=\"#--allow-ffi\"><code>--allow-ffi</code></a> flag</li>\n<li>OpenSSL STORE loaders - manageable through <a href=\"#--allow-openssl-store\"><code>--allow-openssl-store</code></a> flag</li>\n</ul>",
+              "desc": "<p>Enable the Permission Model for current process. When enabled, the\nfollowing permissions are restricted:</p>\n<blockquote>\n<p>See also <a href=\"#--permission-audit\"><code>--permission-audit</code></a> for an audit-only mode\nthat logs violations without denying access.</p>\n</blockquote>\n<ul>\n<li>File System - manageable through\n<a href=\"#--allow-fs-read\"><code>--allow-fs-read</code></a>, <a href=\"#--allow-fs-write\"><code>--allow-fs-write</code></a> flags</li>\n<li>Network - manageable through <a href=\"#--allow-net\"><code>--allow-net</code></a> flag</li>\n<li>Environment variables - manageable through <a href=\"#--allow-env\"><code>--allow-env</code></a> flag</li>\n<li>Child Process - manageable through <a href=\"#--allow-child-process\"><code>--allow-child-process</code></a> flag</li>\n<li>Worker Threads - manageable through <a href=\"#--allow-worker\"><code>--allow-worker</code></a> flag</li>\n<li>WASI - manageable through <a href=\"#--allow-wasi\"><code>--allow-wasi</code></a> flag</li>\n<li>Addons - manageable through <a href=\"#--allow-addons\"><code>--allow-addons</code></a> flag</li>\n<li>FFI - manageable through <a href=\"#--allow-ffi\"><code>--allow-ffi</code></a> flag</li>\n<li>OpenSSL STORE loaders - manageable through <a href=\"#--allow-openssl-store\"><code>--allow-openssl-store</code></a> flag</li>\n</ul>",
               "displayName": "`--permission`"
             },
             {
@@ -2186,7 +2237,8 @@
               "type": "module",
               "meta": {
                 "added": [
-                  "v25.8.0"
+                  "v25.8.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -2239,6 +2291,21 @@
               "displayName": "`-p`, `--print \"script\"`"
             },
             {
+              "textRaw": "`--process-timeout-worker-stacks`",
+              "name": "`--process-timeout-worker-stacks`",
+              "type": "module",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.2.0"
+                ],
+                "changes": []
+              },
+              "stability": 1.1,
+              "stabilityText": "Active development",
+              "desc": "<p>When <a href=\"#--process-timeoutduration\"><code>--process-timeout</code></a> expires, also prints what each <a href=\"worker_threads.html#class-worker\"><code>Worker</code></a> thread,\nincluding Workers created by other Workers, was doing and which resources were\nkeeping its event loop alive to stderr, after the summary for the main thread:</p>\n<pre><code class=\"language-console\">$ node --process-timeout=5s --process-timeout-worker-stacks app.js\n(node:25418) Process timed out after 5s (--process-timeout). Exiting with code 124.\nMain thread was not executing JavaScript.\nResources keeping the event loop alive:\n    Worker (thread 2, name 'WorkerThread')\n    Worker (thread 1, name 'compute')\nWorker thread 1 (name 'compute') was executing JavaScript:\n    at spin (/home/user/compute.js:3:3)\n    at /home/user/compute.js:6:1\n    at node:internal/modules/cjs/loader:1989:14\n    at node:internal/modules/cjs/loader:2129:10\n    at node:internal/modules/cjs/loader:1711:32\n    at node:internal/modules/cjs/loader:1501:12\n    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)\n    at executeUserEntryPoint (node:internal/modules/run_main:166:5)\n    at node:internal/main/worker_thread:247:26\n    at [nodejs.internal.kHybridDispatch] (node:internal/event_target:876:20)\nNo resources keeping its event loop alive were found.\nWorker thread 2 (name 'WorkerThread') was not executing JavaScript.\nResources keeping its event loop alive:\n    Timeout (next due in 28ms)\n</code></pre>\n<p>Worker threads that do not respond within two seconds, for example because\nthey are blocked in a synchronous operation such as\n<a href=\"child_process.html#child_processexecsynccommand-options\"><code>child_process.execSync()</code></a>, are listed without a stack trace or\nresources. Requires\n<a href=\"#--process-timeoutduration\"><code>--process-timeout</code></a>.</p>",
+              "displayName": "`--process-timeout-worker-stacks`"
+            },
+            {
               "textRaw": "`--process-timeout=duration`",
               "name": "`--process-timeout=duration`",
               "type": "module",
@@ -2246,11 +2313,17 @@
                 "added": [
                   "v26.11.0"
                 ],
-                "changes": []
+                "changes": [
+                  {
+                    "version": "v27.0.0-alpha.0.2.0",
+                    "pr-url": "https://github.com/nodejs/node/pull/67506",
+                    "description": "The flag is no longer experimental."
+                  }
+                ]
               },
-              "stability": 1.1,
-              "stabilityText": "Active development",
-              "desc": "<p>Exits the process with code <code>124</code> if it is still running after <code>duration</code>,\nmeasured from the start of the process. <code>duration</code> is a positive integer\nfollowed by a unit: <code>ms</code>, <code>s</code>, <code>m</code>, or <code>h</code>, for example <code>500ms</code>, <code>30s</code>, <code>5m</code>, or\n<code>1h</code>. The exit code matches the one used by the <code>timeout(1)</code> command.</p>\n<p>Before exiting, Node.js prints what the main thread was doing and which\nresources were keeping the event loop alive to stderr:</p>\n<pre><code class=\"language-console\">$ node --process-timeout=5s server.js\n(node:25418) Process timed out after 5s (--process-timeout). Exiting with code 124.\nMain thread was not executing JavaScript.\nResources keeping the event loop alive:\n    TCPServerWrap (listening on [::]:3000, fd 20)\n    Timeout x2 (next due in 2931ms)\n</code></pre>\n<p>If the main thread was executing JavaScript, its stack trace is printed instead.\nUse <a href=\"#--report-on-process-timeout\"><code>--report-on-process-timeout</code></a> to also generate a <a href=\"report.html\">diagnostic report</a>.</p>\n<p>The process exits without emitting the <code>'beforeExit'</code> and <code>'exit'</code> events, as\nthe JavaScript code may be what keeps the process running. Code coverage and\nprofiles, such as those enabled with <a href=\"#node_v8_coveragedir\"><code>NODE_V8_COVERAGE=dir</code></a> or\n<a href=\"#--cpu-prof\"><code>--cpu-prof</code></a>, are still written.</p>\n<p>If the main thread does not respond within two seconds, for example because it\nis blocked in a synchronous operation such as <a href=\"child_process.html#child_processexecsynccommand-options\"><code>child_process.execSync()</code></a>,\nNode.js exits immediately without printing the stack trace and resources.</p>\n<p>This option is not allowed in <a href=\"#node_optionsoptions\"><code>NODE_OPTIONS</code></a>, and it cannot be combined\nwith the options that enable the inspector, such as <code>--inspect</code>,\n<code>--inspect-brk</code>, <code>--inspect-wait</code>, <code>--inspect-port</code>, and\n<code>--inspect-publish-uid</code>, nor with <code>node inspect</code>, <code>--run</code>, or\n<code>--build-snapshot</code>. While it is in effect, <a href=\"inspector.html#inspectoropenport-host-wait\"><code>inspector.open()</code></a> and\n<a href=\"inspector.html#sessionconnecttomainthread\"><code>session.connectToMainThread()</code></a> throw, and requests to activate the\ninspector with <code>SIGUSR1</code> are ignored.</p>\n<p>Child processes that inherit <code>process.execArgv</code>, such as those created with\n<a href=\"child_process.html#child_processforkmodulepath-args-options\"><code>child_process.fork()</code></a>, apply the timeout from their own start. With\n<a href=\"#--watch\"><code>--watch</code></a>, the timeout applies to each run of the application rather than\nto the process that watches for changes. When\n<a href=\"test.html#running-tests-from-the-command-line\">running tests from the command line</a>, the test runner process applies the\ntimeout to the whole run, and each test file that runs in its own process\napplies it as well.</p>",
+              "stability": 2,
+              "stabilityText": "Stable",
+              "desc": "<p>Exits the process with code <code>124</code> if it is still running after <code>duration</code>,\nmeasured from the start of the process. <code>duration</code> is a positive integer\nfollowed by a unit: <code>ms</code>, <code>s</code>, <code>m</code>, or <code>h</code>, for example <code>500ms</code>, <code>30s</code>, <code>5m</code>, or\n<code>1h</code>. The exit code matches the one used by the <code>timeout(1)</code> command.</p>\n<p>Before exiting, Node.js prints what the main thread was doing and which\nresources were keeping the event loop alive to stderr:</p>\n<pre><code class=\"language-console\">$ node --process-timeout=5s server.js\n(node:25418) Process timed out after 5s (--process-timeout). Exiting with code 124.\nMain thread was not executing JavaScript.\nResources keeping the event loop alive:\n    TCPServerWrap (listening on [::]:3000, fd 20)\n    Timeout x2 (next due in 2931ms)\n</code></pre>\n<p>If the main thread was executing JavaScript, its stack trace is printed instead.\nUse <a href=\"#--process-timeout-worker-stacks\"><code>--process-timeout-worker-stacks</code></a> to also print the stack traces of\nWorker threads, and <a href=\"#--report-on-process-timeout\"><code>--report-on-process-timeout</code></a> to also generate a\n<a href=\"report.html\">diagnostic report</a>.</p>\n<p>The process exits without emitting the <code>'beforeExit'</code> and <code>'exit'</code> events, as\nthe JavaScript code may be what keeps the process running. Code coverage and\nprofiles, such as those enabled with <a href=\"#node_v8_coveragedir\"><code>NODE_V8_COVERAGE=dir</code></a> or\n<a href=\"#--cpu-prof\"><code>--cpu-prof</code></a>, are still written.</p>\n<p>If the main thread does not respond within two seconds, for example because it\nis blocked in a synchronous operation such as <a href=\"child_process.html#child_processexecsynccommand-options\"><code>child_process.execSync()</code></a>,\nNode.js exits immediately without printing the stack trace and resources.</p>\n<p>This option is not allowed in <a href=\"#node_optionsoptions\"><code>NODE_OPTIONS</code></a>, and it cannot be combined\nwith the options that enable the inspector, such as <code>--inspect</code>,\n<code>--inspect-brk</code>, <code>--inspect-wait</code>, <code>--inspect-port</code>, and\n<code>--inspect-publish-uid</code>, nor with <code>node inspect</code>, <code>--run</code>, or\n<code>--build-snapshot</code>. While it is in effect, <a href=\"inspector.html#inspectoropenport-host-wait\"><code>inspector.open()</code></a> and\n<a href=\"inspector.html#sessionconnecttomainthread\"><code>session.connectToMainThread()</code></a> throw, and requests to activate the\ninspector with <code>SIGUSR1</code> are ignored.</p>\n<p>Child processes that inherit <code>process.execArgv</code>, such as those created with\n<a href=\"child_process.html#child_processforkmodulepath-args-options\"><code>child_process.fork()</code></a>, apply the timeout from their own start. With\n<a href=\"#--watch\"><code>--watch</code></a>, the timeout applies to each run of the application rather than\nto the process that watches for changes. When\n<a href=\"test.html#running-tests-from-the-command-line\">running tests from the command line</a>, the test runner process applies the\ntimeout to the whole run, and each test file that runs in its own process\napplies it as well.</p>",
               "displayName": "`--process-timeout=duration`"
             },
             {
@@ -2424,10 +2497,16 @@
                 "added": [
                   "v26.11.0"
                 ],
-                "changes": []
+                "changes": [
+                  {
+                    "version": "v27.0.0-alpha.0.2.0",
+                    "pr-url": "https://github.com/nodejs/node/pull/67506",
+                    "description": "The flag is no longer experimental."
+                  }
+                ]
               },
-              "stability": 1.1,
-              "stabilityText": "Active development",
+              "stability": 2,
+              "stabilityText": "Stable",
               "desc": "<p>Enables the report to be generated when <a href=\"#--process-timeoutduration\"><code>--process-timeout</code></a> expires, in\naddition to the summary printed to stderr. Useful to inspect the JavaScript\nand native stacks, the event loop state, and resource consumption to reason\nabout why the process did not exit. Requires <a href=\"#--process-timeoutduration\"><code>--process-timeout</code></a>.</p>\n<p>Worker threads that do not provide their part of the report within two\nseconds, for example because they are blocked in a synchronous operation such\nas <a href=\"child_process.html#child_processexecsynccommand-options\"><code>child_process.execSync()</code></a>, are left out of it.</p>",
               "displayName": "`--report-on-process-timeout`"
             },
@@ -2553,7 +2632,15 @@
                 ],
                 "changes": [
                   {
-                    "version": "v26.9.0",
+                    "version": "v27.0.0-alpha.0.3.0",
+                    "pr-url": "https://github.com/nodejs/node/pull/67736",
+                    "description": "Forwards signals to the script and propagates its exit status."
+                  },
+                  {
+                    "version": [
+                      "v26.9.0",
+                      "v24.22.0"
+                    ],
                     "pr-url": "https://github.com/nodejs/node/pull/64606",
                     "description": "Passing `--run` without a command lists the available scripts."
                   },
@@ -2589,6 +2676,13 @@
                   "type": "module",
                   "desc": "<p>The following environment variables are set when running a script with <code>--run</code>:</p>\n<ul>\n<li><code>NODE_RUN_SCRIPT_NAME</code>: The name of the script being run. For example, if\n<code>--run</code> is used to run <code>test</code>, the value of this variable will be <code>test</code>.</li>\n<li><code>NODE_RUN_PACKAGE_JSON_PATH</code>: The path to the <code>package.json</code> that is being\nprocessed.</li>\n</ul>\n<p>Environment variables loaded from a file with <a href=\"#--env-filefile\"><code>--env-file</code></a> are not applied\nto the command executed by <code>--run</code>.</p>",
                   "displayName": "Environment variables"
+                },
+                {
+                  "textRaw": "Signals and exit codes",
+                  "name": "signals_and_exit_codes",
+                  "type": "module",
+                  "desc": "<p><code>node --run</code> exits with the exit code of the script, or with the signal that\nterminated it. If the script was terminated by a signal whose default action\ndumps core (such as <code>SIGSEGV</code> or <code>SIGABRT</code>), <code>node --run</code> instead exits with\ncode 128 plus the signal number.</p>\n<p>On POSIX, <code>node --run</code> forwards <code>SIGINT</code>, <code>SIGTERM</code>, <code>SIGHUP</code>, and <code>SIGQUIT</code>\nto the script and waits for it to exit. In a terminal, <kbd>Ctrl</kbd>+<kbd>C</kbd> already reaches the script, so <code>node --run</code> does\nnot forward it a second time.</p>\n<p>The script runs in a shell, which forwarded signals reach. For a compound\ncommand such as <code>build &#x26;&#x26; start</code>, the signal may not reach <code>start</code>. Use <code>exec</code>\n(<code>build &#x26;&#x26; exec start</code>) so that it does.</p>",
+                  "displayName": "Signals and exit codes"
                 }
               ],
               "displayName": "`--run`"
@@ -2768,6 +2862,19 @@
               "displayName": "`--test-coverage-lines=threshold`"
             },
             {
+              "textRaw": "`--test-forbid-only`",
+              "name": "`--test-forbid-only`",
+              "type": "module",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.0.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>Fails the test run if a test or suite is declared with <code>only: true</code>, including\nthe <code>test.only()</code>, <code>it.only()</code>, <code>suite.only()</code>, and <code>describe.only()</code> shorthands,\nor if <code>testContext.runOnly(true)</code> is called. This is useful in CI to prevent\naccidentally committing exclusive tests that exclude the rest of a test suite.</p>\n<p>This option applies with either test isolation mode and takes precedence over\n<code>--test-only</code>. Name filtering, TODO markers, and expected failures do not suppress\ndetected violations. Only declarations evaluated during the run are checked;\ncode inside a skipped test callback is not evaluated.</p>",
+              "displayName": "`--test-forbid-only`"
+            },
+            {
               "textRaw": "`--test-force-exit`",
               "name": "`--test-force-exit`",
               "type": "module",
@@ -2860,7 +2967,8 @@
               "type": "module",
               "meta": {
                 "added": [
-                  "v26.1.0"
+                  "v26.1.0",
+                  "v24.16.0"
                 ],
                 "changes": []
               },
@@ -2873,7 +2981,8 @@
               "type": "module",
               "meta": {
                 "added": [
-                  "v26.1.0"
+                  "v26.1.0",
+                  "v24.16.0"
                 ],
                 "changes": []
               },
@@ -3034,6 +3143,19 @@
               },
               "desc": "<p>Specify an alternative default TLS cipher list. Requires Node.js to be built\nwith crypto support (default).</p>",
               "displayName": "`--tls-cipher-list=list`"
+            },
+            {
+              "textRaw": "`--tls-groups=list`",
+              "name": "`--tls-groups=list`",
+              "type": "module",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.3.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>Set <a href=\"tls.html#tlsdefault_ecdh_curve\"><code>tls.DEFAULT_ECDH_CURVE</code></a>, the default colon-separated list of TLS\ngroups used for key agreement. <strong>Default:</strong> <code>'auto'</code>.</p>",
+              "displayName": "`--tls-groups=list`"
             },
             {
               "textRaw": "`--tls-keylog=file`",
@@ -3470,7 +3592,7 @@
                 ],
                 "changes": []
               },
-              "desc": "<ul>\n<li><code>source</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> A directory or an archive file to mount and run.</li>\n</ul>\n<p>Requires <a href=\"#--experimental-vfs\"><code>--experimental-vfs</code></a>. May be given at most once.</p>\n<p>Mounts <code>source</code> as a virtual file system (<a href=\"vfs.html\"><code>node:vfs</code></a>), and runs the entry\npoint and all subsequent <code>require()</code>/<code>import</code> resolution against that mount\nrather than the real file system. The mount is placed at a reserved mount point\nassigned by Node.js, so it never shadows real paths and no target can be\nchosen. The entry point is taken from the mount the same way <code>node &#x3C;directory></code>\ntakes one: the mount's own <code>package.json</code> <code>\"main\"</code>, or <code>index.js</code>. Any\npositional command-line argument is the program's own (available from\n<code>process.argv[2]</code> onward), never an entry-point override.</p>\n<p><code>process.argv[1]</code> reports <code>source</code> rather than the reserved mount point, since\nthe mount point is an opaque implementation detail.</p>\n<p>The provider backing a source is chosen from the source itself rather than from\nits file name:</p>\n<ul>\n<li>A directory is mounted with a <a href=\"vfs.html#class-realfsprovider\"><code>RealFSProvider</code></a> rooted there.</li>\n<li>A file whose bytes are a ZIP archive is mounted with a <a href=\"vfs.html#class-zipprovider\"><code>ZipProvider</code></a>, so\nan archive can carry any name.</li>\n</ul>\n<p>Providers registered with <code>vfs.registerProvider()</code> (typically from a module\npreloaded with <a href=\"#-r---require-module\"><code>--require</code></a> or <a href=\"#--importmodule\"><code>--import</code></a>) are consulted first, in\nreverse registration order, and may claim directories as well as files. If no\nprovider claims the source, Node.js exits with an error.</p>\n<p>In worker threads <code>--vfs-load</code> mounts but does not load: a worker inherits the\nmount and runs its own entry point, which may itself live in the mount.</p>\n<p>The source is mounted at the same reserved mount point in every thread that\nmounts it, whatever else that thread mounts, so a path into the mount means the\nsame thing in all of them.</p>\n<p>A worker created with its own <code>execArgv</code> inherits none of the parent's options,\nand so does not mount the source at all. To run a script from the mount, such a\nworker must be given the same options again, <code>--experimental-vfs</code> and\n<code>--vfs-load</code>; without them, that thread has no mount for the script to come\nfrom, and the worker fails to load it. <code>--experimental-vfs</code> is also what makes\n<a href=\"vfs.html\"><code>node:vfs</code></a> available to the worker's own code. A worker whose script comes\nfrom anywhere else, such as the real file system, needs nothing added.</p>\n<p><code>--vfs-load</code> is not permitted in <a href=\"#node_optionsoptions\"><code>NODE_OPTIONS</code></a>: which entry point runs is\nthe command line's decision, and the environment must not be able to redirect\nit.</p>\n<pre><code class=\"language-console\">$ node --experimental-vfs --vfs-load=app.zip\n</code></pre>",
+              "desc": "<ul>\n<li><code>source</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> A directory or an archive file to mount and run.</li>\n</ul>\n<p>May be given at most once.</p>\n<p>Mounts <code>source</code> as a virtual file system (<a href=\"vfs.html\"><code>node:vfs</code></a>), and runs the entry\npoint and all subsequent <code>require()</code>/<code>import</code> resolution against that mount\nrather than the real file system. This option is unavailable when\n<code>--no-experimental-vfs</code> disables <a href=\"vfs.html\"><code>node:vfs</code></a>. The mount is placed at a\nreserved mount point\nassigned by Node.js, so it never shadows real paths and no target can be\nchosen. The entry point is taken from the mount the same way <code>node &#x3C;directory></code>\ntakes one: the mount's own <code>package.json</code> <code>\"main\"</code>, or <code>index.js</code>. Any\npositional command-line argument is the program's own (available from\n<code>process.argv[2]</code> onward), never an entry-point override.</p>\n<p><code>process.argv[1]</code> reports <code>source</code> rather than the reserved mount point, since\nthe mount point is an opaque implementation detail.</p>\n<p>The provider backing a source is chosen from the source itself rather than from\nits file name:</p>\n<ul>\n<li>A directory is mounted with a <a href=\"vfs.html#class-realfsprovider\"><code>RealFSProvider</code></a> rooted there.</li>\n<li>A file whose bytes are a ZIP archive is mounted with a <a href=\"vfs.html#class-zipprovider\"><code>ZipProvider</code></a>, so\nan archive can carry any name.</li>\n</ul>\n<p>Providers registered with <code>vfs.registerProvider()</code> (typically from a module\npreloaded with <a href=\"#-r---require-module\"><code>--require</code></a> or <a href=\"#--importmodule\"><code>--import</code></a>) are consulted first, in\nreverse registration order, and may claim directories as well as files. If no\nprovider claims the source, Node.js exits with an error.</p>\n<p>In worker threads <code>--vfs-load</code> mounts but does not load: a worker inherits the\nmount and runs its own entry point, which may itself live in the mount.</p>\n<p>The source is mounted at the same reserved mount point in every thread that\nmounts it, whatever else that thread mounts, so a path into the mount means the\nsame thing in all of them.</p>\n<p>A worker created with its own <code>execArgv</code> inherits none of the parent's options,\nand so does not mount the source at all. To run a script from the mount, such a\nworker must be given <code>--vfs-load</code> again; without it, that thread has no mount\nfor the script to come from, and the worker fails to load it. <a href=\"vfs.html\"><code>node:vfs</code></a> is\navailable to worker code without an experimental flag. A worker whose script\ncomes from anywhere else, such as the real file system, needs nothing added.</p>\n<p><code>--vfs-load</code> is not permitted in <a href=\"#node_optionsoptions\"><code>NODE_OPTIONS</code></a>: which entry point runs is\nthe command line's decision, and the environment must not be able to redirect\nit.</p>\n<p><code>--vfs-load</code> cannot be used in a <a href=\"single-executable-applications.html\">single executable application</a>: its entry\npoint is the <code>\"main\"</code> it was built with, and with <code>\"useVfs\"</code> its own virtual\nfile system is mounted at the mount point reserved for <code>--vfs-load</code>.</p>\n<pre><code class=\"language-console\">$ node --vfs-load=app.zip\n</code></pre>",
               "displayName": "`--vfs-load=source`"
             },
             {
@@ -3540,7 +3662,7 @@
                   }
                 ]
               },
-              "desc": "<p>Starts Node.js in watch mode and specifies what paths to watch.\nWhen in watch mode, changes in the watched paths cause the Node.js process to\nrestart.\nThis will turn off watching of required or imported modules, even when used in\ncombination with <code>--watch</code>.</p>\n<p>This flag cannot be combined with\n<code>--check</code>, <code>--eval</code>, <code>--interactive</code>, <code>--test</code>, or the REPL.</p>\n<p>Note: Using <code>--watch-path</code> implicitly enables <code>--watch</code>, which requires a file path\nand is incompatible with <code>--run</code>, as <code>--run</code> takes precedence and ignores watch mode.</p>\n<pre><code class=\"language-bash\">node --watch-path=./src --watch-path=./tests index.js\n</code></pre>\n<p>This option is only supported on macOS and Windows.\nAn <code>ERR_FEATURE_UNAVAILABLE_ON_PLATFORM</code> exception will be thrown\nwhen the option is used on a platform that does not support it.</p>",
+              "desc": "<p>Starts Node.js in watch mode and specifies what paths to watch.\nWhen in watch mode, changes in the watched paths cause the Node.js process to\nrestart.\nThis will turn off watching of required or imported modules, even when used in\ncombination with <code>--watch</code>.</p>\n<p>This flag cannot be combined with\n<code>--check</code>, <code>--eval</code>, <code>--interactive</code>, <code>--test</code>, or the REPL.</p>\n<p>Note: Using <code>--watch-path</code> implicitly enables <code>--watch</code>, which requires a file path\nand is incompatible with <code>--run</code>, as <code>--run</code> takes precedence and ignores watch mode.</p>\n<pre><code class=\"language-bash\">node --watch-path=./src --watch-path=./tests index.js\n</code></pre>",
               "displayName": "`--watch-path`"
             },
             {
@@ -3597,7 +3719,10 @@
                 ],
                 "changes": [
                   {
-                    "version": "v25.4.0",
+                    "version": [
+                      "v25.4.0",
+                      "v24.15.0"
+                    ],
                     "pr-url": "https://github.com/nodejs/node/pull/60971",
                     "description": "This feature is no longer experimental."
                   }
@@ -3723,7 +3848,7 @@
                 ],
                 "changes": []
               },
-              "desc": "<p>A space-separated list of command-line options. <code>options...</code> are interpreted\nbefore command-line options, so command-line options will override or\ncompound after anything in <code>options...</code>. Node.js will exit with an error if\nan option that is not allowed in the environment is used, such as <code>-p</code> or a\nscript file.</p>\n<p>If an option value contains a space, it can be escaped using double quotes:</p>\n<pre><code class=\"language-bash\">NODE_OPTIONS='--require \"./my path/file.js\"'\n</code></pre>\n<p>A singleton flag passed as a command-line option will override the same flag\npassed into <code>NODE_OPTIONS</code>:</p>\n<pre><code class=\"language-bash\"># The inspector will be available on port 5555\nNODE_OPTIONS='--inspect=localhost:4444' node --inspect=localhost:5555\n</code></pre>\n<p>A flag that can be passed multiple times will be treated as if its\n<code>NODE_OPTIONS</code> instances were passed first, and then its command-line\ninstances afterwards:</p>\n<pre><code class=\"language-bash\">NODE_OPTIONS='--require \"./a.js\"' node --require \"./b.js\"\n# is equivalent to:\nnode --require \"./a.js\" --require \"./b.js\"\n</code></pre>\n<p>Node.js options that are allowed are in the following list. If an option\nsupports both --XX and --no-XX variants, they are both supported but only\none is included in the list below.</p>\n<ul>\n<li><code>--allow-addons</code></li>\n<li><code>--allow-child-process</code></li>\n<li><code>--allow-ffi</code></li>\n<li><code>--allow-fs-read</code></li>\n<li><code>--allow-fs-vfs</code></li>\n<li><code>--allow-fs-write</code></li>\n<li><code>--allow-inspector</code></li>\n<li><code>--allow-net</code></li>\n<li><code>--allow-openssl-store</code></li>\n<li><code>--allow-wasi</code></li>\n<li><code>--allow-worker</code></li>\n<li><code>--bench-isolation</code></li>\n<li><code>--bench-name-pattern</code></li>\n<li><code>--bench-reporter-destination</code></li>\n<li><code>--bench-reporter</code></li>\n<li><code>--bench-samples</code></li>\n<li><code>--bench-warmup</code></li>\n<li><code>--conditions</code>, <code>-C</code></li>\n<li><code>--cpu-prof-dir</code></li>\n<li><code>--cpu-prof-interval</code></li>\n<li><code>--cpu-prof-name</code></li>\n<li><code>--cpu-prof</code></li>\n<li><code>--diagnostic-dir</code></li>\n<li><code>--disable-proto</code></li>\n<li><code>--disable-sigusr1</code></li>\n<li><code>--disable-warning</code></li>\n<li><code>--disable-wasm-trap-handler</code></li>\n<li><code>--dns-result-order</code></li>\n<li><code>--enable-fips-indicator-events</code></li>\n<li><code>--enable-fips</code></li>\n<li><code>--enable-network-family-autoselection</code></li>\n<li><code>--enable-source-maps</code></li>\n<li><code>--entry-url</code></li>\n<li><code>--experimental-abortcontroller</code></li>\n<li><code>--experimental-addon-modules</code></li>\n<li><code>--experimental-bench</code></li>\n<li><code>--experimental-detect-module</code></li>\n<li><code>--experimental-dtls</code></li>\n<li><code>--experimental-eventsource</code></li>\n<li><code>--experimental-import-meta-resolve</code></li>\n<li><code>--experimental-import-text</code></li>\n<li><code>--experimental-json-modules</code></li>\n<li><code>--experimental-loader</code></li>\n<li><code>--experimental-modules</code></li>\n<li><code>--experimental-package-map</code></li>\n<li><code>--experimental-print-required-tla</code></li>\n<li><code>--experimental-quic</code></li>\n<li><code>--experimental-require-module</code></li>\n<li><code>--experimental-shadow-realm</code></li>\n<li><code>--experimental-specifier-resolution</code></li>\n<li><code>--experimental-stream-iter</code></li>\n<li><code>--experimental-test-isolation</code></li>\n<li><code>--experimental-top-level-await</code></li>\n<li><code>--experimental-vfs</code></li>\n<li><code>--experimental-vm-modules</code></li>\n<li><code>--experimental-wasi-unstable-preview1</code></li>\n<li><code>--experimental-web-worker</code></li>\n<li><code>--force-context-aware</code></li>\n<li><code>--force-fips</code></li>\n<li><code>--force-node-api-uncaught-exceptions-policy</code></li>\n<li><code>--frozen-intrinsics</code></li>\n<li><code>--heap-prof-dir</code></li>\n<li><code>--heap-prof-interval</code></li>\n<li><code>--heap-prof-name</code></li>\n<li><code>--heap-prof</code></li>\n<li><code>--heapsnapshot-near-heap-limit</code></li>\n<li><code>--heapsnapshot-signal</code></li>\n<li><code>--http-parser</code></li>\n<li><code>--icu-data-dir</code></li>\n<li><code>--import</code></li>\n<li><code>--input-type</code></li>\n<li><code>--insecure-http-parser</code></li>\n<li><code>--inspect-brk</code></li>\n<li><code>--inspect-port</code>, <code>--debug-port</code></li>\n<li><code>--inspect-publish-uid</code></li>\n<li><code>--inspect-wait</code></li>\n<li><code>--inspect</code></li>\n<li><code>--localstorage-file</code></li>\n<li><code>--max-http-header-size</code></li>\n<li><code>--max-old-space-size-percentage</code></li>\n<li><code>--network-family-autoselection-attempt-timeout</code></li>\n<li><code>--no-addons</code></li>\n<li><code>--no-async-context-frame</code></li>\n<li><code>--no-deprecation</code></li>\n<li><code>--no-experimental-ffi</code></li>\n<li><code>--no-experimental-global-navigator</code></li>\n<li><code>--no-experimental-repl-await</code></li>\n<li><code>--no-experimental-sqlite</code></li>\n<li><code>--no-experimental-strip-types</code></li>\n<li><code>--no-experimental-websocket</code></li>\n<li><code>--no-experimental-webstorage</code></li>\n<li><code>--no-extra-info-on-fatal-exception</code></li>\n<li><code>--no-force-async-hooks-checks</code></li>\n<li><code>--no-global-search-paths</code></li>\n<li><code>--no-network-family-autoselection</code></li>\n<li><code>--no-strip-types</code></li>\n<li><code>--no-warnings</code></li>\n<li><code>--no-webstorage</code></li>\n<li><code>--no-worker-snapshot</code></li>\n<li><code>--node-memory-debug</code></li>\n<li><code>--openssl-config</code></li>\n<li><code>--openssl-legacy-provider</code></li>\n<li><code>--openssl-shared-config</code></li>\n<li><code>--pending-deprecation</code></li>\n<li><code>--permission-audit</code></li>\n<li><code>--permission</code></li>\n<li><code>--preserve-symlinks-main</code></li>\n<li><code>--preserve-symlinks</code></li>\n<li><code>--prof-process</code></li>\n<li><code>--redirect-warnings</code></li>\n<li><code>--report-compact</code></li>\n<li><code>--report-dir</code>, <code>--report-directory</code></li>\n<li><code>--report-exclude-env</code></li>\n<li><code>--report-exclude-network</code></li>\n<li><code>--report-filename</code></li>\n<li><code>--report-on-fatalerror</code></li>\n<li><code>--report-on-signal</code></li>\n<li><code>--report-signal</code></li>\n<li><code>--report-uncaught-exception</code></li>\n<li><code>--require-module</code></li>\n<li><code>--require</code>, <code>-r</code></li>\n<li><code>--secure-heap-min</code></li>\n<li><code>--secure-heap</code></li>\n<li><code>--snapshot-blob</code></li>\n<li><code>--test-coverage-branches</code></li>\n<li><code>--test-coverage-exclude</code></li>\n<li><code>--test-coverage-functions</code></li>\n<li><code>--test-coverage-include-all</code></li>\n<li><code>--test-coverage-include</code></li>\n<li><code>--test-coverage-lines</code></li>\n<li><code>--test-global-setup</code></li>\n<li><code>--test-isolation</code></li>\n<li><code>--test-name-pattern</code></li>\n<li><code>--test-only</code></li>\n<li><code>--test-random-seed</code></li>\n<li><code>--test-randomize</code></li>\n<li><code>--test-reporter-destination</code></li>\n<li><code>--test-reporter</code></li>\n<li><code>--test-rerun-failures</code></li>\n<li><code>--test-shard</code></li>\n<li><code>--test-skip-pattern</code></li>\n<li><code>--throw-deprecation</code></li>\n<li><code>--title</code></li>\n<li><code>--tls-cipher-list</code></li>\n<li><code>--tls-keylog</code></li>\n<li><code>--tls-max-v1.2</code></li>\n<li><code>--tls-max-v1.3</code></li>\n<li><code>--tls-min-v1.0</code></li>\n<li><code>--tls-min-v1.1</code></li>\n<li><code>--tls-min-v1.2</code></li>\n<li><code>--tls-min-v1.3</code></li>\n<li><code>--trace-deprecation</code></li>\n<li><code>--trace-env-js-stack</code></li>\n<li><code>--trace-env-native-stack</code></li>\n<li><code>--trace-env</code></li>\n<li><code>--trace-event-categories</code></li>\n<li><code>--trace-event-file-pattern</code></li>\n<li><code>--trace-events-enabled</code></li>\n<li><code>--trace-exit</code></li>\n<li><code>--trace-require-module</code></li>\n<li><code>--trace-sigint</code></li>\n<li><code>--trace-sync-io</code></li>\n<li><code>--trace-tls</code></li>\n<li><code>--trace-uncaught</code></li>\n<li><code>--trace-warnings</code></li>\n<li><code>--track-heap-objects</code></li>\n<li><code>--unhandled-rejections</code></li>\n<li><code>--use-bundled-ca</code></li>\n<li><code>--use-env-proxy</code></li>\n<li><code>--use-largepages</code></li>\n<li><code>--use-openssl-ca</code></li>\n<li><code>--use-system-ca</code></li>\n<li><code>--v8-pool-size</code></li>\n<li><code>--watch-kill-signal</code></li>\n<li><code>--watch-path</code></li>\n<li><code>--watch-preserve-output</code></li>\n<li><code>--watch</code></li>\n<li><code>--zero-fill-buffers</code></li>\n</ul>\n<p>V8 options that are allowed are:</p>\n<ul>\n<li><code>--abort-on-uncaught-exception</code></li>\n<li><code>--disallow-code-generation-from-strings</code></li>\n<li><code>--enable-etw-stack-walking</code></li>\n<li><code>--expose-gc</code></li>\n<li><code>--interpreted-frames-native-stack</code></li>\n<li><code>--jitless</code></li>\n<li><code>--max-heap-size</code></li>\n<li><code>--max-old-space-size</code></li>\n<li><code>--max-semi-space-size</code></li>\n<li><code>--perf-basic-prof-only-functions</code></li>\n<li><code>--perf-basic-prof</code></li>\n<li><code>--perf-prof-unwinding-info</code></li>\n<li><code>--perf-prof</code></li>\n<li><code>--stack-trace-limit</code></li>\n</ul>\n<p><code>--perf-basic-prof-only-functions</code>, <code>--perf-basic-prof</code>,\n<code>--perf-prof-unwinding-info</code>, and <code>--perf-prof</code> are only available on Linux.</p>\n<p><code>--enable-etw-stack-walking</code> is only available on Windows.</p>",
+              "desc": "<p>A space-separated list of command-line options. <code>options...</code> are interpreted\nbefore command-line options, so command-line options will override or\ncompound after anything in <code>options...</code>. Node.js will exit with an error if\nan option that is not allowed in the environment is used, such as <code>-p</code> or a\nscript file.</p>\n<p>If an option value contains a space, it can be escaped using double quotes:</p>\n<pre><code class=\"language-bash\">NODE_OPTIONS='--require \"./my path/file.js\"'\n</code></pre>\n<p>A singleton flag passed as a command-line option will override the same flag\npassed into <code>NODE_OPTIONS</code>:</p>\n<pre><code class=\"language-bash\"># The inspector will be available on port 5555\nNODE_OPTIONS='--inspect=localhost:4444' node --inspect=localhost:5555\n</code></pre>\n<p>A flag that can be passed multiple times will be treated as if its\n<code>NODE_OPTIONS</code> instances were passed first, and then its command-line\ninstances afterwards:</p>\n<pre><code class=\"language-bash\">NODE_OPTIONS='--require \"./a.js\"' node --require \"./b.js\"\n# is equivalent to:\nnode --require \"./a.js\" --require \"./b.js\"\n</code></pre>\n<p>Node.js options that are allowed are in the following list. If an option\nsupports both --XX and --no-XX variants, they are both supported but only\none is included in the list below.</p>\n<ul>\n<li><code>--allow-addons</code></li>\n<li><code>--allow-child-process</code></li>\n<li><code>--allow-env</code></li>\n<li><code>--allow-ffi</code></li>\n<li><code>--allow-fs-read</code></li>\n<li><code>--allow-fs-vfs</code></li>\n<li><code>--allow-fs-write</code></li>\n<li><code>--allow-inspector</code></li>\n<li><code>--allow-net</code></li>\n<li><code>--allow-openssl-store</code></li>\n<li><code>--allow-wasi</code></li>\n<li><code>--allow-worker</code></li>\n<li><code>--bench-gc</code></li>\n<li><code>--bench-isolation</code></li>\n<li><code>--bench-name-pattern</code></li>\n<li><code>--bench-reporter-destination</code></li>\n<li><code>--bench-reporter</code></li>\n<li><code>--bench-samples</code></li>\n<li><code>--bench-warmup</code></li>\n<li><code>--conditions</code>, <code>-C</code></li>\n<li><code>--cpu-prof-dir</code></li>\n<li><code>--cpu-prof-interval</code></li>\n<li><code>--cpu-prof-name</code></li>\n<li><code>--cpu-prof</code></li>\n<li><code>--diagnostic-dir</code></li>\n<li><code>--disable-proto</code></li>\n<li><code>--disable-sigusr1</code></li>\n<li><code>--disable-warning</code></li>\n<li><code>--disable-wasm-trap-handler</code></li>\n<li><code>--dns-result-order</code></li>\n<li><code>--enable-fips-indicator-events</code></li>\n<li><code>--enable-fips</code></li>\n<li><code>--enable-network-family-autoselection</code></li>\n<li><code>--enable-source-maps</code></li>\n<li><code>--entry-url</code></li>\n<li><code>--experimental-abortcontroller</code></li>\n<li><code>--experimental-addon-modules</code></li>\n<li><code>--experimental-bench</code></li>\n<li><code>--experimental-detect-module</code></li>\n<li><code>--experimental-dtls</code></li>\n<li><code>--experimental-eventsource</code></li>\n<li><code>--experimental-import-meta-resolve</code></li>\n<li><code>--experimental-json-modules</code></li>\n<li><code>--experimental-loader</code></li>\n<li><code>--experimental-modules</code></li>\n<li><code>--experimental-package-map</code></li>\n<li><code>--experimental-print-required-tla</code></li>\n<li><code>--experimental-quic</code></li>\n<li><code>--experimental-repl-await</code></li>\n<li><code>--experimental-require-module</code></li>\n<li><code>--experimental-shadow-realm</code></li>\n<li><code>--experimental-specifier-resolution</code></li>\n<li><code>--experimental-stream-iter</code></li>\n<li><code>--experimental-strip-private-modules</code></li>\n<li><code>--experimental-test-isolation</code></li>\n<li><code>--experimental-top-level-await</code></li>\n<li><code>--experimental-vm-modules</code></li>\n<li><code>--experimental-wasi-unstable-preview1</code></li>\n<li><code>--experimental-web-worker</code></li>\n<li><code>--experimental-websocket</code></li>\n<li><code>--force-context-aware</code></li>\n<li><code>--force-fips</code></li>\n<li><code>--force-node-api-uncaught-exceptions-policy</code></li>\n<li><code>--frozen-intrinsics</code></li>\n<li><code>--heap-prof-dir</code></li>\n<li><code>--heap-prof-interval</code></li>\n<li><code>--heap-prof-name</code></li>\n<li><code>--heap-prof</code></li>\n<li><code>--heapsnapshot-near-heap-limit</code></li>\n<li><code>--heapsnapshot-signal</code></li>\n<li><code>--hide-internal-stack-frames</code></li>\n<li><code>--http-parser</code></li>\n<li><code>--icu-data-dir</code></li>\n<li><code>--import</code></li>\n<li><code>--input-type</code></li>\n<li><code>--insecure-http-parser</code></li>\n<li><code>--inspect-brk</code></li>\n<li><code>--inspect-port</code>, <code>--debug-port</code></li>\n<li><code>--inspect-publish-uid</code></li>\n<li><code>--inspect-wait</code></li>\n<li><code>--inspect</code></li>\n<li><code>--localstorage-file</code></li>\n<li><code>--max-http-header-size</code></li>\n<li><code>--max-old-space-size-percentage</code></li>\n<li><code>--network-family-autoselection-attempt-timeout</code></li>\n<li><code>--no-addons</code></li>\n<li><code>--no-deprecation</code></li>\n<li><code>--no-experimental-ffi</code></li>\n<li><code>--no-experimental-global-navigator</code></li>\n<li><code>--no-experimental-import-text</code></li>\n<li><code>--no-experimental-sqlite</code></li>\n<li><code>--no-experimental-strip-types</code></li>\n<li><code>--no-experimental-vfs</code></li>\n<li><code>--no-experimental-webstorage</code></li>\n<li><code>--no-extra-info-on-fatal-exception</code></li>\n<li><code>--no-force-async-hooks-checks</code></li>\n<li><code>--no-global-search-paths</code></li>\n<li><code>--no-network-family-autoselection</code></li>\n<li><code>--no-strip-types</code></li>\n<li><code>--no-warnings</code></li>\n<li><code>--no-webstorage</code></li>\n<li><code>--no-worker-snapshot</code></li>\n<li><code>--node-memory-debug</code></li>\n<li><code>--openssl-config</code></li>\n<li><code>--openssl-legacy-provider</code></li>\n<li><code>--openssl-shared-config</code></li>\n<li><code>--pending-deprecation</code></li>\n<li><code>--permission-audit</code></li>\n<li><code>--permission</code></li>\n<li><code>--preserve-symlinks-main</code></li>\n<li><code>--preserve-symlinks</code></li>\n<li><code>--prof-process</code></li>\n<li><code>--redirect-warnings</code></li>\n<li><code>--report-compact</code></li>\n<li><code>--report-dir</code>, <code>--report-directory</code></li>\n<li><code>--report-exclude-env</code></li>\n<li><code>--report-exclude-network</code></li>\n<li><code>--report-filename</code></li>\n<li><code>--report-on-fatalerror</code></li>\n<li><code>--report-on-signal</code></li>\n<li><code>--report-signal</code></li>\n<li><code>--report-uncaught-exception</code></li>\n<li><code>--require-module</code></li>\n<li><code>--require</code>, <code>-r</code></li>\n<li><code>--secure-heap-min</code></li>\n<li><code>--secure-heap</code></li>\n<li><code>--snapshot-blob</code></li>\n<li><code>--test-coverage-branches</code></li>\n<li><code>--test-coverage-exclude</code></li>\n<li><code>--test-coverage-functions</code></li>\n<li><code>--test-coverage-include-all</code></li>\n<li><code>--test-coverage-include</code></li>\n<li><code>--test-coverage-lines</code></li>\n<li><code>--test-forbid-only</code></li>\n<li><code>--test-global-setup</code></li>\n<li><code>--test-isolation</code></li>\n<li><code>--test-name-pattern</code></li>\n<li><code>--test-only</code></li>\n<li><code>--test-random-seed</code></li>\n<li><code>--test-randomize</code></li>\n<li><code>--test-reporter-destination</code></li>\n<li><code>--test-reporter</code></li>\n<li><code>--test-rerun-failures</code></li>\n<li><code>--test-shard</code></li>\n<li><code>--test-skip-pattern</code></li>\n<li><code>--throw-deprecation</code></li>\n<li><code>--title</code></li>\n<li><code>--tls-cipher-list</code></li>\n<li><code>--tls-groups</code></li>\n<li><code>--tls-keylog</code></li>\n<li><code>--tls-max-v1.2</code></li>\n<li><code>--tls-max-v1.3</code></li>\n<li><code>--tls-min-v1.0</code></li>\n<li><code>--tls-min-v1.1</code></li>\n<li><code>--tls-min-v1.2</code></li>\n<li><code>--tls-min-v1.3</code></li>\n<li><code>--trace-deprecation</code></li>\n<li><code>--trace-env-js-stack</code></li>\n<li><code>--trace-env-native-stack</code></li>\n<li><code>--trace-env</code></li>\n<li><code>--trace-event-categories</code></li>\n<li><code>--trace-event-file-pattern</code></li>\n<li><code>--trace-events-enabled</code></li>\n<li><code>--trace-exit</code></li>\n<li><code>--trace-require-module</code></li>\n<li><code>--trace-sigint</code></li>\n<li><code>--trace-sync-io</code></li>\n<li><code>--trace-tls</code></li>\n<li><code>--trace-uncaught</code></li>\n<li><code>--trace-warnings</code></li>\n<li><code>--track-heap-objects</code></li>\n<li><code>--unhandled-rejections</code></li>\n<li><code>--use-bundled-ca</code></li>\n<li><code>--use-env-proxy</code></li>\n<li><code>--use-largepages</code></li>\n<li><code>--use-openssl-ca</code></li>\n<li><code>--use-system-ca</code></li>\n<li><code>--v8-pool-size</code></li>\n<li><code>--watch-kill-signal</code></li>\n<li><code>--watch-path</code></li>\n<li><code>--watch-preserve-output</code></li>\n<li><code>--watch</code></li>\n<li><code>--zero-fill-buffers</code></li>\n</ul>\n<p>V8 options that are allowed are:</p>\n<ul>\n<li><code>--abort-on-uncaught-exception</code></li>\n<li><code>--disallow-code-generation-from-strings</code></li>\n<li><code>--enable-etw-stack-walking</code></li>\n<li><code>--expose-gc</code></li>\n<li><code>--interpreted-frames-native-stack</code></li>\n<li><code>--jitless</code></li>\n<li><code>--max-heap-size</code></li>\n<li><code>--max-old-space-size</code></li>\n<li><code>--max-semi-space-size</code></li>\n<li><code>--perf-basic-prof-only-functions</code></li>\n<li><code>--perf-basic-prof</code></li>\n<li><code>--perf-prof-unwinding-info</code></li>\n<li><code>--perf-prof</code></li>\n<li><code>--stack-trace-limit</code></li>\n</ul>\n<p><code>--perf-basic-prof-only-functions</code>, <code>--perf-basic-prof</code>,\n<code>--perf-prof-unwinding-info</code>, and <code>--perf-prof</code> are only available on Linux.</p>\n<p><code>--enable-etw-stack-walking</code> is only available on Windows.</p>",
               "displayName": "`NODE_OPTIONS=options...`"
             },
             {

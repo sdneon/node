@@ -1,0 +1,1 @@
+import{a as e,s as t}from"./hooks.module-CjYcjYH5.js";import"./compat-BkL-avW7.js";import{l as n}from"./config-HM3Fr3KN.js";var r,i=()=>(r??=fetch(n).then(e=>e.json()).catch(()=>{r=void 0}),r),a=()=>{let[n,r]=t(void 0);return e(()=>{let e=!0;return i().then(t=>{e&&r(t)}),()=>{e=!1}},[]),n};export{a as t};

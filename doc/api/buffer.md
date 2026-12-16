@@ -599,7 +599,9 @@ UTF-8 string.
 ### `blob.textStream()`
 
 <!-- YAML
-added: v26.5.0
+added:
+ - v26.5.0
+ - v24.19.0
 -->
 
 * Returns: {ReadableStream}
@@ -1594,7 +1596,9 @@ console.log(Buffer.isEncoding(''));
 <!-- YAML
 added: v0.11.3
 changes:
-  - version: v26.3.0
+  - version:
+    - v26.3.0
+    - v24.18.0
     pr-url: https://github.com/nodejs/node/pull/63597
     description: Default raised from 8192 to 65536.
 -->
@@ -2158,7 +2162,9 @@ console.log(buf.fill('zz', 'hex'));
 <!-- YAML
 added: v5.3.0
 changes:
-  - version: v26.1.0
+  - version:
+     - v26.1.0
+     - v24.20.0
     pr-url: https://github.com/nodejs/node/pull/62390
     description: Added the `end` parameter.
   - version:
@@ -2226,7 +2232,9 @@ console.log(buf.includes('this', 4));
 <!-- YAML
 added: v1.5.0
 changes:
-  - version: v26.1.0
+  - version:
+     - v26.1.0
+     - v24.20.0
     pr-url: https://github.com/nodejs/node/pull/62390
     description: Added the `end` parameter.
   - version: v8.0.0
@@ -2409,7 +2417,9 @@ for (const key of buf.keys()) {
 <!-- YAML
 added: v6.0.0
 changes:
-  - version: v26.1.0
+  - version:
+     - v26.1.0
+     - v24.20.0
     pr-url: https://github.com/nodejs/node/pull/62390
     description: Added the `end` parameter.
   - version: v8.0.0
@@ -5388,7 +5398,9 @@ added:
   - v19.6.0
   - v18.15.0
 changes:
-  - version: v26.8.0
+  - version:
+     - v26.8.0
+     - v24.21.0
     pr-url: https://github.com/nodejs/node/pull/64504
     description: Detached `ArrayBuffer`s and views backed by them are treated
                  as empty.
@@ -5456,7 +5468,9 @@ added:
   - v19.4.0
   - v18.14.0
 changes:
-  - version: v26.8.0
+  - version:
+     - v26.8.0
+     - v24.21.0
     pr-url: https://github.com/nodejs/node/pull/64504
     description: Detached `ArrayBuffer`s and views backed by them are treated
                  as empty.

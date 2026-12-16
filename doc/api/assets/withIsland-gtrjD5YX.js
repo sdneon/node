@@ -1,0 +1,1 @@
+import"./client-CI1Bv9gP.js";import"./jsx-runtime-BQZGUdkm.js";var e=(e,{name:t,on:n})=>e;export{e as t};

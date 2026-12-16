@@ -7,7 +7,8 @@ if (!common.hasCrypto)
 const assert = require('assert');
 const http2 = require('http2');
 
-const DEFAULT_WINDOW = 65535;
+const DEFAULT_WINDOW = 33554432;
+const SPEC_DEFAULT_WINDOW = 65535;
 
 // Set client & server's windows (or default if undefined) and validate that
 // the both peers see the remote value as expected.
@@ -45,15 +46,18 @@ function check(serverWindow, clientWindow) {
 
 check(undefined, undefined);
 
+// The option shrinks the window below the default, which setLocalWindowSize()
+// cannot do once the connection has been established.
+check(SPEC_DEFAULT_WINDOW, SPEC_DEFAULT_WINDOW);
+
 // Each end of the connection is configured independently.
 check(2 ** 20, 2 ** 21);
 
 // A window below the peer's fixed initial 65535 is the only case that shrinks
 // the window nghttp2 has already accounted for, leaving a reduction to pay off
-// before any WINDOW_UPDATE can be sent again. Larger windows only ever grow it.
-// setLocalWindowSize() cannot do this once the connection is established.
-// Send more than the window to prove the connection still resumes rather than
-// stalling once the reduction is paid.
+// before any WINDOW_UPDATE can be sent again. Larger windows, including the
+// default, only ever grow it. Send more than the window to prove the
+// connection still resumes rather than stalling once the reduction is paid.
 {
   const windowSize = 16384;
   const payload = Buffer.alloc(2 ** 18, 'x');

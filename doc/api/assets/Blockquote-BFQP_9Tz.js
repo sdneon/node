@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-BQZGUdkm.js";var t={wrapper:`YOIJ5a_wrapper`},n=({children:n})=>e(`blockquote`,{className:t.wrapper,children:n});export{n as default};

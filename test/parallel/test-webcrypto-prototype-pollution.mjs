@@ -285,8 +285,9 @@ await withPoisoned(
 
   // [AllowResizable] is not set for BufferSource.
   await withPoisoned(inherited('allowResizable', true), common.mustCall(() =>
-    subtle.digest('SHA-256', new ArrayBuffer(8, { maxByteLength: 1024 }))
-  ));
+    assert.rejects(
+      subtle.digest('SHA-256', new ArrayBuffer(8, { maxByteLength: 1024 })),
+      { name: 'TypeError' })));
 
   // makeException() falls back to ERR_INVALID_ARG_TYPE.
   await withPoisoned(inherited('code', 'ERR_POLLUTED'), common.mustCall(() =>

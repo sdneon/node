@@ -1,16 +1,41 @@
 arg:
 let
   repo = "https://github.com/NixOS/nixpkgs";
-  rev = "c6d65881c5624c9cae5ea6cedef24699b0c0a4c0";
+  rev = "0239e8531fa85b5e6c75eb4bac462c20a9aae230";
   nixpkgs = import (builtins.fetchTarball {
     url = "${repo}/archive/${rev}.tar.gz";
-    sha256 = "1yf4qv3scjygdkg67nibrhbddg3154mv9cxffvykmwcrwfcrrlaq";
+    sha256 = "03y9fkwbr071xms0n4g41c34s508g1w8d3vy61v2g73jjb8nfry9";
   }) arg;
 in
-nixpkgs
-// {
-  perfetto = nixpkgs.callPackage (builtins.fetchurl {
-    url = "https://github.com/NixOS/nixpkgs/raw/79b35bf0bda5cd110f856aa5b5b2c5ba4460dbf5/pkgs/by-name/pe/perfetto/package.nix";
-    sha256 = "0dkbyj1n1cv4s4jiwxxm1k23slvky6fj41cl4238rvkvpa74y82k";
-  }) { };
-}
+# Unstable channel no longer supports Intel architecture for macOS. We can use the 26.05 channel
+# to keep testing on that platform for a little longer.
+# TODO: remove this when 26.05 is EOL (end of 2026)
+if builtins.currentSystem == "x86_64-darwin" then
+  (import ./pkgs-26.05.nix arg)
+else
+  nixpkgs
+  // {
+    # OpenSSL 3.0.x was removed from unstable, but we want to keep testing it.
+    inherit (import ./pkgs-26.05.nix arg)
+      openssl_3
+      ;
+
+    boringssl =
+      let
+        inherit (nixpkgs) boringssl lib writeTextFile;
+      in
+      # BoringSSL does not install the openssl.pc metadata required by configure.
+      # https://boringssl-review.googlesource.com/c/boringssl/+/104208
+      writeTextFile {
+        inherit (boringssl) name;
+        passthru = { inherit (boringssl) version; };
+        destination = "/lib/pkgconfig/openssl.pc";
+        text = ''
+          Name: BoringSSL
+          Description: BoringSSL cryptography library
+          Version: ${boringssl.version}
+          Libs: -L${lib.getLib boringssl}/lib -lcrypto -lssl
+          Cflags: -I${lib.getInclude boringssl}/include
+        '';
+      };
+  }

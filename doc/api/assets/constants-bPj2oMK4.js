@@ -1,0 +1,1 @@
+var e=[`error`,`warning`,`default`,`info`],t=[`Deprecated`,`Experimental`,`Stable`,`Legacy`];export{t as n,e as t};

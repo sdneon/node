@@ -740,6 +740,14 @@ An attempt was made to register something that is not a function as an
 An operation related to module loading is customized by an asynchronous loader
 hook that never settled the promise before the loader thread exits.
 
+<a id="ERR_ASYNC_RESOURCE_DOMAIN_REMOVED"></a>
+
+### `ERR_ASYNC_RESOURCE_DOMAIN_REMOVED`
+
+The `domain` property on `AsyncResource` has been removed. The domain module
+now uses `AsyncLocalStorage` for context propagation instead of `async_hooks`.
+Use `AsyncLocalStorage` instead for context propagation.
+
 <a id="ERR_ASYNC_TYPE"></a>
 
 ### `ERR_ASYNC_TYPE`
@@ -785,12 +793,6 @@ An operation outside the bounds of a `Buffer` was attempted.
 
 An attempt has been made to create a `Buffer` larger than the maximum allowed
 size.
-
-<a id="ERR_CANNOT_WATCH_SIGINT"></a>
-
-### `ERR_CANNOT_WATCH_SIGINT`
-
-Node.js was unable to watch for the `SIGINT` signal.
 
 <a id="ERR_CHILD_CLOSED_BEFORE_REPLY"></a>
 
@@ -909,9 +911,8 @@ Argon2 is not supported by the current version of OpenSSL being used.
 
 ### `ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED`
 
-An OpenSSL engine was requested (for example, through the `clientCertEngine` or
-`privateKeyEngine` TLS options) that is not supported by the version of OpenSSL
-being used, likely due to the compile-time flag `OPENSSL_NO_ENGINE`.
+An OpenSSL engine-based TLS or HTTPS option was used after support for custom
+engines reached End-of-Life in Node.js.
 
 <a id="ERR_CRYPTO_ECDH_INVALID_FORMAT"></a>
 
@@ -927,13 +928,6 @@ class `getPublicKey()` method.
 An invalid value for the `key` argument has been passed to the
 `crypto.ECDH()` class `computeSecret()` method. It means that the public
 key lies outside of the elliptic curve.
-
-<a id="ERR_CRYPTO_ENGINE_UNKNOWN"></a>
-
-### `ERR_CRYPTO_ENGINE_UNKNOWN`
-
-An invalid crypto engine identifier was passed to
-[`require('node:crypto').setEngine()`][].
 
 <a id="ERR_CRYPTO_FIPS_FORCED"></a>
 
@@ -1081,7 +1075,9 @@ The given crypto key object's type is invalid for the attempted operation.
 ### `ERR_CRYPTO_INVALID_MAC`
 
 <!-- YAML
-added: v26.9.0
+added:
+  - v26.9.0
+  - v24.22.0
 -->
 
 An invalid MAC algorithm was specified.
@@ -1124,6 +1120,16 @@ added: v15.0.0
 
 An invalid authentication tag length was provided.
 
+<a id="ERR_CRYPTO_INVALID_X509_CERTIFICATE"></a>
+
+### `ERR_CRYPTO_INVALID_X509_CERTIFICATE`
+
+<!-- YAML
+added: v27.0.0-alpha.0.1.0
+-->
+
+An X.509 certificate field could not be inspected.
+
 <a id="ERR_CRYPTO_JOB_INIT_FAILED"></a>
 
 ### `ERR_CRYPTO_JOB_INIT_FAILED`
@@ -1164,7 +1170,9 @@ OpenSSL with KEM support.
 ### `ERR_CRYPTO_MAC_FINALIZED`
 
 <!-- YAML
-added: v26.9.0
+added:
+  - v26.9.0
+  - v24.22.0
 -->
 
 An operation was attempted on a `Mac` object after finalization was attempted
@@ -1175,7 +1183,9 @@ or an underlying MAC update failed.
 ### `ERR_CRYPTO_MAC_NOT_SUPPORTED`
 
 <!-- YAML
-added: v26.9.0
+added:
+  - v26.9.0
+  - v24.22.0
 -->
 
 Node.js was built without support for the OpenSSL `EVP_MAC` API.
@@ -1185,7 +1195,9 @@ Node.js was built without support for the OpenSSL `EVP_MAC` API.
 ### `ERR_CRYPTO_MAC_UPDATE_FAILED`
 
 <!-- YAML
-added: v26.9.0
+added:
+  - v26.9.0
+  - v24.22.0
 -->
 
 [`mac.update()`][] failed for an unspecified reason.
@@ -1523,6 +1535,13 @@ file in chunks.
 The number of file system events queued without being handled exceeded the size specified in
 `maxQueue` in `fs.watch()`.
 
+<a id="ERR_HEAP_PROFILE_NOT_STARTED"></a>
+
+### `ERR_HEAP_PROFILE_NOT_STARTED`
+
+An operation was attempted on a heap profile that has not been started or has
+already been stopped or disposed.
+
 <a id="ERR_HTTP2_ALTSVC_INVALID_ORIGIN"></a>
 
 ### `ERR_HTTP2_ALTSVC_INVALID_ORIGIN`
@@ -1752,6 +1771,14 @@ provided.
 
 The `Http2Session` closed with a non-zero error code.
 
+<a id="ERR_HTTP2_SESSION_MEMORY_EXCEEDED"></a>
+
+### `ERR_HTTP2_SESSION_MEMORY_EXCEEDED`
+
+A request was rejected before being sent because the `Http2Session` was using
+more memory than its `maxSessionMemory` setting allows. Nothing was sent to the
+peer, so the request can be retried. The session remains usable.
+
 <a id="ERR_HTTP2_SETTINGS_CANCEL"></a>
 
 ### `ERR_HTTP2_SETTINGS_CANCEL`
@@ -1784,6 +1811,15 @@ Use of the `101` Informational status code is forbidden in HTTP/2.
 
 An invalid HTTP status code has been specified. Status codes must be an integer
 between `100` and `599` (inclusive).
+
+<a id="ERR_HTTP2_STREAM_ABORTED"></a>
+
+### `ERR_HTTP2_STREAM_ABORTED`
+
+The peer reset the `Http2Stream` with a clean error code (`NGHTTP2_NO_ERROR`
+or `NGHTTP2_CANCEL`) before sending `END_STREAM`, so the readable side will
+not be fully delivered. Mirrors HTTP/1's `ECONNRESET` for a peer-side
+`socket.destroy()`.
 
 <a id="ERR_HTTP2_STREAM_CANCEL"></a>
 
@@ -1828,7 +1864,10 @@ as specified through the `maxSessionInvalidFrames` option, has been exceeded.
 ### `ERR_HTTP2_TOO_MANY_ORIGINS`
 
 <!-- YAML
-added: v26.3.1
+added:
+ - v26.3.1
+ - v24.17.0
+ - v22.23.0
 -->
 
 The number of uniq origin sent by the server has exceeded the value defined in
@@ -2191,13 +2230,6 @@ An invalid `options.protocol` was passed to `http.request()`.
 Both `breakEvalOnSigint` and `eval` options were set in the [`REPL`][] config,
 which is not supported.
 
-<a id="ERR_INVALID_REPL_INPUT"></a>
-
-### `ERR_INVALID_REPL_INPUT`
-
-The input may not be used in the [`REPL`][]. The conditions under which this
-error is used are described in the [`REPL`][] documentation.
-
 <a id="ERR_INVALID_RETURN_PROPERTY"></a>
 
 ### `ERR_INVALID_RETURN_PROPERTY`
@@ -2543,6 +2575,17 @@ OpenSSL crypto support.
 An attempt was made to use features that require [ICU][], but Node.js was not
 compiled with ICU support.
 
+<a id="ERR_NO_SQLITE"></a>
+
+### `ERR_NO_SQLITE`
+
+<!-- YAML
+added: v27.0.0-alpha.0.2.0
+-->
+
+An attempt was made to use [`node:sqlite`][], but Node.js was not compiled with
+SQLite support.
+
 <a id="ERR_NO_TEMPORAL"></a>
 
 ### `ERR_NO_TEMPORAL`
@@ -2609,7 +2652,9 @@ package specifier mapping.
 ### `ERR_PACKAGE_MAP_EXTERNAL_FILE`
 
 <!-- YAML
-added: v26.4.0
+added:
+ - v26.4.0
+ - v24.20.0
 -->
 
 A module attempted to resolve a bare specifier using the [package map][], but
@@ -2629,7 +2674,9 @@ covers the importing file.
 ### `ERR_PACKAGE_MAP_INVALID`
 
 <!-- YAML
-added: v26.4.0
+added:
+ - v26.4.0
+ - v24.20.0
 -->
 
 The [package map][] configuration file is invalid. This can occur when:
@@ -2650,7 +2697,9 @@ Error [ERR_PACKAGE_MAP_INVALID]: Invalid package map at "./missing.json": file n
 ### `ERR_PACKAGE_MAP_KEY_NOT_FOUND`
 
 <!-- YAML
-added: v26.4.0
+added:
+ - v26.4.0
+ - v24.20.0
 -->
 
 A package's `dependencies` object in the [package map][] references a package
@@ -2817,7 +2866,9 @@ Opening a QUIC stream failed.
 ### `ERR_QUIC_STREAM_ABORTED`
 
 <!-- YAML
-added: v26.2.0
+added:
+ - v26.2.0
+ - v24.20.0
 -->
 
 > Stability: 1 - Experimental
@@ -2830,7 +2881,9 @@ or session with an explicit application or transport error code.
 ### `ERR_QUIC_STREAM_RESET`
 
 <!-- YAML
-added: v26.2.0
+added:
+ - v26.2.0
+ - v24.20.0
 -->
 
 > Stability: 1 - Experimental
@@ -2872,7 +2925,9 @@ A QUIC session failed because version negotiation is required.
 
 <!-- YAML
 changes:
-  - version: v26.5.0
+  - version:
+     - v26.5.0
+     - v24.20.0
     pr-url: https://github.com/nodejs/node/pull/64260
     description: Added the `requireStack` and `topLevelAwaitLocations` properties.
 -->
@@ -2935,7 +2990,9 @@ ES modules. When `require()` encounters an ES module that contains top-level
 ### `ERR_REQUIRE_ESM_RACE_CONDITION`
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.16.0
 -->
 
 > Stability: 1 - Experimental.
@@ -3347,8 +3404,8 @@ disabled.
 
 ### `ERR_TLS_RENEGOTIATION_UNSUPPORTED`
 
-An attempt was made to renegotiate TLS, but the TLS implementation does not
-support caller-initiated renegotiation.
+An attempt was made to renegotiate TLS, or to allow renegotiation on a server,
+but the TLS implementation does not support it.
 
 <a id="ERR_TLS_REQUIRED_SERVER_NAME"></a>
 
@@ -3567,6 +3624,17 @@ entry types are found.
 A `--vfs-load` source does not exist, is neither a regular file nor a
 directory, or is a source no provider claims.
 
+<a id="ERR_VFS_NOT_MOUNTED"></a>
+
+### `ERR_VFS_NOT_MOUNTED`
+
+A path into a virtual file system was used in a thread in which that virtual
+file system is not mounted. Each thread has its own mounts: a virtual file
+system mounted with [`vfs.mount()`][] is not mounted in the [`Worker`][]
+threads, so a worker cannot be started from a script in it. The source
+mounted with [`--vfs-load`][] and the virtual file system of a
+[single executable application][] are mounted in every thread.
+
 <a id="ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING"></a>
 
 ### `ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING`
@@ -3595,12 +3663,6 @@ the following reasons:
 ### `ERR_VM_MODULE_CACHED_DATA_REJECTED`
 
 The `cachedData` option passed to a module constructor is invalid.
-
-<a id="ERR_VM_MODULE_CANNOT_CREATE_CACHED_DATA"></a>
-
-### `ERR_VM_MODULE_CANNOT_CREATE_CACHED_DATA`
-
-Cached data cannot be created for modules which have already been evaluated.
 
 <a id="ERR_VM_MODULE_DIFFERENT_CONTEXT"></a>
 
@@ -3915,6 +3977,17 @@ removed: v15.0.0
 -->
 
 The native call from `process.cpuUsage` could not be processed.
+
+<a id="ERR_CRYPTO_ENGINE_UNKNOWN"></a>
+
+### `ERR_CRYPTO_ENGINE_UNKNOWN`
+
+<!-- YAML
+removed: v27.0.0-alpha.0.0.0
+-->
+
+An invalid crypto engine identifier was passed to
+`require('node:crypto').setEngine()`.
 
 <a id="ERR_CRYPTO_HASH_DIGEST_NO_UTF16"></a>
 
@@ -4469,6 +4542,16 @@ removed: v10.0.0
 
 Used when a given value is out of the accepted range.
 
+<a id="ERR_VM_MODULE_CANNOT_CREATE_CACHED_DATA"></a>
+
+### `ERR_VM_MODULE_CANNOT_CREATE_CACHED_DATA`
+
+<!-- YAML
+removed: v27.0.0-alpha.0.3.0
+-->
+
+Cached data cannot be created for modules which have already been evaluated.
+
 <a id="ERR_VM_MODULE_LINKING_ERRORED"></a>
 
 ### `ERR_VM_MODULE_LINKING_ERRORED`
@@ -4745,6 +4828,7 @@ An error occurred trying to allocate memory. This should never happen.
 [`--force-fips`]: cli.md#--force-fips
 [`--no-addons`]: cli.md#--no-addons
 [`--unhandled-rejections`]: cli.md#--unhandled-rejectionsmode
+[`--vfs-load`]: cli.md#--vfs-loadsource
 [`ABORT_ERR`]: #abort_err
 [`BoundSocket`]: net.md#class-netboundsocket
 [`Class: DOMException`]: globals.md#class-domexception
@@ -4763,6 +4847,7 @@ An error occurred trying to allocate memory. This should never happen.
 [`REPL`]: repl.md
 [`ServerResponse`]: http.md#class-httpserverresponse
 [`Temporal`]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal
+[`Worker`]: worker_threads.md#class-worker
 [`Writable`]: stream.md#class-streamwritable
 [`ZipBuffer`]: zlib.md#class-zlibzipbuffer
 [`ZipFile`]: zlib.md#class-zlibzipfile
@@ -4804,6 +4889,7 @@ An error occurred trying to allocate memory. This should never happen.
 [`new URL(input)`]: url.md#new-urlinput-base
 [`new URLPattern(input)`]: url.md#new-urlpatternstring-baseurl-options
 [`new URLSearchParams(iterable)`]: url.md#new-urlsearchparamsiterable
+[`node:sqlite`]: sqlite.md
 [`package.json`]: packages.md#nodejs-packagejson-field-definitions
 [`postMessage()`]: worker_threads.md#portpostmessagevalue-transferlist
 [`postMessageToThread()`]: worker_threads.md#worker_threadspostmessagetothreadthreadid-value-transferlist-timeout
@@ -4811,7 +4897,6 @@ An error occurred trying to allocate memory. This should never happen.
 [`process.send()`]: process.md#processsendmessage-sendhandle-options-callback
 [`process.setUncaughtExceptionCaptureCallback()`]: process.md#processsetuncaughtexceptioncapturecallbackfn
 [`readable._read()`]: stream.md#readable_readsize
-[`require('node:crypto').setEngine()`]: crypto.md#cryptosetengineengine-flags
 [`require()`]: modules.md#requireid
 [`server.close()`]: net.md#serverclosecallback
 [`server.listen()`]: net.md#serverlisten
@@ -4827,6 +4912,7 @@ An error occurred trying to allocate memory. This should never happen.
 [`util.inspect()`]: util.md#utilinspectobject-options
 [`util.parseArgs()`]: util.md#utilparseargsconfig
 [`v8.startupSnapshot.setDeserializeMainFunction()`]: v8.md#v8startupsnapshotsetdeserializemainfunctioncallback-data
+[`vfs.mount()`]: vfs.md#vfsmount
 [`zlib`]: zlib.md
 [crypto digest algorithm]: crypto.md#cryptogethashes
 [debugger]: debugger.md
@@ -4837,6 +4923,7 @@ An error occurred trying to allocate memory. This should never happen.
 [package map]: packages.md#package-maps
 [relative URL]: https://url.spec.whatwg.org/#relative-url-string
 [self-reference a package using its name]: packages.md#self-referencing-a-package-using-its-name
+[single executable application]: single-executable-applications.md#virtual-file-system-vfs-for-assets
 [special scheme]: https://url.spec.whatwg.org/#special-scheme
 [stream-based]: stream.md
 [syscall]: https://man7.org/linux/man-pages/man2/syscalls.2.html

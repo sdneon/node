@@ -14,6 +14,11 @@
         ],
         "changes": [
           {
+            "version": "v27.0.0-alpha.0.1.0",
+            "pr-url": "https://github.com/nodejs/node/pull/66768",
+            "description": "Allowed \"useCodeCache\" together with \"useVfs\"."
+          },
+          {
             "version": "v25.5.0",
             "pr-url": "https://github.com/nodejs/node/pull/61167",
             "description": "Added built-in single executable application generation via the CLI flag `--build-sea`."
@@ -59,7 +64,7 @@
               },
               "stability": 1,
               "stabilityText": "Early development",
-              "desc": "<p>In addition to using the <code>node:sea</code> API to access individual assets, the\nbundled assets can be exposed as a read-only <a href=\"vfs.html\">virtual file system</a> and\naccessed through standard <code>node:fs</code> APIs. To enable this, set\n<code>\"useVfs\": true</code> in the SEA configuration.</p>\n<p>A virtual file system never shadows the real file system: it is mounted at a\nreserved mount point that cannot exist on the real file system, and the mount\npoint is chosen at runtime rather than being a fixed path. When <code>useVfs</code> is\nenabled, the injected main script itself is placed at the root of the mount\nand executed from there, so <code>__filename</code> and <code>__dirname</code> point inside the\nvirtual file system instead of reflecting <a href=\"process.html#processexecpath\"><code>process.execPath</code></a>. Bundled\ncode therefore reaches the assets through <code>__dirname</code>-relative paths and\nrelative <a href=\"modules.html#requireid\"><code>require()</code></a> calls, without having to know the mount point:</p>\n<pre><code class=\"language-cjs\">const fs = require('node:fs');\nconst path = require('node:path');\n\n// __dirname is the root of the virtual file system holding the assets.\nconst rawConfig = fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8');\nconst data = fs.readFileSync(path.join(__dirname, 'data/file.txt'));\n\n// Directory operations work too.\nconst files = fs.readdirSync(path.join(__dirname, 'assets'));\n\n// Check if a bundled file exists.\nif (fs.existsSync(path.join(__dirname, 'optional.json'))) {\n  // ...\n}\n</code></pre>\n<p>The VFS supports the <code>node:fs</code> operations for reading files and directories.\nSince the SEA VFS is read-only, write operations fail with <code>EROFS</code>. See the\n<a href=\"vfs.html\">VFS documentation</a> for the full list of supported operations.</p>",
+              "desc": "<p>In addition to using the <code>node:sea</code> API to access individual assets, the\nbundled assets can be exposed as a read-only <a href=\"vfs.html\">virtual file system</a> and\naccessed through standard <code>node:fs</code> APIs. To enable this, set\n<code>\"useVfs\": true</code> in the SEA configuration.</p>\n<p>A virtual file system never shadows the real file system: it is mounted at a\nreserved mount point that cannot exist on the real file system, and the mount\npoint is chosen at runtime rather than being a fixed path. When <code>useVfs</code> is\nenabled, the injected main script itself is placed at the root of the mount\nand executed from there, so <code>__filename</code> and <code>__dirname</code> point inside the\nvirtual file system instead of reflecting <a href=\"process.html#processexecpath\"><code>process.execPath</code></a>. Bundled\ncode therefore reaches the assets through <code>__dirname</code>-relative paths and\nrelative <a href=\"modules.html#requireid\"><code>require()</code></a> calls, without having to know the mount point:</p>\n<pre><code class=\"language-cjs\">const fs = require('node:fs');\nconst path = require('node:path');\n\n// __dirname is the root of the virtual file system holding the assets.\nconst rawConfig = fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8');\nconst data = fs.readFileSync(path.join(__dirname, 'data/file.txt'));\n\n// Directory operations work too.\nconst files = fs.readdirSync(path.join(__dirname, 'assets'));\n\n// Check if a bundled file exists.\nif (fs.existsSync(path.join(__dirname, 'optional.json'))) {\n  // ...\n}\n</code></pre>\n<p>The VFS supports the <code>node:fs</code> operations for reading files and directories.\nSince the SEA VFS is read-only, write operations fail with <code>EROFS</code>. See the\n<a href=\"vfs.html\">VFS documentation</a> for the full list of supported operations.</p>\n<p><code>useVfs</code> does for a single executable application what <a href=\"cli.html#--vfs-loadsource\"><code>--vfs-load</code></a> does\nfor <code>node</code>: the entry point is its <code>\"main\"</code>, and modules resolve against its\nown files. <code>--vfs-load</code> therefore cannot be used in a single executable\napplication, whether or not it uses <code>useVfs</code>: <code>--build-sea</code> rejects it in\n<code>\"execArgv\"</code>, and the executable rejects it at startup when it comes from\n<code>--node-options</code> or from the <code>execArgv</code> of a worker.</p>",
               "modules": [
                 {
                   "textRaw": "Loading modules from the VFS in a SEA",
@@ -76,25 +81,46 @@
                   "displayName": "ESM entry points"
                 },
                 {
+                  "textRaw": "Worker threads",
+                  "name": "worker_threads",
+                  "type": "module",
+                  "desc": "<p>The virtual file system is mounted at the mount point reserved for\n<a href=\"cli.html#--vfs-loadsource\"><code>--vfs-load</code></a>, which is the same in every thread, and worker threads mount\nit as well. A path into it, such as the main script's\n<code>__filename</code> or a worker script bundled as an asset, can therefore be loaded\nin a <a href=\"worker_threads.html#class-worker\"><code>Worker</code></a>, which reaches the other assets the same way the main\nscript does:</p>\n<pre><code class=\"language-cjs\">const { Worker } = require('node:worker_threads');\nconst path = require('node:path');\n\n// worker.js is bundled as an asset, at the root of the mount.\nnew Worker(path.join(__dirname, 'worker.js'));\n</code></pre>\n<p>A virtual file system mounted with <a href=\"vfs.html#vfsmount\"><code>vfs.mount()</code></a> in one thread is not\nmounted in the others, so a worker cannot load a script from it.</p>",
+                  "displayName": "Worker threads"
+                },
+                {
                   "textRaw": "Serving the assets from a ZIP archive with `\"vfsArchive\"`",
                   "name": "serving_the_assets_from_a_zip_archive_with_`\"vfsarchive\"`",
                   "type": "module",
-                  "desc": "<p>Instead of listing individual <code>\"assets\"</code>, the configuration can point\n<code>\"vfsArchive\"</code> at a prebuilt ZIP archive. The archive is embedded into the\nexecutable as-is, and the virtual file system serves the files inside it,\ninflating each one when it is read. When the assets are compressible (such\nas JavaScript, JSON, or other text), a deflate-compressed archive can\nsubstantially reduce the size of the generated executable.</p>\n<p>The archive can be built with any ZIP tool, or with the ZIP support in\n<a href=\"zlib.html\"><code>node:zlib</code></a>:</p>\n<pre><code class=\"language-mjs\">import { zipFiles } from 'node:zlib';\nimport { createWriteStream } from 'node:fs';\nimport { pipeline } from 'node:stream/promises';\n\nawait pipeline(\n  zipFiles([\n    ['./dist/config.json', 'config.json'],\n    ['./dist/data.txt', 'data/data.txt'],\n  ]),\n  createWriteStream('assets.zip'),\n);\n</code></pre>\n<p>The mounted file tree looks the same as with <code>\"assets\"</code>: the entries appear\nunder the mount point using their archive names, the main script is placed\nat the mount point root, and access through <code>__dirname</code>-relative paths,\n<code>require()</code>, and <code>import</code> is unchanged. However, <code>sea.getAsset()</code> and\n<code>sea.getAssetAsBlob()</code> do not serve the individual files, because the\nexecutable only embeds the archive; read the files through the file system\nAPIs instead. <code>\"vfsArchive\"</code> requires <code>\"useVfs\": true</code> and cannot be\ncombined with <code>\"assets\"</code>.</p>",
+                  "desc": "<p>Instead of listing individual <code>\"assets\"</code>, the configuration can point\n<code>\"vfsArchive\"</code> at a prebuilt ZIP archive. The archive is embedded into the\nexecutable as-is, and the virtual file system serves the files inside it,\ninflating each one when it is read. When the assets are compressible (such\nas JavaScript, JSON, or other text), a deflate-compressed archive can\nsubstantially reduce the size of the generated executable.</p>\n<p>The archive can be built with any ZIP tool, or with the ZIP support in\n<a href=\"zlib.html\"><code>node:zlib</code></a>:</p>\n<pre><code class=\"language-mjs\">import { zipFiles } from 'node:zlib';\nimport { createWriteStream } from 'node:fs';\nimport { pipeline } from 'node:stream/promises';\n\nawait pipeline(\n  zipFiles([\n    ['./dist/config.json', 'config.json'],\n    ['./dist/data.txt', 'data/data.txt'],\n  ]),\n  createWriteStream('assets.zip'),\n);\n</code></pre>\n<p>The mounted file tree looks the same as with <code>\"assets\"</code>: the entries appear\nunder the mount point using their archive names, the main script is placed\nat the mount point root, and access through <code>__dirname</code>-relative paths,\n<code>require()</code>, and <code>import</code> is unchanged. However, <code>sea.getAsset()</code> and\n<code>sea.getAssetAsBlob()</code> do not serve the individual files, because the\nexecutable only embeds the archive; read the files through the file system\nAPIs instead. <code>\"vfsArchive\"</code> requires <code>\"useVfs\": true</code> and cannot be\ncombined with <code>\"assets\"</code>.</p>\n<p>The archive is mounted at the same mount point as the assets would be, and\nin <a href=\"#worker-threads\">worker threads</a> as well. A path into the archive, such\nas the main script's <code>__filename</code>, can therefore be loaded in a worker:</p>\n<pre><code class=\"language-cjs\">const { Worker, isMainThread } = require('node:worker_threads');\n\nif (isMainThread) {\n  new Worker(__filename);\n} else {\n  // The worker runs the same script, from the same archive.\n  console.log(require('./lib/math.js').add(2, 3));\n}\n</code></pre>",
                   "displayName": "Serving the assets from a ZIP archive with `\"vfsArchive\"`"
                 },
                 {
-                  "textRaw": "Snapshot and code caching limitations",
-                  "name": "snapshot_and_code_caching_limitations",
+                  "textRaw": "Code cache for the modules in the VFS",
+                  "name": "code_cache_for_the_modules_in_the_vfs",
                   "type": "module",
-                  "desc": "<p><code>\"useVfs\": true</code> cannot be used together with <code>\"useSnapshot\": true</code> or\n<code>\"useCodeCache\": true</code>. The code cache limitation is due to incomplete\nimplementation, not a technical impossibility. Consider bundling the\napplication if startup performance matters and do not rely on module loading\nfrom the VFS in that case.</p>",
-                  "displayName": "Snapshot and code caching limitations"
+                  "desc": "<p>When <code>\"useCodeCache\": true</code> is combined with <code>\"useVfs\": true</code>, the code cache\nis not limited to the main script: <code>--build-sea</code> compiles every JavaScript\nmodule in the virtual file system (and every TypeScript module, when type\nstripping is enabled), including the main script and the modules under\n<code>node_modules</code>, and embeds their V8 code cache into the preparation blob.\nThe modules are compiled without being run, so the build has no side\neffects. A module that fails to compile is left out of the cache and fails\nthe same way at run time if the application loads it.</p>\n<p>The cache is keyed by the path of each module inside the mount and verified\nagainst its source, so it is used by the executable whenever the modules are\nloaded from the VFS, and ignored if they changed. The cache is\nplatform-specific, like the code cache of the main script.</p>",
+                  "displayName": "Code cache for the modules in the VFS"
                 },
                 {
-                  "textRaw": "Native addon limitations",
-                  "name": "native_addon_limitations",
+                  "textRaw": "Source maps in the VFS",
+                  "name": "source_maps_in_the_vfs",
                   "type": "module",
-                  "desc": "<p>Native addons (<code>.node</code> files) cannot be loaded directly from the VFS because\n<code>process.dlopen()</code> requires files on the real file system. To use native\naddons in a SEA with VFS, write the asset to a temporary file first. See\n<a href=\"#using-native-addons-in-the-injected-main-script\">Using native addons in the injected main script</a> for an example.</p>",
-                  "displayName": "Native addon limitations"
+                  "desc": "<p><a href=\"https://tc39.es/ecma426/\">Source Map v3</a> maps work in a SEA using <code>\"useVfs\": true</code> exactly as they do\non the real file system, provided the maps are bundled as assets (or inside\nthe <code>\"vfsArchive\"</code> archive) and source map support is enabled in the generated\nexecutable. The <code>.map</code> file is read from inside the mount point, and the\n<code>\"sources\"</code> of the map and the original sources are resolved against the mount\npoint too. As a result, <a href=\"module.html#modulefindsourcemappath\"><code>module.findSourceMap()</code></a>, source-mapped stack\ntraces, and the source line shown above an uncaught error all resolve against\nthe bundled assets rather than the real file system.</p>\n<p>Source maps are enabled in a SEA the same way as in a regular Node.js process\nwith <a href=\"cli.html#--enable-source-maps\"><code>--enable-source-maps</code></a>. The flag is not consumed when it is\npassed as a command-line argument to the executable: with the default\n<code>\"execArgvExtension\": \"env\"</code>, command-line arguments are handed to the\napplication. Set it in <code>\"execArgv\"</code> (or in <a href=\"cli.html#node_optionsoptions\"><code>NODE_OPTIONS</code></a>) instead:</p>\n<pre><code class=\"language-json\">{\n  \"main\": \"sea.js\",\n  \"output\": \"sea\",\n  \"useVfs\": true,\n  \"execArgv\": [\"--enable-source-maps\"],\n  \"assets\": {\n    \"sea.js.map\": \"dist/sea.js.map\",\n    \"original.js\": \"src/original.js\"\n  }\n}\n</code></pre>\n<p>The bundled source must end with a <code>sourceMappingURL</code> magic comment that points\nat the map. A relative path resolves against the location of the script inside\nthe mount, so no mount-point path needs to be hard-coded:</p>\n<pre><code class=\"language-cjs\">// sea.js\n'use strict';\n\nfunction boom() {\n  throw new Error('boom from the original source');\n}\n\nboom();\n//# sourceMappingURL=sea.js.map\n</code></pre>\n<p>If the map embeds <code>sourcesContent</code>, the original source lines are taken from\nthe map itself. Otherwise the original sources must also be bundled (as\nassets, or as entries in the <code>\"vfsArchive\"</code> archive) so that the error source\npreview can be read back through the VFS, as in the configuration above. With\n<code>--enable-source-maps</code> enabled, throwing the error above maps the stack frame\nback to <code>original.js</code> and shows the original source line:</p>\n<pre><code class=\"language-text\">…/vfs/1/original.js:5\n    throw new Error('boom from the original source');\n    ^\n\nError: boom from the original source\n    at boom (…/vfs/1/original.js:5:5)\n</code></pre>\n<p>The <code>…</code> stands in for the reserved mount point, which is chosen at runtime and\ncannot exist on the real file system. When the application is transpiled, the\nbundler typically emits the map next to the bundled file; make sure to bundle\nit with <code>\"assets\"</code> (or include it in the <code>\"vfsArchive\"</code> archive), because the\nVFS never shadows the real file system and the <code>.map</code> file must therefore be\nreachable inside the mount.</p>",
+                  "displayName": "Source maps in the VFS"
+                },
+                {
+                  "textRaw": "Snapshot limitations",
+                  "name": "snapshot_limitations",
+                  "type": "module",
+                  "desc": "<p><code>\"useVfs\": true</code> cannot be used together with <code>\"useSnapshot\": true</code>.</p>",
+                  "displayName": "Snapshot limitations"
+                },
+                {
+                  "textRaw": "Native addons",
+                  "name": "native_addons",
+                  "type": "module",
+                  "desc": "<p>Native addons (<code>.node</code> files) bundled as assets can be loaded from the VFS\nwith <code>require()</code> or <code>process.dlopen()</code>. The operating system's dynamic loader\ncannot open a virtual path, so the addon is loaded from a private,\nself-cleaning temporary image instead. See <a href=\"vfs.html#module-loader-integration\">module loader integration</a> for\ndetails. Without <code>useVfs</code>, see\n<a href=\"#using-native-addons-in-the-injected-main-script\">Using native addons in the injected main script</a>.</p>",
+                  "displayName": "Native addons"
                 }
               ],
               "displayName": "Virtual file system (VFS) for assets"
@@ -110,7 +136,7 @@
               "textRaw": "V8 code cache support",
               "name": "v8_code_cache_support",
               "type": "module",
-              "desc": "<p>When <code>useCodeCache</code> is set to <code>true</code> in the configuration, during the generation\nof the single executable preparation blob, Node.js will compile the <code>main</code>\nscript to generate the V8 code cache. The generated code cache would be part of\nthe preparation blob and get injected into the final executable. When the single\nexecutable application is launched, instead of compiling the <code>main</code> script from\nscratch, Node.js would use the code cache to speed up the compilation, then\nexecute the script, which would improve the startup performance.</p>",
+              "desc": "<p>When <code>useCodeCache</code> is set to <code>true</code> in the configuration, during the generation\nof the single executable preparation blob, Node.js will compile the <code>main</code>\nscript to generate the V8 code cache. The generated code cache would be part of\nthe preparation blob and get injected into the final executable. When the single\nexecutable application is launched, instead of compiling the <code>main</code> script from\nscratch, Node.js would use the code cache to speed up the compilation, then\nexecute the script, which would improve the startup performance.</p>\n<p>When <code>useVfs</code> is also set to <code>true</code>, the code cache covers every module in the\nvirtual file system, see <a href=\"#code-cache-for-the-modules-in-the-vfs\">Code cache for the modules in the VFS</a>.</p>",
               "displayName": "V8 code cache support"
             },
             {
@@ -188,9 +214,9 @@
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {string|ArrayBuffer}",
+                    "textRaw": "Returns: {string | ArrayBuffer}",
                     "name": "return",
-                    "type": "string|ArrayBuffer"
+                    "type": "string | ArrayBuffer"
                   }
                 }
               ],
@@ -238,7 +264,7 @@
                   }
                 }
               ],
-              "desc": "<p>Similar to <a href=\"#seagetassetkey-encoding\"><code>sea.getAsset()</code></a>, but returns the result in a <a href=\"buffer.html#class-blob\"><code>&#x3C;Blob></code></a>.\nAn error is thrown when no matching asset can be found.</p>"
+              "desc": "<p>Similar to <a href=\"#seagetassetkey-encoding\"><code>sea.getAsset()</code></a>, but returns the result in a <code class=\"type\"><a href=\"buffer.html#class-blob\" class=\"type-link\">Blob</a></code>.\nAn error is thrown when no matching asset can be found.</p>"
             },
             {
               "textRaw": "`sea.getRawAsset(key)`",
@@ -285,10 +311,10 @@
                 {
                   "params": [],
                   "return": {
-                    "textRaw": "Returns {string}[] An array containing all the keys of the assets embedded in the executable. If no assets are embedded, returns an empty array.",
+                    "textRaw": "Returns {string[]} An array containing all the keys of the assets embedded in the executable. If no assets are embedded, returns an empty array.",
                     "name": "return",
-                    "type": "string",
-                    "desc": "[] An array containing all the keys of the assets embedded in the executable. If no assets are embedded, returns an empty array."
+                    "type": "string[]",
+                    "desc": "An array containing all the keys of the assets embedded in the executable. If no assets are embedded, returns an empty array."
                   }
                 }
               ],

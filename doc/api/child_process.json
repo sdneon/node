@@ -70,9 +70,9 @@
                       "type": "Object",
                       "options": [
                         {
-                          "textRaw": "`cwd` {string|URL} Current working directory of the child process. **Default:** `process.cwd()`.",
+                          "textRaw": "`cwd` {string | URL} Current working directory of the child process. **Default:** `process.cwd()`.",
                           "name": "cwd",
-                          "type": "string|URL",
+                          "type": "string | URL",
                           "default": "`process.cwd()`",
                           "desc": "Current working directory of the child process."
                         },
@@ -116,9 +116,9 @@
                           "desc": "Largest amount of data in bytes allowed on stdout or stderr. If exceeded, the child process is terminated and any output is truncated. See caveat at `maxBuffer` and Unicode."
                         },
                         {
-                          "textRaw": "`killSignal` {string|integer} **Default:** `'SIGTERM'`",
+                          "textRaw": "`killSignal` {string | integer} **Default:** `'SIGTERM'`",
                           "name": "killSignal",
-                          "type": "string|integer",
+                          "type": "string | integer",
                           "default": "`'SIGTERM'`"
                         },
                         {
@@ -155,14 +155,14 @@
                           "type": "Error"
                         },
                         {
-                          "textRaw": "`stdout` {string|Buffer}",
+                          "textRaw": "`stdout` {string | Buffer}",
                           "name": "stdout",
-                          "type": "string|Buffer"
+                          "type": "string | Buffer"
                         },
                         {
-                          "textRaw": "`stderr` {string|Buffer}",
+                          "textRaw": "`stderr` {string | Buffer}",
                           "name": "stderr",
-                          "type": "string|Buffer"
+                          "type": "string | Buffer"
                         }
                       ],
                       "optional": true
@@ -175,7 +175,7 @@
                   }
                 }
               ],
-              "desc": "<p>Spawns a shell then executes the <code>command</code> within that shell, buffering any\ngenerated output. The <code>command</code> string passed to the exec function is processed\ndirectly by the shell and special characters (vary based on\n<a href=\"https://en.wikipedia.org/wiki/List_of_command-line_interpreters\">shell</a>)\nneed to be dealt with accordingly:</p>\n<pre><code class=\"language-cjs\">const { exec } = require('node:child_process');\n\nexec('\"/path/to/test file/test.sh\" arg1 arg2');\n// Double quotes are used so that the space in the path is not interpreted as\n// a delimiter of multiple arguments.\n\nexec('echo \"The \\\\$HOME variable is $HOME\"');\n// The $HOME variable is escaped in the first instance, but not in the second.\n</code></pre>\n<pre><code class=\"language-mjs\">import { exec } from 'node:child_process';\n\nexec('\"/path/to/test file/test.sh\" arg1 arg2');\n// Double quotes are used so that the space in the path is not interpreted as\n// a delimiter of multiple arguments.\n\nexec('echo \"The \\\\$HOME variable is $HOME\"');\n// The $HOME variable is escaped in the first instance, but not in the second.\n</code></pre>\n<p><strong>Never pass unsanitized user input to this function. Any input containing shell\nmetacharacters may be used to trigger arbitrary command execution.</strong></p>\n<p>If a <code>callback</code> function is provided, it is called with the arguments\n<code>(error, stdout, stderr)</code>. On success, <code>error</code> will be <code>null</code>. On error,\n<code>error</code> will be an instance of <a href=\"errors.html#class-error\"><code>Error</code></a>. The <code>error.code</code> property will be\nthe exit code of the process. By convention, any exit code other than <code>0</code>\nindicates an error. <code>error.signal</code> will be the signal that terminated the\nprocess.</p>\n<p>The <code>stdout</code> and <code>stderr</code> arguments passed to the callback will contain the\nstdout and stderr output of the child process. By default, Node.js will decode\nthe output as UTF-8 and pass strings to the callback. The <code>encoding</code> option\ncan be used to specify the character encoding used to decode the stdout and\nstderr output. If <code>encoding</code> is <code>'buffer'</code>, or an unrecognized character\nencoding, <code>Buffer</code> objects will be passed to the callback instead.</p>\n<blockquote>\n<p>Using the <code>signal</code> option to destroy a long-lived child process as a resource\ncleanup mechanism is deprecated. The <code>signal</code> option remains appropriate for\ncancellation, externally propagated aborts, and timeouts. See\n<a href=\"deprecations.html#dep0209-using-abortsignal-to-dispose-of-resources\">DEP0209</a>.</p>\n</blockquote>\n<pre><code class=\"language-cjs\">const { exec } = require('node:child_process');\nexec('cat *.js missing_file | wc -l', (error, stdout, stderr) => {\n  if (error) {\n    console.error(`exec error: ${error}`);\n    return;\n  }\n  console.log(`stdout: ${stdout}`);\n  console.error(`stderr: ${stderr}`);\n});\n</code></pre>\n<pre><code class=\"language-mjs\">import { exec } from 'node:child_process';\nexec('cat *.js missing_file | wc -l', (error, stdout, stderr) => {\n  if (error) {\n    console.error(`exec error: ${error}`);\n    return;\n  }\n  console.log(`stdout: ${stdout}`);\n  console.error(`stderr: ${stderr}`);\n});\n</code></pre>\n<p>If <code>timeout</code> is greater than <code>0</code>, the parent process will send the signal\nidentified by the <code>killSignal</code> property (the default is <code>'SIGTERM'</code>) if the\nchild process runs longer than <code>timeout</code> milliseconds.</p>\n<p>Unlike the <a href=\"http://man7.org/linux/man-pages/man3/exec.3.html\"><code>exec(3)</code></a> POSIX system call, <code>child_process.exec()</code> does not replace\nthe existing process and uses a shell to execute the command.</p>\n<p>If this method is invoked as its <a href=\"util.html#utilpromisifyoriginal\"><code>util.promisify()</code></a>ed version, it returns\na <code>Promise</code> for an <code>Object</code> with <code>stdout</code> and <code>stderr</code> properties. The returned\n<code>ChildProcess</code> instance is attached to the <code>Promise</code> as a <code>child</code> property. In\ncase of an error (including any error resulting in an exit code other than 0), a\nrejected promise is returned, with the same <code>error</code> object given in the\ncallback, but with two additional properties <code>stdout</code> and <code>stderr</code>.</p>\n<pre><code class=\"language-cjs\">const util = require('node:util');\nconst exec = util.promisify(require('node:child_process').exec);\n\nasync function lsExample() {\n  const { stdout, stderr } = await exec('ls');\n  console.log('stdout:', stdout);\n  console.error('stderr:', stderr);\n}\nlsExample();\n</code></pre>\n<pre><code class=\"language-mjs\">import { promisify } from 'node:util';\nimport child_process from 'node:child_process';\nconst exec = promisify(child_process.exec);\n\nasync function lsExample() {\n  const { stdout, stderr } = await exec('ls');\n  console.log('stdout:', stdout);\n  console.error('stderr:', stderr);\n}\nlsExample();\n</code></pre>\n<p>If the <code>signal</code> option is enabled, calling <code>.abort()</code> on the corresponding\n<code>AbortController</code> is similar to calling <code>.kill()</code> on the child process except\nthe error passed to the callback will be an <code>AbortError</code>:</p>\n<pre><code class=\"language-cjs\">const { exec } = require('node:child_process');\nconst controller = new AbortController();\nconst { signal } = controller;\nconst child = exec('grep ssh', { signal }, (error) => {\n  console.error(error); // an AbortError\n});\ncontroller.abort();\n</code></pre>\n<pre><code class=\"language-mjs\">import { exec } from 'node:child_process';\nconst controller = new AbortController();\nconst { signal } = controller;\nconst child = exec('grep ssh', { signal }, (error) => {\n  console.error(error); // an AbortError\n});\ncontroller.abort();\n</code></pre>"
+              "desc": "<p>Spawns a shell then executes the <code>command</code> within that shell, buffering any\ngenerated output. The <code>command</code> string passed to the exec function is processed\ndirectly by the shell and special characters (vary based on\n<a href=\"https://en.wikipedia.org/wiki/List_of_command-line_interpreters\">shell</a>)\nneed to be dealt with accordingly:</p>\n<pre><code class=\"language-cjs\">const { exec } = require('node:child_process');\n\nexec('\"/path/to/test file/test.sh\" arg1 arg2');\n// Double quotes are used so that the space in the path is not interpreted as\n// a delimiter of multiple arguments.\n\nexec('echo \"The \\\\$HOME variable is $HOME\"');\n// The $HOME variable is escaped in the first instance, but not in the second.\n</code></pre>\n<pre><code class=\"language-mjs\">import { exec } from 'node:child_process';\n\nexec('\"/path/to/test file/test.sh\" arg1 arg2');\n// Double quotes are used so that the space in the path is not interpreted as\n// a delimiter of multiple arguments.\n\nexec('echo \"The \\\\$HOME variable is $HOME\"');\n// The $HOME variable is escaped in the first instance, but not in the second.\n</code></pre>\n<p><strong>Never pass unsanitized user input to this function. Any input containing shell\nmetacharacters may be used to trigger arbitrary command execution.</strong></p>\n<p>If a <code>callback</code> function is provided, it is called with the arguments\n<code>(error, stdout, stderr)</code>. On success, <code>error</code> will be <code>null</code>. On error,\n<code>error</code> will be an instance of <a href=\"errors.html#class-error\"><code>Error</code></a>. The <code>error.code</code> property will be\nthe exit code of the process. By convention, any exit code other than <code>0</code>\nindicates an error. <code>error.signal</code> will be the signal that terminated the\nprocess. <code>error.timedOut</code> will be <code>true</code> if the process was killed because\nthe <code>timeout</code> option expired.</p>\n<p>The <code>stdout</code> and <code>stderr</code> arguments passed to the callback will contain the\nstdout and stderr output of the child process. By default, Node.js will decode\nthe output as UTF-8 and pass strings to the callback. The <code>encoding</code> option\ncan be used to specify the character encoding used to decode the stdout and\nstderr output. If <code>encoding</code> is <code>'buffer'</code>, or an unrecognized character\nencoding, <code>Buffer</code> objects will be passed to the callback instead.</p>\n<blockquote>\n<p>Using the <code>signal</code> option to destroy a long-lived child process as a resource\ncleanup mechanism is deprecated. The <code>signal</code> option remains appropriate for\ncancellation, externally propagated aborts, and timeouts. See\n<a href=\"deprecations.html#dep0209-using-abortsignal-to-dispose-of-resources\">DEP0209</a>.</p>\n</blockquote>\n<pre><code class=\"language-cjs\">const { exec } = require('node:child_process');\nexec('cat *.js missing_file | wc -l', (error, stdout, stderr) => {\n  if (error) {\n    console.error(`exec error: ${error}`);\n    return;\n  }\n  console.log(`stdout: ${stdout}`);\n  console.error(`stderr: ${stderr}`);\n});\n</code></pre>\n<pre><code class=\"language-mjs\">import { exec } from 'node:child_process';\nexec('cat *.js missing_file | wc -l', (error, stdout, stderr) => {\n  if (error) {\n    console.error(`exec error: ${error}`);\n    return;\n  }\n  console.log(`stdout: ${stdout}`);\n  console.error(`stderr: ${stderr}`);\n});\n</code></pre>\n<p>If <code>timeout</code> is greater than <code>0</code>, the parent process will send the signal\nidentified by the <code>killSignal</code> property (the default is <code>'SIGTERM'</code>) if the\nchild process runs longer than <code>timeout</code> milliseconds.</p>\n<p>Unlike the <a href=\"http://man7.org/linux/man-pages/man3/exec.3.html\"><code>exec(3)</code></a> POSIX system call, <code>child_process.exec()</code> does not replace\nthe existing process and uses a shell to execute the command.</p>\n<p>If this method is invoked as its <a href=\"util.html#utilpromisifyoriginal\"><code>util.promisify()</code></a>ed version, it returns\na <code>Promise</code> for an <code>Object</code> with <code>stdout</code> and <code>stderr</code> properties. The returned\n<code>ChildProcess</code> instance is attached to the <code>Promise</code> as a <code>child</code> property. In\ncase of an error (including any error resulting in an exit code other than 0), a\nrejected promise is returned, with the same <code>error</code> object given in the\ncallback, but with two additional properties <code>stdout</code> and <code>stderr</code>.</p>\n<pre><code class=\"language-cjs\">const util = require('node:util');\nconst exec = util.promisify(require('node:child_process').exec);\n\nasync function lsExample() {\n  const { stdout, stderr } = await exec('ls');\n  console.log('stdout:', stdout);\n  console.error('stderr:', stderr);\n}\nlsExample();\n</code></pre>\n<pre><code class=\"language-mjs\">import { promisify } from 'node:util';\nimport child_process from 'node:child_process';\nconst exec = promisify(child_process.exec);\n\nasync function lsExample() {\n  const { stdout, stderr } = await exec('ls');\n  console.log('stdout:', stdout);\n  console.error('stderr:', stderr);\n}\nlsExample();\n</code></pre>\n<p>If the <code>signal</code> option is enabled, calling <code>.abort()</code> on the corresponding\n<code>AbortController</code> is similar to calling <code>.kill()</code> on the child process except\nthe error passed to the callback will be an <code>AbortError</code>:</p>\n<pre><code class=\"language-cjs\">const { exec } = require('node:child_process');\nconst controller = new AbortController();\nconst { signal } = controller;\nconst child = exec('grep ssh', { signal }, (error) => {\n  console.error(error); // an AbortError\n});\ncontroller.abort();\n</code></pre>\n<pre><code class=\"language-mjs\">import { exec } from 'node:child_process';\nconst controller = new AbortController();\nconst { signal } = controller;\nconst child = exec('grep ssh', { signal }, (error) => {\n  console.error(error); // an AbortError\n});\ncontroller.abort();\n</code></pre>"
             },
             {
               "textRaw": "`child_process.execFile(file[, args][, options][, callback])`",
@@ -227,10 +227,10 @@
                       "desc": "The name or path of the executable file to run."
                     },
                     {
-                      "textRaw": "`args` {string}[] List of string arguments.",
+                      "textRaw": "`args` {string[]} List of string arguments.",
                       "name": "args",
-                      "type": "string",
-                      "desc": "[] List of string arguments.",
+                      "type": "string[]",
+                      "desc": "List of string arguments.",
                       "optional": true
                     },
                     {
@@ -239,9 +239,9 @@
                       "type": "Object",
                       "options": [
                         {
-                          "textRaw": "`cwd` {string|URL} Current working directory of the child process.",
+                          "textRaw": "`cwd` {string | URL} Current working directory of the child process.",
                           "name": "cwd",
-                          "type": "string|URL",
+                          "type": "string | URL",
                           "desc": "Current working directory of the child process."
                         },
                         {
@@ -271,9 +271,9 @@
                           "desc": "Largest amount of data in bytes allowed on stdout or stderr. If exceeded, the child process is terminated and any output is truncated. See caveat at `maxBuffer` and Unicode."
                         },
                         {
-                          "textRaw": "`killSignal` {string|integer} **Default:** `'SIGTERM'`",
+                          "textRaw": "`killSignal` {string | integer} **Default:** `'SIGTERM'`",
                           "name": "killSignal",
-                          "type": "string|integer",
+                          "type": "string | integer",
                           "default": "`'SIGTERM'`"
                         },
                         {
@@ -303,11 +303,11 @@
                           "desc": "No quoting or escaping of arguments is done on Windows. Ignored on Unix."
                         },
                         {
-                          "textRaw": "`shell` {boolean|string} If `true`, runs `command` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell. **Default:** `false` (no shell).",
+                          "textRaw": "`shell` {boolean | string} If `true`, runs `file` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell. **Default:** `false` (no shell).",
                           "name": "shell",
-                          "type": "boolean|string",
+                          "type": "boolean | string",
                           "default": "`false` (no shell)",
-                          "desc": "If `true`, runs `command` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell."
+                          "desc": "If `true`, runs `file` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell."
                         },
                         {
                           "textRaw": "`signal` {AbortSignal} allows aborting the child process using an AbortSignal.",
@@ -330,14 +330,14 @@
                           "type": "Error"
                         },
                         {
-                          "textRaw": "`stdout` {string|Buffer}",
+                          "textRaw": "`stdout` {string | Buffer}",
                           "name": "stdout",
-                          "type": "string|Buffer"
+                          "type": "string | Buffer"
                         },
                         {
-                          "textRaw": "`stderr` {string|Buffer}",
+                          "textRaw": "`stderr` {string | Buffer}",
                           "name": "stderr",
-                          "type": "string|Buffer"
+                          "type": "string | Buffer"
                         }
                       ],
                       "optional": true
@@ -350,7 +350,7 @@
                   }
                 }
               ],
-              "desc": "<p>The <code>child_process.execFile()</code> function is similar to <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a>\nexcept that it does not spawn a shell by default. Rather, the specified\nexecutable <code>file</code> is spawned directly as a new process making it slightly more\nefficient than <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a>.</p>\n<blockquote>\n<p>Using the <code>signal</code> option to destroy a long-lived child process as a resource\ncleanup mechanism is deprecated. The <code>signal</code> option remains appropriate for\ncancellation, externally propagated aborts, and timeouts. See\n<a href=\"deprecations.html#dep0209-using-abortsignal-to-dispose-of-resources\">DEP0209</a>.</p>\n</blockquote>\n<p>The same options as <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a> are supported. Since a shell is\nnot spawned, behaviors such as I/O redirection and file globbing are not\nsupported.</p>\n<pre><code class=\"language-cjs\">const { execFile } = require('node:child_process');\nconst child = execFile('node', ['--version'], (error, stdout, stderr) => {\n  if (error) {\n    throw error;\n  }\n  console.log(stdout);\n});\n</code></pre>\n<pre><code class=\"language-mjs\">import { execFile } from 'node:child_process';\nconst child = execFile('node', ['--version'], (error, stdout, stderr) => {\n  if (error) {\n    throw error;\n  }\n  console.log(stdout);\n});\n</code></pre>\n<p>The <code>stdout</code> and <code>stderr</code> arguments passed to the callback will contain the\nstdout and stderr output of the child process. By default, Node.js will decode\nthe output as UTF-8 and pass strings to the callback. The <code>encoding</code> option\ncan be used to specify the character encoding used to decode the stdout and\nstderr output. If <code>encoding</code> is <code>'buffer'</code>, or an unrecognized character\nencoding, <code>Buffer</code> objects will be passed to the callback instead.</p>\n<p>If this method is invoked as its <a href=\"util.html#utilpromisifyoriginal\"><code>util.promisify()</code></a>ed version, it returns\na <code>Promise</code> for an <code>Object</code> with <code>stdout</code> and <code>stderr</code> properties. The returned\n<code>ChildProcess</code> instance is attached to the <code>Promise</code> as a <code>child</code> property. In\ncase of an error (including any error resulting in an exit code other than 0), a\nrejected promise is returned, with the same <code>error</code> object given in the\ncallback, but with two additional properties <code>stdout</code> and <code>stderr</code>.</p>\n<pre><code class=\"language-cjs\">const util = require('node:util');\nconst execFile = util.promisify(require('node:child_process').execFile);\nasync function getVersion() {\n  const { stdout } = await execFile('node', ['--version']);\n  console.log(stdout);\n}\ngetVersion();\n</code></pre>\n<pre><code class=\"language-mjs\">import { promisify } from 'node:util';\nimport child_process from 'node:child_process';\nconst execFile = promisify(child_process.execFile);\nasync function getVersion() {\n  const { stdout } = await execFile('node', ['--version']);\n  console.log(stdout);\n}\ngetVersion();\n</code></pre>\n<p><strong>If the <code>shell</code> option is enabled, do not pass unsanitized user input to this\nfunction. Any input containing shell metacharacters may be used to trigger\narbitrary command execution.</strong></p>\n<p>If the <code>signal</code> option is enabled, calling <code>.abort()</code> on the corresponding\n<code>AbortController</code> is similar to calling <code>.kill()</code> on the child process except\nthe error passed to the callback will be an <code>AbortError</code>:</p>\n<pre><code class=\"language-cjs\">const { execFile } = require('node:child_process');\nconst controller = new AbortController();\nconst { signal } = controller;\nconst child = execFile('node', ['--version'], { signal }, (error) => {\n  console.error(error); // an AbortError\n});\ncontroller.abort();\n</code></pre>\n<pre><code class=\"language-mjs\">import { execFile } from 'node:child_process';\nconst controller = new AbortController();\nconst { signal } = controller;\nconst child = execFile('node', ['--version'], { signal }, (error) => {\n  console.error(error); // an AbortError\n});\ncontroller.abort();\n</code></pre>"
+              "desc": "<p>The <code>child_process.execFile()</code> function is similar to <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a>\nexcept that it does not spawn a shell by default. Rather, the specified\nexecutable <code>file</code> is spawned directly as a new process making it slightly more\nefficient than <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a>.</p>\n<blockquote>\n<p>Using the <code>signal</code> option to destroy a long-lived child process as a resource\ncleanup mechanism is deprecated. The <code>signal</code> option remains appropriate for\ncancellation, externally propagated aborts, and timeouts. See\n<a href=\"deprecations.html#dep0209-using-abortsignal-to-dispose-of-resources\">DEP0209</a>.</p>\n</blockquote>\n<p>The same options as <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a> are supported. If a shell is\nnot spawned, behaviors such as I/O redirection and file globbing are not\nsupported.</p>\n<pre><code class=\"language-cjs\">const { execFile } = require('node:child_process');\nconst child = execFile('node', ['--version'], (error, stdout, stderr) => {\n  if (error) {\n    throw error;\n  }\n  console.log(stdout);\n});\n</code></pre>\n<pre><code class=\"language-mjs\">import { execFile } from 'node:child_process';\nconst child = execFile('node', ['--version'], (error, stdout, stderr) => {\n  if (error) {\n    throw error;\n  }\n  console.log(stdout);\n});\n</code></pre>\n<p>The <code>stdout</code> and <code>stderr</code> arguments passed to the callback will contain the\nstdout and stderr output of the child process. By default, Node.js will decode\nthe output as UTF-8 and pass strings to the callback. The <code>encoding</code> option\ncan be used to specify the character encoding used to decode the stdout and\nstderr output. If <code>encoding</code> is <code>'buffer'</code>, or an unrecognized character\nencoding, <code>Buffer</code> objects will be passed to the callback instead.</p>\n<p>If this method is invoked as its <a href=\"util.html#utilpromisifyoriginal\"><code>util.promisify()</code></a>ed version, it returns\na <code>Promise</code> for an <code>Object</code> with <code>stdout</code> and <code>stderr</code> properties. The returned\n<code>ChildProcess</code> instance is attached to the <code>Promise</code> as a <code>child</code> property. In\ncase of an error (including any error resulting in an exit code other than 0), a\nrejected promise is returned, with the same <code>error</code> object given in the\ncallback, but with two additional properties <code>stdout</code> and <code>stderr</code>.</p>\n<pre><code class=\"language-cjs\">const util = require('node:util');\nconst execFile = util.promisify(require('node:child_process').execFile);\nasync function getVersion() {\n  const { stdout } = await execFile('node', ['--version']);\n  console.log(stdout);\n}\ngetVersion();\n</code></pre>\n<pre><code class=\"language-mjs\">import { promisify } from 'node:util';\nimport child_process from 'node:child_process';\nconst execFile = promisify(child_process.execFile);\nasync function getVersion() {\n  const { stdout } = await execFile('node', ['--version']);\n  console.log(stdout);\n}\ngetVersion();\n</code></pre>\n<p><strong>If the <code>shell</code> option is enabled, do not pass unsanitized user input to this\nfunction. Any input containing shell metacharacters may be used to trigger\narbitrary command execution.</strong></p>\n<p>If the <code>signal</code> option is enabled, calling <code>.abort()</code> on the corresponding\n<code>AbortController</code> is similar to calling <code>.kill()</code> on the child process except\nthe error passed to the callback will be an <code>AbortError</code>:</p>\n<pre><code class=\"language-cjs\">const { execFile } = require('node:child_process');\nconst controller = new AbortController();\nconst { signal } = controller;\nconst child = execFile('node', ['--version'], { signal }, (error) => {\n  console.error(error); // an AbortError\n});\ncontroller.abort();\n</code></pre>\n<pre><code class=\"language-mjs\">import { execFile } from 'node:child_process';\nconst controller = new AbortController();\nconst { signal } = controller;\nconst child = execFile('node', ['--version'], { signal }, (error) => {\n  console.error(error); // an AbortError\n});\ncontroller.abort();\n</code></pre>"
             },
             {
               "textRaw": "`child_process.fork(modulePath[, args][, options])`",
@@ -425,16 +425,16 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`modulePath` {string|URL} The module to run in the child.",
+                      "textRaw": "`modulePath` {string | URL} The module to run in the child.",
                       "name": "modulePath",
-                      "type": "string|URL",
+                      "type": "string | URL",
                       "desc": "The module to run in the child."
                     },
                     {
-                      "textRaw": "`args` {string}[] List of string arguments.",
+                      "textRaw": "`args` {string[]} List of string arguments.",
                       "name": "args",
-                      "type": "string",
-                      "desc": "[] List of string arguments.",
+                      "type": "string[]",
+                      "desc": "List of string arguments.",
                       "optional": true
                     },
                     {
@@ -443,9 +443,9 @@
                       "type": "Object",
                       "options": [
                         {
-                          "textRaw": "`cwd` {string|URL} Current working directory of the child process.",
+                          "textRaw": "`cwd` {string | URL} Current working directory of the child process.",
                           "name": "cwd",
-                          "type": "string|URL",
+                          "type": "string | URL",
                           "desc": "Current working directory of the child process."
                         },
                         {
@@ -468,11 +468,11 @@
                           "desc": "Executable used to create the child process."
                         },
                         {
-                          "textRaw": "`execArgv` {string}[] List of string arguments passed to the executable. **Default:** `process.execArgv`.",
+                          "textRaw": "`execArgv` {string[]} List of string arguments passed to the executable. **Default:** `process.execArgv`.",
                           "name": "execArgv",
-                          "type": "string",
+                          "type": "string[]",
                           "default": "`process.execArgv`",
-                          "desc": "[] List of string arguments passed to the executable."
+                          "desc": "List of string arguments passed to the executable."
                         },
                         {
                           "textRaw": "`gid` {number} Sets the group identity of the process (see `setgid(2)`).",
@@ -494,9 +494,9 @@
                           "desc": "Allows closing the child process using an AbortSignal."
                         },
                         {
-                          "textRaw": "`killSignal` {string|integer} The signal value to be used when the spawned process will be killed by timeout or abort signal. **Default:** `'SIGTERM'`.",
+                          "textRaw": "`killSignal` {string | integer} The signal value to be used when the spawned process will be killed by timeout or abort signal. **Default:** `'SIGTERM'`.",
                           "name": "killSignal",
-                          "type": "string|integer",
+                          "type": "string | integer",
                           "default": "`'SIGTERM'`",
                           "desc": "The signal value to be used when the spawned process will be killed by timeout or abort signal."
                         },
@@ -508,9 +508,9 @@
                           "desc": "If `true`, stdin, stdout, and stderr of the child process will be piped to the parent process, otherwise they will be inherited from the parent process, see the `'pipe'` and `'inherit'` options for `child_process.spawn()`'s `stdio` for more details."
                         },
                         {
-                          "textRaw": "`stdio` {Array|string} See `child_process.spawn()`'s `stdio`. When this option is provided, it overrides `silent`. If the array variant is used, it must contain exactly one item with value `'ipc'` or an error will be thrown. For instance `[0, 1, 2, 'ipc']`.",
+                          "textRaw": "`stdio` {Array | string} See `child_process.spawn()`'s `stdio`. When this option is provided, it overrides `silent`. If the array variant is used, it must contain exactly one item with value `'ipc'` or an error will be thrown. For instance `[0, 1, 2, 'ipc']`.",
                           "name": "stdio",
-                          "type": "Array|string",
+                          "type": "Array | string",
                           "desc": "See `child_process.spawn()`'s `stdio`. When this option is provided, it overrides `silent`. If the array variant is used, it must contain exactly one item with value `'ipc'` or an error will be thrown. For instance `[0, 1, 2, 'ipc']`."
                         },
                         {
@@ -637,10 +637,10 @@
                       "desc": "The command to run."
                     },
                     {
-                      "textRaw": "`args` {string}[] List of string arguments.",
+                      "textRaw": "`args` {string[]} List of string arguments.",
                       "name": "args",
-                      "type": "string",
-                      "desc": "[] List of string arguments.",
+                      "type": "string[]",
+                      "desc": "List of string arguments.",
                       "optional": true
                     },
                     {
@@ -649,9 +649,9 @@
                       "type": "Object",
                       "options": [
                         {
-                          "textRaw": "`cwd` {string|URL} Current working directory of the child process.",
+                          "textRaw": "`cwd` {string | URL} Current working directory of the child process.",
                           "name": "cwd",
-                          "type": "string|URL",
+                          "type": "string | URL",
                           "desc": "Current working directory of the child process."
                         },
                         {
@@ -668,9 +668,9 @@
                           "desc": "Explicitly set the value of `argv[0]` sent to the child process. This will be set to `command` if not specified."
                         },
                         {
-                          "textRaw": "`stdio` {Array|string} Child's stdio configuration (see `options.stdio`).",
+                          "textRaw": "`stdio` {Array | string} Child's stdio configuration (see `options.stdio`).",
                           "name": "stdio",
-                          "type": "Array|string",
+                          "type": "Array | string",
                           "desc": "Child's stdio configuration (see `options.stdio`)."
                         },
                         {
@@ -699,9 +699,9 @@
                           "desc": "Specify the kind of serialization used for sending messages between processes. Possible values are `'json'` and `'advanced'`. See Advanced serialization for more details."
                         },
                         {
-                          "textRaw": "`shell` {boolean|string} If `true`, runs `command` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell. **Default:** `false` (no shell).",
+                          "textRaw": "`shell` {boolean | string} If `true`, runs `command` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell. **Default:** `false` (no shell).",
                           "name": "shell",
-                          "type": "boolean|string",
+                          "type": "boolean | string",
                           "default": "`false` (no shell)",
                           "desc": "If `true`, runs `command` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell."
                         },
@@ -733,9 +733,9 @@
                           "desc": "In milliseconds the maximum amount of time the process is allowed to run."
                         },
                         {
-                          "textRaw": "`killSignal` {string|integer} The signal value to be used when the spawned process will be killed by timeout or abort signal. **Default:** `'SIGTERM'`.",
+                          "textRaw": "`killSignal` {string | integer} The signal value to be used when the spawned process will be killed by timeout or abort signal. **Default:** `'SIGTERM'`.",
                           "name": "killSignal",
-                          "type": "string|integer",
+                          "type": "string | integer",
                           "default": "`'SIGTERM'`",
                           "desc": "The signal value to be used when the spawned process will be killed by timeout or abort signal."
                         }
@@ -788,7 +788,7 @@
                       }
                     ]
                   },
-                  "desc": "<p>The <code>options.stdio</code> option is used to configure the pipes that are established\nbetween the parent and child process. By default, the child's stdin, stdout,\nand stderr are redirected to corresponding <a href=\"#subprocessstdin\"><code>subprocess.stdin</code></a>,\n<a href=\"#subprocessstdout\"><code>subprocess.stdout</code></a>, and <a href=\"#subprocessstderr\"><code>subprocess.stderr</code></a> streams on the\n<a href=\"#class-childprocess\"><code>ChildProcess</code></a> object. This is equivalent to setting the <code>options.stdio</code>\nequal to <code>['pipe', 'pipe', 'pipe']</code>.</p>\n<p>For convenience, <code>options.stdio</code> may be one of the following strings:</p>\n<ul>\n<li><code>'pipe'</code>: equivalent to <code>['pipe', 'pipe', 'pipe']</code> (the default)</li>\n<li><code>'overlapped'</code>: equivalent to <code>['overlapped', 'overlapped', 'overlapped']</code></li>\n<li><code>'ignore'</code>: equivalent to <code>['ignore', 'ignore', 'ignore']</code></li>\n<li><code>'inherit'</code>: equivalent to <code>['inherit', 'inherit', 'inherit']</code> or <code>[0, 1, 2]</code></li>\n</ul>\n<p>Otherwise, the value of <code>options.stdio</code> is an array where each index corresponds\nto an fd in the child. The fds 0, 1, and 2 correspond to stdin, stdout,\nand stderr, respectively. Additional fds can be specified to create additional\npipes between the parent and child. The value is one of the following:</p>\n<ol>\n<li>\n<p><code>'pipe'</code>: Create a pipe between the child process and the parent process.\nThe parent end of the pipe is exposed to the parent as a property on the\n<code>child_process</code> object as <a href=\"#subprocessstdio\"><code>subprocess.stdio[fd]</code></a>. Pipes\ncreated for fds 0, 1, and 2 are also available as <a href=\"#subprocessstdin\"><code>subprocess.stdin</code></a>,\n<a href=\"#subprocessstdout\"><code>subprocess.stdout</code></a> and <a href=\"#subprocessstderr\"><code>subprocess.stderr</code></a>, respectively.\nThese are not actual Unix pipes and therefore the child process\ncan not use them by their descriptor files,\ne.g. <code>/dev/fd/2</code> or <code>/dev/stdout</code>.</p>\n</li>\n<li>\n<p><code>'overlapped'</code>: Same as <code>'pipe'</code> except that the <code>FILE_FLAG_OVERLAPPED</code> flag\nis set on the handle. This is necessary for overlapped I/O on the child\nprocess's stdio handles. See the\n<a href=\"https://docs.microsoft.com/en-us/windows/win32/fileio/synchronous-and-asynchronous-i-o\">docs</a>\nfor more details. This is exactly the same as <code>'pipe'</code> on non-Windows\nsystems.</p>\n</li>\n<li>\n<p><code>'ipc'</code>: Create an IPC channel for passing messages/file descriptors\nbetween parent and child. A <a href=\"#class-childprocess\"><code>ChildProcess</code></a> may have at most one IPC\nstdio file descriptor. Setting this option enables the\n<a href=\"#subprocesssendmessage-sendhandle-options-callback\"><code>subprocess.send()</code></a> method. If the child process is a Node.js instance,\nthe presence of an IPC channel will enable <a href=\"process.html#processsendmessage-sendhandle-options-callback\"><code>process.send()</code></a> and\n<a href=\"process.html#processdisconnect\"><code>process.disconnect()</code></a> methods, as well as <a href=\"process.html#event-disconnect\"><code>'disconnect'</code></a> and\n<a href=\"process.html#event-message\"><code>'message'</code></a> events within the child process.</p>\n<p>Accessing the IPC channel fd in any way other than <a href=\"process.html#processsendmessage-sendhandle-options-callback\"><code>process.send()</code></a>\nor using the IPC channel with a child process that is not a Node.js instance\nis not supported.</p>\n</li>\n<li>\n<p><code>'ignore'</code>: Instructs Node.js to ignore the fd in the child. While Node.js\nwill always open fds 0, 1, and 2 for the processes it spawns, setting the fd\nto <code>'ignore'</code> will cause Node.js to open <code>/dev/null</code> and attach it to the\nchild's fd.</p>\n</li>\n<li>\n<p><code>'inherit'</code>: Pass through the corresponding stdio stream to/from the\nparent process. In the first three positions, this is equivalent to\n<code>process.stdin</code>, <code>process.stdout</code>, and <code>process.stderr</code>, respectively. In\nany other position, equivalent to <code>'ignore'</code>.</p>\n</li>\n<li>\n<p><a href=\"stream.html#stream\"><code>&#x3C;Stream></code></a> object: Share a readable or writable stream that refers to a tty,\nfile, socket, or a pipe with the child process. The stream's underlying\nfile descriptor is duplicated in the child process to the fd that\ncorresponds to the index in the <code>stdio</code> array. The stream must have an\nunderlying descriptor (file streams do not start until the <code>'open'</code> event has\noccurred).\n<strong>NOTE:</strong> While it is technically possible to pass <code>stdin</code> as a writable or\n<code>stdout</code>/<code>stderr</code> as readable, it is not recommended.\nReadable and writable streams are designed with distinct behaviors, and using\nthem incorrectly (e.g., passing a readable stream where a writable stream is\nexpected) can lead to unexpected results or errors. This practice is discouraged\nas it may result in undefined behavior or dropped callbacks if the stream\nencounters errors. Always ensure that <code>stdin</code> is used as readable and\n<code>stdout</code>/<code>stderr</code> as writable to maintain the intended flow of data between\nthe parent and child processes. The stream passed in the <code>stdin</code> position\nis the source from which the child process reads its input, and the\nstreams in the <code>stdout</code>/<code>stderr</code> positions receive the output the child\nwrites. This is the opposite of <a href=\"#subprocessstdin\"><code>subprocess.stdin</code></a> (writable) and\n<a href=\"#subprocessstdout\"><code>subprocess.stdout</code></a> (readable), which are the parent's ends of the\npipes created by <code>'pipe'</code>.</p>\n</li>\n<li>\n<p>Positive integer: The integer value is interpreted as a file descriptor\nthat is open in the parent process. It is shared with the child\nprocess, similar to how <a href=\"stream.html#stream\"><code>&#x3C;Stream></code></a> objects can be shared. Passing sockets\nis not supported on Windows.</p>\n</li>\n<li>\n<p><code>null</code>, <code>undefined</code>: Use default value. For stdio fds 0, 1, and 2 (in other\nwords, stdin, stdout, and stderr) a pipe is created. For fd 3 and up, the\ndefault is <code>'ignore'</code>.</p>\n</li>\n</ol>\n<pre><code class=\"language-cjs\">const { spawn } = require('node:child_process');\n\n// Child will use parent's stdios.\nspawn('prg', [], { stdio: 'inherit' });\n\n// Spawn child sharing only stderr.\nspawn('prg', [], { stdio: ['pipe', 'pipe', process.stderr] });\n\n// Open an extra fd=4, to interact with programs presenting a\n// startd-style interface.\nspawn('prg', [], { stdio: ['pipe', null, null, null, 'pipe'] });\n</code></pre>\n<pre><code class=\"language-mjs\">import { spawn } from 'node:child_process';\nimport process from 'node:process';\n\n// Child will use parent's stdios.\nspawn('prg', [], { stdio: 'inherit' });\n\n// Spawn child sharing only stderr.\nspawn('prg', [], { stdio: ['pipe', 'pipe', process.stderr] });\n\n// Open an extra fd=4, to interact with programs presenting a\n// startd-style interface.\nspawn('prg', [], { stdio: ['pipe', null, null, null, 'pipe'] });\n</code></pre>\n<p><em>It is worth noting that when an IPC channel is established between the\nparent and child processes, and the child process is a Node.js instance,\nthe child process is launched with the IPC channel unreferenced (using\n<code>unref()</code>) until the child process registers an event handler for the\n<a href=\"process.html#event-disconnect\"><code>'disconnect'</code></a> event or the <a href=\"process.html#event-message\"><code>'message'</code></a> event. This allows the\nchild process to exit normally without the process being held open by the\nopen IPC channel.</em>\nSee also: <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a> and <a href=\"#child_processforkmodulepath-args-options\"><code>child_process.fork()</code></a>.</p>"
+                  "desc": "<p>The <code>options.stdio</code> option is used to configure the pipes that are established\nbetween the parent and child process. By default, the child's stdin, stdout,\nand stderr are redirected to corresponding <a href=\"#subprocessstdin\"><code>subprocess.stdin</code></a>,\n<a href=\"#subprocessstdout\"><code>subprocess.stdout</code></a>, and <a href=\"#subprocessstderr\"><code>subprocess.stderr</code></a> streams on the\n<a href=\"#class-childprocess\"><code>ChildProcess</code></a> object. This is equivalent to setting the <code>options.stdio</code>\nequal to <code>['pipe', 'pipe', 'pipe']</code>.</p>\n<p>For convenience, <code>options.stdio</code> may be one of the following strings:</p>\n<ul>\n<li><code>'pipe'</code>: equivalent to <code>['pipe', 'pipe', 'pipe']</code> (the default)</li>\n<li><code>'overlapped'</code>: equivalent to <code>['overlapped', 'overlapped', 'overlapped']</code></li>\n<li><code>'ignore'</code>: equivalent to <code>['ignore', 'ignore', 'ignore']</code></li>\n<li><code>'inherit'</code>: equivalent to <code>['inherit', 'inherit', 'inherit']</code> or <code>[0, 1, 2]</code></li>\n</ul>\n<p>Otherwise, the value of <code>options.stdio</code> is an array where each index corresponds\nto an fd in the child. The fds 0, 1, and 2 correspond to stdin, stdout,\nand stderr, respectively. Additional fds can be specified to create additional\npipes between the parent and child. The value is one of the following:</p>\n<ol>\n<li>\n<p><code>'pipe'</code>: Create a pipe between the child process and the parent process.\nThe parent end of the pipe is exposed to the parent as a property on the\n<code>child_process</code> object as <a href=\"#subprocessstdio\"><code>subprocess.stdio[fd]</code></a>. Pipes\ncreated for fds 0, 1, and 2 are also available as <a href=\"#subprocessstdin\"><code>subprocess.stdin</code></a>,\n<a href=\"#subprocessstdout\"><code>subprocess.stdout</code></a> and <a href=\"#subprocessstderr\"><code>subprocess.stderr</code></a>, respectively.\nThese are not actual Unix pipes and therefore the child process\ncan not use them by their descriptor files,\ne.g. <code>/dev/fd/2</code> or <code>/dev/stdout</code>.</p>\n</li>\n<li>\n<p><code>'overlapped'</code>: Same as <code>'pipe'</code> except that the <code>FILE_FLAG_OVERLAPPED</code> flag\nis set on the handle. This is necessary for overlapped I/O on the child\nprocess's stdio handles. See the\n<a href=\"https://docs.microsoft.com/en-us/windows/win32/fileio/synchronous-and-asynchronous-i-o\">docs</a>\nfor more details. This is exactly the same as <code>'pipe'</code> on non-Windows\nsystems.</p>\n</li>\n<li>\n<p><code>'ipc'</code>: Create an IPC channel for passing messages/file descriptors\nbetween parent and child. A <a href=\"#class-childprocess\"><code>ChildProcess</code></a> may have at most one IPC\nstdio file descriptor. Setting this option enables the\n<a href=\"#subprocesssendmessage-sendhandle-options-callback\"><code>subprocess.send()</code></a> method. If the child process is a Node.js instance,\nthe presence of an IPC channel will enable <a href=\"process.html#processsendmessage-sendhandle-options-callback\"><code>process.send()</code></a> and\n<a href=\"process.html#processdisconnect\"><code>process.disconnect()</code></a> methods, as well as <a href=\"process.html#event-disconnect\"><code>'disconnect'</code></a> and\n<a href=\"process.html#event-message\"><code>'message'</code></a> events within the child process.</p>\n<p>Accessing the IPC channel fd in any way other than <a href=\"process.html#processsendmessage-sendhandle-options-callback\"><code>process.send()</code></a>\nor using the IPC channel with a child process that is not a Node.js instance\nis not supported.</p>\n</li>\n<li>\n<p><code>'ignore'</code>: Instructs Node.js to ignore the fd in the child. While Node.js\nwill always open fds 0, 1, and 2 for the processes it spawns, setting the fd\nto <code>'ignore'</code> will cause Node.js to open <code>/dev/null</code> and attach it to the\nchild's fd.</p>\n</li>\n<li>\n<p><code>'inherit'</code>: Pass through the corresponding stdio stream to/from the\nparent process. In the first three positions, this is equivalent to\n<code>process.stdin</code>, <code>process.stdout</code>, and <code>process.stderr</code>, respectively. In\nany other position, equivalent to <code>'ignore'</code>.</p>\n</li>\n<li>\n<p><code class=\"type\"><a href=\"stream.html#stream\" class=\"type-link\">Stream</a></code> object: Share a readable or writable stream that refers to a tty,\nfile, socket, or a pipe with the child process. The stream's underlying\nfile descriptor is duplicated in the child process to the fd that\ncorresponds to the index in the <code>stdio</code> array. The stream must have an\nunderlying descriptor (file streams do not start until the <code>'open'</code> event has\noccurred).\n<strong>NOTE:</strong> While it is technically possible to pass <code>stdin</code> as a writable or\n<code>stdout</code>/<code>stderr</code> as readable, it is not recommended.\nReadable and writable streams are designed with distinct behaviors, and using\nthem incorrectly (e.g., passing a readable stream where a writable stream is\nexpected) can lead to unexpected results or errors. This practice is discouraged\nas it may result in undefined behavior or dropped callbacks if the stream\nencounters errors. Always ensure that <code>stdin</code> is used as readable and\n<code>stdout</code>/<code>stderr</code> as writable to maintain the intended flow of data between\nthe parent and child processes. The stream passed in the <code>stdin</code> position\nis the source from which the child process reads its input, and the\nstreams in the <code>stdout</code>/<code>stderr</code> positions receive the output the child\nwrites. This is the opposite of <a href=\"#subprocessstdin\"><code>subprocess.stdin</code></a> (writable) and\n<a href=\"#subprocessstdout\"><code>subprocess.stdout</code></a> (readable), which are the parent's ends of the\npipes created by <code>'pipe'</code>.</p>\n</li>\n<li>\n<p>Positive integer: The integer value is interpreted as a file descriptor\nthat is open in the parent process. It is shared with the child\nprocess, similar to how <code class=\"type\"><a href=\"stream.html#stream\" class=\"type-link\">Stream</a></code> objects can be shared. Passing sockets\nis not supported on Windows.</p>\n</li>\n<li>\n<p><code>null</code>, <code>undefined</code>: Use default value. For stdio fds 0, 1, and 2 (in other\nwords, stdin, stdout, and stderr) a pipe is created. For fd 3 and up, the\ndefault is <code>'ignore'</code>.</p>\n</li>\n</ol>\n<pre><code class=\"language-cjs\">const { spawn } = require('node:child_process');\n\n// Child will use parent's stdios.\nspawn('prg', [], { stdio: 'inherit' });\n\n// Spawn child sharing only stderr.\nspawn('prg', [], { stdio: ['pipe', 'pipe', process.stderr] });\n\n// Open an extra fd=4, to interact with programs presenting a\n// startd-style interface.\nspawn('prg', [], { stdio: ['pipe', null, null, null, 'pipe'] });\n</code></pre>\n<pre><code class=\"language-mjs\">import { spawn } from 'node:child_process';\nimport process from 'node:process';\n\n// Child will use parent's stdios.\nspawn('prg', [], { stdio: 'inherit' });\n\n// Spawn child sharing only stderr.\nspawn('prg', [], { stdio: ['pipe', 'pipe', process.stderr] });\n\n// Open an extra fd=4, to interact with programs presenting a\n// startd-style interface.\nspawn('prg', [], { stdio: ['pipe', null, null, null, 'pipe'] });\n</code></pre>\n<p><em>It is worth noting that when an IPC channel is established between the\nparent and child processes, and the child process is a Node.js instance,\nthe child process is launched with the IPC channel unreferenced (using\n<code>unref()</code>) until the child process registers an event handler for the\n<a href=\"process.html#event-disconnect\"><code>'disconnect'</code></a> event or the <a href=\"process.html#event-message\"><code>'message'</code></a> event. This allows the\nchild process to exit normally without the process being held open by the\nopen IPC channel.</em>\nSee also: <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a> and <a href=\"#child_processforkmodulepath-args-options\"><code>child_process.fork()</code></a>.</p>"
                 }
               ]
             }
@@ -853,10 +853,10 @@
                       "desc": "The name or path of the executable file to run."
                     },
                     {
-                      "textRaw": "`args` {string}[] List of string arguments.",
+                      "textRaw": "`args` {string[]} List of string arguments.",
                       "name": "args",
-                      "type": "string",
-                      "desc": "[] List of string arguments.",
+                      "type": "string[]",
+                      "desc": "List of string arguments.",
                       "optional": true
                     },
                     {
@@ -865,21 +865,21 @@
                       "type": "Object",
                       "options": [
                         {
-                          "textRaw": "`cwd` {string|URL} Current working directory of the child process.",
+                          "textRaw": "`cwd` {string | URL} Current working directory of the child process.",
                           "name": "cwd",
-                          "type": "string|URL",
+                          "type": "string | URL",
                           "desc": "Current working directory of the child process."
                         },
                         {
-                          "textRaw": "`input` {string|Buffer|TypedArray|DataView} The value which will be passed as stdin to the spawned process. If `stdio[0]` is set to `'pipe'`, Supplying this value will override `stdio[0]`.",
+                          "textRaw": "`input` {string | Buffer | TypedArray | DataView} The value which will be passed as stdin to the spawned process. If `stdio[0]` is set to `'pipe'`, Supplying this value will override `stdio[0]`.",
                           "name": "input",
-                          "type": "string|Buffer|TypedArray|DataView",
+                          "type": "string | Buffer | TypedArray | DataView",
                           "desc": "The value which will be passed as stdin to the spawned process. If `stdio[0]` is set to `'pipe'`, Supplying this value will override `stdio[0]`."
                         },
                         {
-                          "textRaw": "`stdio` {string|Array} Child's stdio configuration. See `child_process.spawn()`'s `stdio`. `stderr` by default will be output to the parent process' stderr unless `stdio` is specified. **Default:** `'pipe'`.",
+                          "textRaw": "`stdio` {string | Array} Child's stdio configuration. See `child_process.spawn()`'s `stdio`. `stderr` by default will be output to the parent process' stderr unless `stdio` is specified. **Default:** `'pipe'`.",
                           "name": "stdio",
-                          "type": "string|Array",
+                          "type": "string | Array",
                           "default": "`'pipe'`",
                           "desc": "Child's stdio configuration. See `child_process.spawn()`'s `stdio`. `stderr` by default will be output to the parent process' stderr unless `stdio` is specified."
                         },
@@ -910,9 +910,9 @@
                           "desc": "In milliseconds the maximum amount of time the process is allowed to run."
                         },
                         {
-                          "textRaw": "`killSignal` {string|integer} The signal value to be used when the spawned process will be killed. **Default:** `'SIGTERM'`.",
+                          "textRaw": "`killSignal` {string | integer} The signal value to be used when the spawned process will be killed. **Default:** `'SIGTERM'`.",
                           "name": "killSignal",
-                          "type": "string|integer",
+                          "type": "string | integer",
                           "default": "`'SIGTERM'`",
                           "desc": "The signal value to be used when the spawned process will be killed."
                         },
@@ -938,20 +938,20 @@
                           "desc": "Hide the subprocess console window that would normally be created on Windows systems."
                         },
                         {
-                          "textRaw": "`shell` {boolean|string} If `true`, runs `command` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell. **Default:** `false` (no shell).",
+                          "textRaw": "`shell` {boolean | string} If `true`, runs `file` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell. **Default:** `false` (no shell).",
                           "name": "shell",
-                          "type": "boolean|string",
+                          "type": "boolean | string",
                           "default": "`false` (no shell)",
-                          "desc": "If `true`, runs `command` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell."
+                          "desc": "If `true`, runs `file` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell."
                         }
                       ],
                       "optional": true
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {Buffer|string|null} If `stdio` is `'pipe'`, the stdout from the command, otherwise null.",
+                    "textRaw": "Returns: {Buffer | string | null} If `stdio` is `'pipe'`, the stdout from the command, otherwise null.",
                     "name": "return",
-                    "type": "Buffer|string|null",
+                    "type": "Buffer | string | null",
                     "desc": "If `stdio` is `'pipe'`, the stdout from the command, otherwise null."
                   }
                 }
@@ -1007,21 +1007,21 @@
                       "type": "Object",
                       "options": [
                         {
-                          "textRaw": "`cwd` {string|URL} Current working directory of the child process.",
+                          "textRaw": "`cwd` {string | URL} Current working directory of the child process.",
                           "name": "cwd",
-                          "type": "string|URL",
+                          "type": "string | URL",
                           "desc": "Current working directory of the child process."
                         },
                         {
-                          "textRaw": "`input` {string|Buffer|TypedArray|DataView} The value which will be passed as stdin to the spawned process. If `stdio[0]` is set to `'pipe'`, Supplying this value will override `stdio[0]`.",
+                          "textRaw": "`input` {string | Buffer | TypedArray | DataView} The value which will be passed as stdin to the spawned process. If `stdio[0]` is set to `'pipe'`, Supplying this value will override `stdio[0]`.",
                           "name": "input",
-                          "type": "string|Buffer|TypedArray|DataView",
+                          "type": "string | Buffer | TypedArray | DataView",
                           "desc": "The value which will be passed as stdin to the spawned process. If `stdio[0]` is set to `'pipe'`, Supplying this value will override `stdio[0]`."
                         },
                         {
-                          "textRaw": "`stdio` {string|Array} Child's stdio configuration. See `child_process.spawn()`'s `stdio`. `stderr` by default will be output to the parent process' stderr unless `stdio` is specified. **Default:** `'pipe'`.",
+                          "textRaw": "`stdio` {string | Array} Child's stdio configuration. See `child_process.spawn()`'s `stdio`. `stderr` by default will be output to the parent process' stderr unless `stdio` is specified. **Default:** `'pipe'`.",
                           "name": "stdio",
-                          "type": "string|Array",
+                          "type": "string | Array",
                           "default": "`'pipe'`",
                           "desc": "Child's stdio configuration. See `child_process.spawn()`'s `stdio`. `stderr` by default will be output to the parent process' stderr unless `stdio` is specified."
                         },
@@ -1059,9 +1059,9 @@
                           "desc": "In milliseconds the maximum amount of time the process is allowed to run."
                         },
                         {
-                          "textRaw": "`killSignal` {string|integer} The signal value to be used when the spawned process will be killed. **Default:** `'SIGTERM'`.",
+                          "textRaw": "`killSignal` {string | integer} The signal value to be used when the spawned process will be killed. **Default:** `'SIGTERM'`.",
                           "name": "killSignal",
-                          "type": "string|integer",
+                          "type": "string | integer",
                           "default": "`'SIGTERM'`",
                           "desc": "The signal value to be used when the spawned process will be killed."
                         },
@@ -1091,9 +1091,9 @@
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {Buffer|string|null} If `stdio` is `'pipe'`, the stdout from the command, otherwise null.",
+                    "textRaw": "Returns: {Buffer | string | null} If `stdio` is `'pipe'`, the stdout from the command, otherwise null.",
                     "name": "return",
-                    "type": "Buffer|string|null",
+                    "type": "Buffer | string | null",
                     "desc": "If `stdio` is `'pipe'`, the stdout from the command, otherwise null."
                   }
                 }
@@ -1157,10 +1157,10 @@
                       "desc": "The command to run."
                     },
                     {
-                      "textRaw": "`args` {string}[] List of string arguments.",
+                      "textRaw": "`args` {string[]} List of string arguments.",
                       "name": "args",
-                      "type": "string",
-                      "desc": "[] List of string arguments.",
+                      "type": "string[]",
+                      "desc": "List of string arguments.",
                       "optional": true
                     },
                     {
@@ -1169,15 +1169,15 @@
                       "type": "Object",
                       "options": [
                         {
-                          "textRaw": "`cwd` {string|URL} Current working directory of the child process.",
+                          "textRaw": "`cwd` {string | URL} Current working directory of the child process.",
                           "name": "cwd",
-                          "type": "string|URL",
+                          "type": "string | URL",
                           "desc": "Current working directory of the child process."
                         },
                         {
-                          "textRaw": "`input` {string|Buffer|TypedArray|DataView} The value which will be passed as stdin to the spawned process. If `stdio[0]` is set to `'pipe'`, Supplying this value will override `stdio[0]`.",
+                          "textRaw": "`input` {string | Buffer | TypedArray | DataView} The value which will be passed as stdin to the spawned process. If `stdio[0]` is set to `'pipe'`, Supplying this value will override `stdio[0]`.",
                           "name": "input",
-                          "type": "string|Buffer|TypedArray|DataView",
+                          "type": "string | Buffer | TypedArray | DataView",
                           "desc": "The value which will be passed as stdin to the spawned process. If `stdio[0]` is set to `'pipe'`, Supplying this value will override `stdio[0]`."
                         },
                         {
@@ -1187,9 +1187,9 @@
                           "desc": "Explicitly set the value of `argv[0]` sent to the child process. This will be set to `command` if not specified."
                         },
                         {
-                          "textRaw": "`stdio` {string|Array} Child's stdio configuration. See `child_process.spawn()`'s `stdio`. **Default:** `'pipe'`.",
+                          "textRaw": "`stdio` {string | Array} Child's stdio configuration. See `child_process.spawn()`'s `stdio`. **Default:** `'pipe'`.",
                           "name": "stdio",
-                          "type": "string|Array",
+                          "type": "string | Array",
                           "default": "`'pipe'`",
                           "desc": "Child's stdio configuration. See `child_process.spawn()`'s `stdio`."
                         },
@@ -1220,9 +1220,9 @@
                           "desc": "In milliseconds the maximum amount of time the process is allowed to run."
                         },
                         {
-                          "textRaw": "`killSignal` {string|integer} The signal value to be used when the spawned process will be killed. **Default:** `'SIGTERM'`.",
+                          "textRaw": "`killSignal` {string | integer} The signal value to be used when the spawned process will be killed. **Default:** `'SIGTERM'`.",
                           "name": "killSignal",
-                          "type": "string|integer",
+                          "type": "string | integer",
                           "default": "`'SIGTERM'`",
                           "desc": "The signal value to be used when the spawned process will be killed."
                         },
@@ -1241,9 +1241,9 @@
                           "desc": "The encoding used for all stdio inputs and outputs."
                         },
                         {
-                          "textRaw": "`shell` {boolean|string} If `true`, runs `command` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell. **Default:** `false` (no shell).",
+                          "textRaw": "`shell` {boolean | string} If `true`, runs `command` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell. **Default:** `false` (no shell).",
                           "name": "shell",
-                          "type": "boolean|string",
+                          "type": "boolean | string",
                           "default": "`false` (no shell)",
                           "desc": "If `true`, runs `command` inside of a shell. Uses `'/bin/sh'` on Unix, and `process.env.ComSpec` on Windows. A different shell can be specified as a string. See Shell requirements and Default Windows shell."
                         },
@@ -1283,27 +1283,27 @@
                         "desc": "Array of results from stdio output."
                       },
                       {
-                        "textRaw": "`stdout` {Buffer|string|null} If `stdio` is `'pipe'`, the contents of `output[1]`, otherwise null.",
+                        "textRaw": "`stdout` {Buffer | string | null} If `stdio` is `'pipe'`, the contents of `output[1]`, otherwise null.",
                         "name": "stdout",
-                        "type": "Buffer|string|null",
+                        "type": "Buffer | string | null",
                         "desc": "If `stdio` is `'pipe'`, the contents of `output[1]`, otherwise null."
                       },
                       {
-                        "textRaw": "`stderr` {Buffer|string|null} If `stdio` is `'pipe'`, the contents of `output[2]`, otherwise null.",
+                        "textRaw": "`stderr` {Buffer | string | null} If `stdio` is `'pipe'`, the contents of `output[2]`, otherwise null.",
                         "name": "stderr",
-                        "type": "Buffer|string|null",
+                        "type": "Buffer | string | null",
                         "desc": "If `stdio` is `'pipe'`, the contents of `output[2]`, otherwise null."
                       },
                       {
-                        "textRaw": "`status` {number|null} The exit code of the subprocess, or `null` if the subprocess terminated due to a signal.",
+                        "textRaw": "`status` {number | null} The exit code of the subprocess, or `null` if the subprocess terminated due to a signal.",
                         "name": "status",
-                        "type": "number|null",
+                        "type": "number | null",
                         "desc": "The exit code of the subprocess, or `null` if the subprocess terminated due to a signal."
                       },
                       {
-                        "textRaw": "`signal` {string|null} The signal used to kill the subprocess, or `null` if the subprocess did not terminate due to a signal.",
+                        "textRaw": "`signal` {string | null} The signal used to kill the subprocess, or `null` if the subprocess did not terminate due to a signal.",
                         "name": "signal",
-                        "type": "string|null",
+                        "type": "string | null",
                         "desc": "The signal used to kill the subprocess, or `null` if the subprocess did not terminate due to a signal."
                       },
                       {
@@ -1368,7 +1368,7 @@
             ],
             "changes": []
           },
-          "desc": "<ul>\n<li>Extends: <a href=\"events.html#class-eventemitter\"><code>&#x3C;EventEmitter></code></a></li>\n</ul>\n<p>Instances of the <code>ChildProcess</code> represent spawned child processes.</p>\n<p>Instances of <code>ChildProcess</code> are not intended to be created directly. Rather,\nuse the <a href=\"#child_processspawncommand-args-options\"><code>child_process.spawn()</code></a>, <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a>,\n<a href=\"#child_processexecfilefile-args-options-callback\"><code>child_process.execFile()</code></a>, or <a href=\"#child_processforkmodulepath-args-options\"><code>child_process.fork()</code></a> methods to create\ninstances of <code>ChildProcess</code>.</p>",
+          "desc": "<ul>\n<li>Extends: <code class=\"type\"><a href=\"events.html#class-eventemitter\" class=\"type-link\">EventEmitter</a></code></li>\n</ul>\n<p>Instances of the <code>ChildProcess</code> represent spawned child processes.</p>\n<p>Instances of <code>ChildProcess</code> are not intended to be created directly. Rather,\nuse the <a href=\"#child_processspawncommand-args-options\"><code>child_process.spawn()</code></a>, <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a>,\n<a href=\"#child_processexecfilefile-args-options-callback\"><code>child_process.execFile()</code></a>, or <a href=\"#child_processforkmodulepath-args-options\"><code>child_process.fork()</code></a> methods to create\ninstances of <code>ChildProcess</code>.</p>",
           "events": [
             {
               "textRaw": "Event: `'close'`",
@@ -1467,9 +1467,9 @@
                   "desc": "A parsed JSON object or primitive value."
                 },
                 {
-                  "textRaw": "`sendHandle` {Handle|undefined} `undefined` or a `net.Socket`, `net.Server`, `net.BoundSocket`, or `dgram.Socket` object.",
+                  "textRaw": "`sendHandle` {Handle | undefined} `undefined` or a `net.Socket`, `net.Server`, `net.BoundSocket`, or `dgram.Socket` object.",
                   "name": "sendHandle",
-                  "type": "Handle|undefined",
+                  "type": "Handle | undefined",
                   "desc": "`undefined` or a `net.Socket`, `net.Server`, `net.BoundSocket`, or `dgram.Socket` object."
                 }
               ],
@@ -1579,9 +1579,9 @@
               "shortDesc": "Set to `true` after `subprocess.kill()` is used to successfully send a signal to the child process."
             },
             {
-              "textRaw": "Type: {integer|undefined}",
+              "textRaw": "Type: {integer | undefined}",
               "name": "pid",
-              "type": "integer|undefined",
+              "type": "integer | undefined",
               "meta": {
                 "added": [
                   "v0.1.90"
@@ -1591,9 +1591,9 @@
               "desc": "<p>Returns the process identifier (PID) of the child process. If the child process\nfails to spawn due to errors, then the value is <code>undefined</code> and <code>error</code> is\nemitted.</p>\n<pre><code class=\"language-cjs\">const { spawn } = require('node:child_process');\nconst grep = spawn('grep', ['ssh']);\n\nconsole.log(`Spawned child pid: ${grep.pid}`);\ngrep.stdin.end();\n</code></pre>\n<pre><code class=\"language-mjs\">import { spawn } from 'node:child_process';\nconst grep = spawn('grep', ['ssh']);\n\nconsole.log(`Spawned child pid: ${grep.pid}`);\ngrep.stdin.end();\n</code></pre>"
             },
             {
-              "textRaw": "Type: {string|null}",
+              "textRaw": "Type: {string | null}",
               "name": "signalCode",
-              "type": "string|null",
+              "type": "string | null",
               "desc": "<p>The <code>subprocess.signalCode</code> property indicates the signal received by\nthe child process if any, else <code>null</code>.</p>\n<p>When the child process is terminated by a signal, <a href=\"#subprocessexitcode\"><code>subprocess.exitCode</code></a> will be <code>null</code>.\nTo get the corresponding POSIX exit code, use\n<a href=\"util.html#utilconvertprocesssignaltoexitcodesignal\"><code>util.convertProcessSignalToExitCode(subprocess.signalCode)</code></a>.</p>"
             },
             {
@@ -1609,9 +1609,9 @@
               "desc": "<p>The <code>subprocess.spawnfile</code> property indicates the executable file name of\nthe child process that is launched.</p>\n<p>For <a href=\"#child_processforkmodulepath-args-options\"><code>child_process.fork()</code></a>, its value will be equal to\n<a href=\"process.html#processexecpath\"><code>process.execPath</code></a>.\nFor <a href=\"#child_processspawncommand-args-options\"><code>child_process.spawn()</code></a>, its value will be the name of\nthe executable file.\nFor <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a>,  its value will be the name of the shell\nin which the child process is launched.</p>"
             },
             {
-              "textRaw": "Type: {stream.Readable|null|undefined}",
+              "textRaw": "Type: {stream.Readable | null | undefined}",
               "name": "stderr",
-              "type": "stream.Readable|null|undefined",
+              "type": "stream.Readable | null | undefined",
               "meta": {
                 "added": [
                   "v0.1.90"
@@ -1621,9 +1621,9 @@
               "desc": "<p>A <code>Readable Stream</code> that represents the child process's <code>stderr</code>.</p>\n<p>If the child process was spawned with <code>stdio[2]</code> set to anything other than <code>'pipe'</code>,\nthen this will be <code>null</code>.</p>\n<p><code>subprocess.stderr</code> is an alias for <code>subprocess.stdio[2]</code>. Both properties will\nrefer to the same value.</p>\n<p>The <code>subprocess.stderr</code> property can be <code>null</code> or <code>undefined</code>\nif the child process could not be successfully spawned.</p>"
             },
             {
-              "textRaw": "Type: {stream.Writable|null|undefined}",
+              "textRaw": "Type: {stream.Writable | null | undefined}",
               "name": "stdin",
-              "type": "stream.Writable|null|undefined",
+              "type": "stream.Writable | null | undefined",
               "meta": {
                 "added": [
                   "v0.1.90"
@@ -1645,9 +1645,9 @@
               "desc": "<p>A sparse array of pipes to the child process, corresponding with positions in\nthe <a href=\"#optionsstdio\"><code>stdio</code></a> option passed to <a href=\"#child_processspawncommand-args-options\"><code>child_process.spawn()</code></a> that have been set\nto the value <code>'pipe'</code>. <code>subprocess.stdio[0]</code>, <code>subprocess.stdio[1]</code>, and\n<code>subprocess.stdio[2]</code> are also available as <code>subprocess.stdin</code>,\n<code>subprocess.stdout</code>, and <code>subprocess.stderr</code>, respectively.</p>\n<p>In the following example, only the child's fd <code>1</code> (stdout) is configured as a\npipe, so only the parent's <code>subprocess.stdio[1]</code> is a stream, all other values\nin the array are <code>null</code>.</p>\n<pre><code class=\"language-cjs\">const assert = require('node:assert');\nconst fs = require('node:fs');\nconst child_process = require('node:child_process');\n\nconst subprocess = child_process.spawn('ls', {\n  stdio: [\n    0, // Use parent's stdin for child.\n    'pipe', // Pipe child's stdout to parent.\n    fs.openSync('err.out', 'w'), // Direct child's stderr to a file.\n  ],\n});\n\nassert.strictEqual(subprocess.stdio[0], null);\nassert.strictEqual(subprocess.stdio[0], subprocess.stdin);\n\nassert(subprocess.stdout);\nassert.strictEqual(subprocess.stdio[1], subprocess.stdout);\n\nassert.strictEqual(subprocess.stdio[2], null);\nassert.strictEqual(subprocess.stdio[2], subprocess.stderr);\n</code></pre>\n<pre><code class=\"language-mjs\">import assert from 'node:assert';\nimport fs from 'node:fs';\nimport child_process from 'node:child_process';\n\nconst subprocess = child_process.spawn('ls', {\n  stdio: [\n    0, // Use parent's stdin for child.\n    'pipe', // Pipe child's stdout to parent.\n    fs.openSync('err.out', 'w'), // Direct child's stderr to a file.\n  ],\n});\n\nassert.strictEqual(subprocess.stdio[0], null);\nassert.strictEqual(subprocess.stdio[0], subprocess.stdin);\n\nassert(subprocess.stdout);\nassert.strictEqual(subprocess.stdio[1], subprocess.stdout);\n\nassert.strictEqual(subprocess.stdio[2], null);\nassert.strictEqual(subprocess.stdio[2], subprocess.stderr);\n</code></pre>\n<p>The <code>subprocess.stdio</code> property can be <code>undefined</code> if the child process could\nnot be successfully spawned.</p>"
             },
             {
-              "textRaw": "Type: {stream.Readable|null|undefined}",
+              "textRaw": "Type: {stream.Readable | null | undefined}",
               "name": "stdout",
-              "type": "stream.Readable|null|undefined",
+              "type": "stream.Readable | null | undefined",
               "meta": {
                 "added": [
                   "v0.1.90"
@@ -1655,6 +1655,19 @@
                 "changes": []
               },
               "desc": "<p>A <code>Readable Stream</code> that represents the child process's <code>stdout</code>.</p>\n<p>If the child process was spawned with <code>stdio[1]</code> set to anything other than <code>'pipe'</code>,\nthen this will be <code>null</code>.</p>\n<p><code>subprocess.stdout</code> is an alias for <code>subprocess.stdio[1]</code>. Both properties will\nrefer to the same value.</p>\n<pre><code class=\"language-cjs\">const { spawn } = require('node:child_process');\n\nconst subprocess = spawn('ls');\n\nsubprocess.stdout.on('data', (data) => {\n  console.log(`Received chunk ${data}`);\n});\n</code></pre>\n<pre><code class=\"language-mjs\">import { spawn } from 'node:child_process';\n\nconst subprocess = spawn('ls');\n\nsubprocess.stdout.on('data', (data) => {\n  console.log(`Received chunk ${data}`);\n});\n</code></pre>\n<p>The <code>subprocess.stdout</code> property can be <code>null</code> or <code>undefined</code>\nif the child process could not be successfully spawned.</p>"
+            },
+            {
+              "textRaw": "Type: {boolean} Set to `true` when the child process is killed because the `timeout` option expired.",
+              "name": "timedOut",
+              "type": "boolean",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.1.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>The <code>subprocess.timedOut</code> property indicates whether the <code>timeout</code> option of\n<a href=\"#child_processspawncommand-args-options\"><code>child_process.spawn()</code></a>, <a href=\"#child_processexeccommand-options-callback\"><code>child_process.exec()</code></a>,\n<a href=\"#child_processexecfilefile-args-options-callback\"><code>child_process.execFile()</code></a> or <a href=\"#child_processforkmodulepath-args-options\"><code>child_process.fork()</code></a> expired and the\nchild process was sent the <code>killSignal</code> as a result. Like\n<a href=\"#subprocesskilled\"><code>subprocess.killed</code></a>, it does not indicate that the child process has\nterminated yet.</p>\n<pre><code class=\"language-js\">const { spawn } = require('node:child_process');\n\nconst subprocess = spawn('sleep', ['10'], { timeout: 100 });\n\nsubprocess.on('exit', (code, signal) => {\n  console.log(subprocess.timedOut); // true\n});\n</code></pre>",
+              "shortDesc": "Set to `true` when the child process is killed because the `timeout` option expired."
             }
           ],
           "methods": [
@@ -1689,9 +1702,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`signal` {number|string}",
+                      "textRaw": "`signal` {number | string}",
                       "name": "signal",
-                      "type": "number|string",
+                      "type": "number | string",
                       "optional": true
                     }
                   ],
@@ -1755,7 +1768,10 @@
                 ],
                 "changes": [
                   {
-                    "version": "v26.10.0",
+                    "version": [
+                      "v26.10.0",
+                      "v24.22.0"
+                    ],
                     "pr-url": "https://github.com/nodejs/node/pull/64725",
                     "description": "`net.BoundSocket` instances can now be sent."
                   },
@@ -1785,9 +1801,9 @@
                       "type": "Object"
                     },
                     {
-                      "textRaw": "`sendHandle` {Handle|undefined} `undefined`, or a `net.Socket`, `net.Server`, `net.BoundSocket`, or `dgram.Socket` object.",
+                      "textRaw": "`sendHandle` {Handle | undefined} `undefined`, or a `net.Socket`, `net.Server`, `net.BoundSocket`, or `dgram.Socket` object.",
                       "name": "sendHandle",
-                      "type": "Handle|undefined",
+                      "type": "Handle | undefined",
                       "desc": "`undefined`, or a `net.Socket`, `net.Server`, `net.BoundSocket`, or `dgram.Socket` object.",
                       "optional": true
                     },

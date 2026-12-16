@@ -28,7 +28,16 @@
               "textRaw": "Perfect forward secrecy",
               "name": "Perfect forward secrecy",
               "type": "misc",
-              "desc": "<p>The term <em><a href=\"https://en.wikipedia.org/wiki/Perfect_forward_secrecy\">forward secrecy</a></em> or <em>perfect forward secrecy</em> describes a feature\nof key-agreement (i.e., key-exchange) methods. That is, the server and client\nkeys are used to negotiate new temporary keys that are used specifically and\nonly for the current communication session. Practically, this means that even\nif the server's private key is compromised, communication can only be decrypted\nby eavesdroppers if the attacker manages to obtain the key-pair specifically\ngenerated for the session.</p>\n<p>Perfect forward secrecy is achieved by randomly generating a key pair for\nkey-agreement on every TLS/SSL handshake (in contrast to using the same key for\nall sessions). Methods implementing this technique are called \"ephemeral\".</p>\n<p>Currently two methods are commonly used to achieve perfect forward secrecy (note\nthe character \"E\" appended to the traditional abbreviations):</p>\n<ul>\n<li><a href=\"https://en.wikipedia.org/wiki/Elliptic_curve_Diffie%E2%80%93Hellman\">ECDHE</a>: An ephemeral version of the Elliptic Curve Diffie-Hellman\nkey-agreement protocol.</li>\n<li><a href=\"https://en.wikipedia.org/wiki/Diffie%E2%80%93Hellman_key_exchange\">DHE</a>: An ephemeral version of the Diffie-Hellman key-agreement protocol.</li>\n</ul>\n<p>Perfect forward secrecy using ECDHE is enabled by default. The <code>ecdhCurve</code>\noption can be used when creating a TLS server to customize the list of supported\nECDH curves for TLSv1.2 and below, and the list of supported TLS groups for\nTLSv1.3. See <a href=\"#tlscreateserveroptions-secureconnectionlistener\"><code>tls.createServer()</code></a> for more info.</p>\n<p>DHE is disabled by default but can be enabled alongside ECDHE by setting the\n<code>dhparam</code> option to <code>'auto'</code>. Custom DHE parameters are also supported but\ndiscouraged in favor of automatically selected, well-known parameters.</p>\n<p>Perfect forward secrecy was optional up to TLSv1.2. As of TLSv1.3, (EC)DHE is\nalways used (with the exception of PSK-only connections).</p>"
+              "desc": "<p>The term <em><a href=\"https://en.wikipedia.org/wiki/Perfect_forward_secrecy\">forward secrecy</a></em> or <em>perfect forward secrecy</em> describes a feature\nof key-agreement (i.e., key-exchange) methods. That is, the server and client\nkeys are used to negotiate new temporary keys that are used specifically and\nonly for the current communication session. Practically, this means that even\nif the server's private key is compromised, communication can only be decrypted\nby eavesdroppers if the attacker manages to obtain the key-pair specifically\ngenerated for the session.</p>\n<p>Perfect forward secrecy is achieved by randomly generating a key pair for\nkey-agreement on every TLS/SSL handshake (in contrast to using the same key for\nall sessions). Methods implementing this technique are called \"ephemeral\".</p>\n<p>The following key-agreement methods provide perfect forward secrecy (note the\ncharacter \"E\" appended to the traditional abbreviations):</p>\n<ul>\n<li><a href=\"https://en.wikipedia.org/wiki/Elliptic_curve_Diffie%E2%80%93Hellman\">ECDHE</a>: An ephemeral version of the Elliptic Curve Diffie-Hellman\nkey-agreement protocol.</li>\n<li><a href=\"https://en.wikipedia.org/wiki/Diffie%E2%80%93Hellman_key_exchange\">DHE</a>: An ephemeral version of the Diffie-Hellman key-agreement protocol.</li>\n<li>Hybrid post-quantum key exchange: TLSv1.3 groups such as <code>X25519MLKEM768</code>\nthat combine ECDHE with the ML-KEM key-encapsulation mechanism. The session\nkeys stay secret as long as either component is unbroken, which protects\nrecorded traffic against later decryption by a quantum computer.</li>\n</ul>\n<p>Perfect forward secrecy is enabled by default. With TLSv1.3, the default group\nlist prefers <code>X25519MLKEM768</code>. With TLSv1.2, which does not support the\npost-quantum groups, ECDHE is used. The <code>ecdhCurve</code> option can be used to\ncustomize the list of supported ECDH curves for TLSv1.2 and below, and the list\nof supported TLS groups for TLSv1.3. See <a href=\"#tlscreatesecurecontextoptions\"><code>tls.createSecureContext()</code></a> for\nmore info.</p>\n<p>DHE is used with TLSv1.2 when the client offers one of the <a href=\"https://tools.ietf.org/html/rfc7919\">RFC 7919</a> FFDHE\ngroups, such as <code>ffdhe2048</code>, in its supported groups. It can also be enabled for\nother clients by setting the <code>dhparam</code> option to <code>'auto'</code>. Custom DHE\nparameters are also supported but discouraged in favor of automatically\nselected, well-known parameters.</p>\n<p>Perfect forward secrecy was optional up to TLSv1.2. The default cipher list\nstill includes TLSv1.2 cipher suites with RSA key exchange, which do not\nprovide it. As of TLSv1.3, (EC)DHE or a hybrid post-quantum group is always\nused (with the exception of PSK-only connections).</p>",
+              "miscs": [
+                {
+                  "textRaw": "Requiring post-quantum key exchange",
+                  "name": "requiring_post-quantum_key_exchange",
+                  "type": "misc",
+                  "desc": "<p>To accept only connections that use a hybrid post-quantum group, require\nTLSv1.3 and limit <code>ecdhCurve</code> to post-quantum groups. Peers that support only\nTLSv1.2 or only classical groups fail the handshake.</p>\n<pre><code class=\"language-mjs\">import { createServer } from 'node:tls';\n\nconst server = createServer({\n  key,\n  cert,\n  minVersion: 'TLSv1.3',\n  ecdhCurve: 'X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024',\n});\n</code></pre>\n<pre><code class=\"language-cjs\">const { createServer } = require('node:tls');\n\nconst server = createServer({\n  key,\n  cert,\n  minVersion: 'TLSv1.3',\n  ecdhCurve: 'X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024',\n});\n</code></pre>\n<p>The same options can be passed to <a href=\"#tlsconnectoptions-callback\"><code>tls.connect()</code></a> to require post-quantum\nkey exchange on the client.</p>",
+                  "displayName": "Requiring post-quantum key exchange"
+                }
+              ]
             },
             {
               "textRaw": "ALPN and SNI",
@@ -40,13 +49,13 @@
               "textRaw": "Pre-shared keys",
               "name": "Pre-shared keys",
               "type": "misc",
-              "desc": "<p>TLS-PSK support is available as an alternative to normal certificate-based\nauthentication. It uses a pre-shared key instead of certificates to\nauthenticate a TLS connection, providing mutual authentication.\nTLS-PSK and public key infrastructure are not mutually exclusive. Clients and\nservers can accommodate both, choosing either of them during the normal cipher\nnegotiation step.</p>\n<p>TLS-PSK is only a good choice where means exist to securely share a\nkey with every connecting machine, so it does not replace the public key\ninfrastructure (PKI) for the majority of TLS uses.\nThe TLS-PSK implementation in OpenSSL has seen many security flaws in\nrecent years, mostly because it is used only by a minority of applications.\nPlease consider all alternative solutions before switching to PSK ciphers.\nUpon generating PSK it is of critical importance to use sufficient entropy as\ndiscussed in <a href=\"https://tools.ietf.org/html/rfc4086\">RFC 4086</a>. Deriving a shared secret from a password or other\nlow-entropy sources is not secure.</p>\n<p>PSK ciphers are disabled by default, and using TLS-PSK thus requires explicitly\nspecifying a cipher suite with the <code>ciphers</code> option. The list of available\nciphers can be retrieved via <code>openssl ciphers -v 'PSK'</code>. All TLS 1.3\nciphers are eligible for PSK and can be retrieved via\n<code>openssl ciphers -v -s -tls1_3 -psk</code>.\nOn the client connection, a custom <code>checkServerIdentity</code> should be passed\nbecause the default one will fail in the absence of a certificate.</p>\n<p>According to the <a href=\"https://tools.ietf.org/html/rfc4279\">RFC 4279</a>, PSK identities up to 128 bytes in length and\nPSKs up to 64 bytes in length must be supported. As of OpenSSL 1.1.0\nmaximum identity size is 128 bytes, and maximum PSK length is 256 bytes.</p>\n<p>The current implementation doesn't support asynchronous PSK callbacks due to the\nlimitations of the underlying OpenSSL API.</p>\n<p>To use TLS-PSK, client and server must specify the <code>pskCallback</code> option,\na function that returns the PSK to use (which must be compatible with\nthe selected cipher's digest).</p>\n<p>It will be called first on the client:</p>\n<ul>\n<li><code>hint</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> optional message sent from the server to help the client\ndecide which identity to use during negotiation.\nAlways <code>null</code> if TLS 1.3 is used.</li>\n<li>Returns: <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object\"><code>&#x3C;Object></code></a> in the form <code>{ psk: &#x3C;Buffer|TypedArray|DataView>, identity: &#x3C;string> }</code> or <code>null</code>.</li>\n</ul>\n<p>Then on the server:</p>\n<ul>\n<li><code>socket</code> <a href=\"tls.html#tlstlssocket\"><code>&#x3C;tls.TLSSocket></code></a> the server socket instance, equivalent to <code>this</code>.</li>\n<li><code>identity</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> identity parameter sent from the client.</li>\n<li>Returns: <a href=\"buffer.html#class-buffer\"><code>&#x3C;Buffer></code></a> | <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/TypedArray\"><code>&#x3C;TypedArray></code></a> | <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/DataView\"><code>&#x3C;DataView></code></a> the PSK (or <code>null</code>).</li>\n</ul>\n<p>A return value of <code>null</code> stops the negotiation process and sends an\n<code>unknown_psk_identity</code> alert message to the other party.\nIf the server wishes to hide the fact that the PSK identity was not known,\nthe callback must provide some random data as <code>psk</code> to make the connection\nfail with <code>decrypt_error</code> before negotiation is finished.</p>"
+              "desc": "<p>TLS-PSK support is available as an alternative to normal certificate-based\nauthentication. It uses a pre-shared key instead of certificates to\nauthenticate a TLS connection, providing mutual authentication.\nTLS-PSK and public key infrastructure are not mutually exclusive. Clients and\nservers can accommodate both, choosing either of them during the normal cipher\nnegotiation step.</p>\n<p>TLS-PSK is only a good choice where means exist to securely share a\nkey with every connecting machine, so it does not replace the public key\ninfrastructure (PKI) for the majority of TLS uses.\nThe TLS-PSK implementation in OpenSSL has seen many security flaws in\nrecent years, mostly because it is used only by a minority of applications.\nPlease consider all alternative solutions before switching to PSK ciphers.\nUpon generating PSK it is of critical importance to use sufficient entropy as\ndiscussed in <a href=\"https://tools.ietf.org/html/rfc4086\">RFC 4086</a>. Deriving a shared secret from a password or other\nlow-entropy sources is not secure.</p>\n<p>PSK ciphers are disabled by default, and using TLS-PSK thus requires explicitly\nspecifying a cipher suite with the <code>ciphers</code> option. The list of available\nciphers can be retrieved via <code>openssl ciphers -v 'PSK'</code>. All TLS 1.3\nciphers are eligible for PSK and can be retrieved via\n<code>openssl ciphers -v -s -tls1_3 -psk</code>.\nOn the client connection, a custom <code>checkServerIdentity</code> should be passed\nbecause the default one will fail in the absence of a certificate.</p>\n<p>According to the <a href=\"https://tools.ietf.org/html/rfc4279\">RFC 4279</a>, PSK identities up to 128 bytes in length and\nPSKs up to 64 bytes in length must be supported. In OpenSSL the maximum\nidentity size is 128 bytes, and the maximum PSK length is 256 bytes.</p>\n<p>The current implementation doesn't support asynchronous PSK callbacks due to the\nlimitations of the underlying OpenSSL API.</p>\n<p>To use TLS-PSK, client and server must specify the <code>pskCallback</code> option,\na function that returns the PSK to use (which must be compatible with\nthe selected cipher's digest).</p>\n<p>It will be called first on the client:</p>\n<ul>\n<li><code>hint</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> optional message sent from the server to help the client\ndecide which identity to use during negotiation.\nAlways <code>null</code> if TLS 1.3 is used.</li>\n<li>Returns: <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object\" class=\"type-link\">Object</a></code> in the form\n<code>{ psk: &#x3C;Buffer|TypedArray|DataView>, identity: &#x3C;string> }</code> or <code>null</code>.</li>\n</ul>\n<p>Then on the server:</p>\n<ul>\n<li><code>socket</code> <code class=\"type\"><a href=\"tls.html#class-tlstlssocket\" class=\"type-link\">tls.TLSSocket</a></code> the server socket instance, equivalent to <code>this</code>.</li>\n<li><code>identity</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> identity parameter sent from the client.</li>\n<li>Returns: <code class=\"type\"><a href=\"buffer.html#class-buffer\" class=\"type-link\">Buffer</a> | <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/TypedArray\" class=\"type-link\">TypedArray</a> | <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/DataView\" class=\"type-link\">DataView</a></code> the PSK (or <code>null</code>).</li>\n</ul>\n<p>A return value of <code>null</code> stops the negotiation process and sends an\n<code>unknown_psk_identity</code> alert message to the other party.\nIf the server wishes to hide the fact that the PSK identity was not known,\nthe callback must provide some random data as <code>psk</code> to make the connection\nfail with <code>decrypt_error</code> before negotiation is finished.</p>"
             },
             {
               "textRaw": "Client-initiated renegotiation attack mitigation",
               "name": "Client-initiated renegotiation attack mitigation",
               "type": "misc",
-              "desc": "<p>The TLS protocol allows clients to renegotiate certain aspects of the TLS\nsession. Unfortunately, session renegotiation requires a disproportionate amount\nof server-side resources, making it a potential vector for denial-of-service\nattacks.</p>\n<p>To mitigate the risk, renegotiation is limited to three times every ten minutes.\nAn <code>'error'</code> event is emitted on the <a href=\"#class-tlstlssocket\"><code>tls.TLSSocket</code></a> instance when this\nthreshold is exceeded. The limits are configurable:</p>\n<ul>\n<li><code>tls.CLIENT_RENEG_LIMIT</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#number_type\"><code>&#x3C;number></code></a> Specifies the number of renegotiation\nrequests. <strong>Default:</strong> <code>3</code>.</li>\n<li><code>tls.CLIENT_RENEG_WINDOW</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#number_type\"><code>&#x3C;number></code></a> Specifies the time renegotiation window\nin seconds. <strong>Default:</strong> <code>600</code> (10 minutes).</li>\n</ul>\n<p>The default renegotiation limits should not be modified without a full\nunderstanding of the implications and risks.</p>\n<p>TLSv1.3 does not support renegotiation.</p>"
+              "desc": "<p>The TLS protocol allows clients to renegotiate certain aspects of the TLS\nsession. Unfortunately, session renegotiation requires a disproportionate amount\nof server-side resources, making it a potential vector for denial-of-service\nattacks.</p>\n<p>To mitigate the risk, renegotiation is limited to three times every ten minutes.\nAn <code>'error'</code> event is emitted on the <a href=\"#class-tlstlssocket\"><code>tls.TLSSocket</code></a> instance when this\nthreshold is exceeded. The limits are configurable:</p>\n<ul>\n<li><code>tls.CLIENT_RENEG_LIMIT</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#number_type\" class=\"type-link\">number</a></code> Specifies the number of renegotiation\nrequests. <strong>Default:</strong> <code>3</code>.</li>\n<li><code>tls.CLIENT_RENEG_WINDOW</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#number_type\" class=\"type-link\">number</a></code> Specifies the time renegotiation window\nin seconds. <strong>Default:</strong> <code>600</code> (10 minutes).</li>\n</ul>\n<p>The default renegotiation limits should not be modified without a full\nunderstanding of the implications and risks.</p>\n<p>TLSv1.3 does not support renegotiation.</p>\n<p>Renegotiation is deprecated (see <a href=\"deprecations.html#dep0213-tls-renegotiation\">DEP0213</a>). A future version of Node.js will\ndisable it by default, for servers and clients. The <code>allowRenegotiation</code> option\nof <a href=\"#tlscreateserveroptions-secureconnectionlistener\"><code>tls.createServer()</code></a> and <a href=\"#tlsconnectoptions-callback\"><code>tls.connect()</code></a> can be set to <code>false</code> to\ndisable it now, or to <code>true</code> to keep it enabled when that default changes.</p>"
             }
           ],
           "modules": [
@@ -80,7 +89,7 @@
           "textRaw": "Modifying the default TLS cipher suite",
           "name": "modifying_the_default_tls_cipher_suite",
           "type": "module",
-          "desc": "<p>Node.js is built with a default suite of enabled and disabled TLS ciphers. This\ndefault cipher list can be configured when building Node.js to allow\ndistributions to provide their own default list.</p>\n<p>The following command can be used to show the default cipher suite:</p>\n<pre><code class=\"language-console\">node -p crypto.constants.defaultCoreCipherList | tr ':' '\\n'\nTLS_AES_256_GCM_SHA384\nTLS_CHACHA20_POLY1305_SHA256\nTLS_AES_128_GCM_SHA256\nECDHE-RSA-AES128-GCM-SHA256\nECDHE-ECDSA-AES128-GCM-SHA256\nECDHE-RSA-AES256-GCM-SHA384\nECDHE-ECDSA-AES256-GCM-SHA384\nDHE-RSA-AES128-GCM-SHA256\nECDHE-RSA-AES128-SHA256\nDHE-RSA-AES128-SHA256\nECDHE-RSA-AES256-SHA384\nDHE-RSA-AES256-SHA384\nECDHE-RSA-AES256-SHA256\nDHE-RSA-AES256-SHA256\nHIGH\n!aNULL\n!eNULL\n!EXPORT\n!DES\n!RC4\n!MD5\n!PSK\n!SRP\n!CAMELLIA\n</code></pre>\n<p>This default can be replaced entirely using the <a href=\"cli.html#--tls-cipher-listlist\"><code>--tls-cipher-list</code></a>\ncommand-line switch (directly, or via the <a href=\"cli.html#node_optionsoptions\"><code>NODE_OPTIONS</code></a> environment\nvariable). For instance, the following makes <code>ECDHE-RSA-AES128-GCM-SHA256:!RC4</code>\nthe default TLS cipher suite:</p>\n<pre><code class=\"language-bash\">node --tls-cipher-list='ECDHE-RSA-AES128-GCM-SHA256:!RC4' server.js\n\nexport NODE_OPTIONS=--tls-cipher-list='ECDHE-RSA-AES128-GCM-SHA256:!RC4'\nnode server.js\n</code></pre>\n<p>To verify, use the following command to show the set cipher list, note the\ndifference between <code>defaultCoreCipherList</code> and <code>defaultCipherList</code>:</p>\n<pre><code class=\"language-bash\">node --tls-cipher-list='ECDHE-RSA-AES128-GCM-SHA256:!RC4' -p crypto.constants.defaultCipherList | tr ':' '\\n'\nECDHE-RSA-AES128-GCM-SHA256\n!RC4\n</code></pre>\n<p>i.e. the <code>defaultCoreCipherList</code> list is set at compilation time and the\n<code>defaultCipherList</code> is set at runtime.</p>\n<p>To modify the default cipher suites from within the runtime, modify the\n<code>tls.DEFAULT_CIPHERS</code> variable, this must be performed before listening on any\nsockets, it will not affect sockets already opened. For example:</p>\n<pre><code class=\"language-js\">// Remove Obsolete CBC Ciphers and RSA Key Exchange based Ciphers as they don't provide Forward Secrecy\ntls.DEFAULT_CIPHERS +=\n  ':!ECDHE-RSA-AES128-SHA:!ECDHE-RSA-AES128-SHA256:!ECDHE-RSA-AES256-SHA:!ECDHE-RSA-AES256-SHA384' +\n  ':!ECDHE-ECDSA-AES128-SHA:!ECDHE-ECDSA-AES128-SHA256:!ECDHE-ECDSA-AES256-SHA:!ECDHE-ECDSA-AES256-SHA384' +\n  ':!kRSA';\n</code></pre>\n<p>The default can also be replaced on a per client or server basis using the\n<code>ciphers</code> option from <a href=\"#tlscreatesecurecontextoptions\"><code>tls.createSecureContext()</code></a>, which is also available\nin <a href=\"#tlscreateserveroptions-secureconnectionlistener\"><code>tls.createServer()</code></a>, <a href=\"#tlsconnectoptions-callback\"><code>tls.connect()</code></a>, and when creating new\n<a href=\"#class-tlstlssocket\"><code>tls.TLSSocket</code></a>s.</p>\n<p>The ciphers list can contain a mixture of TLSv1.3 cipher suite names, the ones\nthat start with <code>'TLS_'</code>, and specifications for TLSv1.2 and below cipher\nsuites. The TLSv1.2 ciphers support a legacy specification format, consult\nthe OpenSSL <a href=\"https://www.openssl.org/docs/man1.1.1/man1/ciphers.html#CIPHER-LIST-FORMAT\">cipher list format</a> documentation for details, but those\nspecifications do <em>not</em> apply to TLSv1.3 ciphers. The TLSv1.3 suites can only\nbe enabled by including their full name in the cipher list. They cannot, for\nexample, be enabled or disabled by using the legacy TLSv1.2 <code>'EECDH'</code> or\n<code>'!EECDH'</code> specification.</p>\n<p>Despite the relative order of TLSv1.3 and TLSv1.2 cipher suites, the TLSv1.3\nprotocol is significantly more secure than TLSv1.2, and will always be chosen\nover TLSv1.2 if the handshake indicates it is supported, and if any TLSv1.3\ncipher suites are enabled.</p>\n<p>The default cipher suite included within Node.js has been carefully\nselected to reflect current security best practices and risk mitigation.\nChanging the default cipher suite can have a significant impact on the security\nof an application. The <code>--tls-cipher-list</code> switch and <code>ciphers</code> option should by\nused only if absolutely necessary.</p>\n<p>The default cipher suite prefers GCM ciphers for <a href=\"https://www.chromium.org/Home/chromium-security/education/tls#TOC-Cipher-Suites\">Chrome's 'modern\ncryptography' setting</a> and also prefers ECDHE and DHE ciphers for perfect\nforward secrecy, while offering <em>some</em> backward compatibility.</p>\n<p>Old clients that rely on insecure and deprecated RC4 or DES-based ciphers\n(like Internet Explorer 6) cannot complete the handshaking process with\nthe default configuration. If these clients <em>must</em> be supported, the\n<a href=\"https://wiki.mozilla.org/Security/Server_Side_TLS\">TLS recommendations</a> may offer a compatible cipher suite. For more details\non the format, see the OpenSSL <a href=\"https://www.openssl.org/docs/man1.1.1/man1/ciphers.html#CIPHER-LIST-FORMAT\">cipher list format</a> documentation.</p>\n<p>There are only five TLSv1.3 cipher suites:</p>\n<ul>\n<li><code>'TLS_AES_256_GCM_SHA384'</code></li>\n<li><code>'TLS_CHACHA20_POLY1305_SHA256'</code></li>\n<li><code>'TLS_AES_128_GCM_SHA256'</code></li>\n<li><code>'TLS_AES_128_CCM_SHA256'</code></li>\n<li><code>'TLS_AES_128_CCM_8_SHA256'</code></li>\n</ul>\n<p>The first three are enabled by default. The two <code>CCM</code>-based suites are supported\nby TLSv1.3 because they may be more performant on constrained systems, but they\nare not enabled by default since they offer less security.</p>",
+          "desc": "<p>Node.js is built with a default suite of enabled and disabled TLS ciphers. This\ndefault cipher list can be configured when building Node.js to allow\ndistributions to provide their own default list.</p>\n<p>The following command can be used to show the default cipher suite:</p>\n<pre><code class=\"language-console\">node -p crypto.constants.defaultCoreCipherList | tr ':' '\\n'\nTLS_AES_256_GCM_SHA384\nTLS_CHACHA20_POLY1305_SHA256\nTLS_AES_128_GCM_SHA256\nECDHE-RSA-AES128-GCM-SHA256\nECDHE-ECDSA-AES128-GCM-SHA256\nECDHE-RSA-AES256-GCM-SHA384\nECDHE-ECDSA-AES256-GCM-SHA384\nDHE-RSA-AES128-GCM-SHA256\nECDHE-RSA-AES128-SHA256\nDHE-RSA-AES128-SHA256\nECDHE-RSA-AES256-SHA384\nDHE-RSA-AES256-SHA384\nECDHE-RSA-AES256-SHA256\nDHE-RSA-AES256-SHA256\nHIGH\n!aNULL\n!eNULL\n!EXPORT\n!DES\n!RC4\n!MD5\n!PSK\n!SRP\n!CAMELLIA\n</code></pre>\n<p>This default can be replaced entirely using the <a href=\"cli.html#--tls-cipher-listlist\"><code>--tls-cipher-list</code></a>\ncommand-line switch (directly, or via the <a href=\"cli.html#node_optionsoptions\"><code>NODE_OPTIONS</code></a> environment\nvariable). For instance, the following makes <code>ECDHE-RSA-AES128-GCM-SHA256:!RC4</code>\nthe default TLS cipher suite:</p>\n<pre><code class=\"language-bash\">node --tls-cipher-list='ECDHE-RSA-AES128-GCM-SHA256:!RC4' server.js\n\nexport NODE_OPTIONS=--tls-cipher-list='ECDHE-RSA-AES128-GCM-SHA256:!RC4'\nnode server.js\n</code></pre>\n<p>To verify, use the following command to show the set cipher list, note the\ndifference between <code>defaultCoreCipherList</code> and <code>defaultCipherList</code>:</p>\n<pre><code class=\"language-bash\">node --tls-cipher-list='ECDHE-RSA-AES128-GCM-SHA256:!RC4' -p crypto.constants.defaultCipherList | tr ':' '\\n'\nECDHE-RSA-AES128-GCM-SHA256\n!RC4\n</code></pre>\n<p>i.e. the <code>defaultCoreCipherList</code> list is set at compilation time and the\n<code>defaultCipherList</code> is set at runtime.</p>\n<p>To modify the default cipher suites from within the runtime, modify the\n<code>tls.DEFAULT_CIPHERS</code> variable, this must be performed before listening on any\nsockets, it will not affect sockets already opened. For example:</p>\n<pre><code class=\"language-js\">// Remove Obsolete CBC Ciphers and RSA Key Exchange based Ciphers as they don't provide Forward Secrecy\ntls.DEFAULT_CIPHERS +=\n  ':!ECDHE-RSA-AES128-SHA:!ECDHE-RSA-AES128-SHA256:!ECDHE-RSA-AES256-SHA:!ECDHE-RSA-AES256-SHA384' +\n  ':!ECDHE-ECDSA-AES128-SHA:!ECDHE-ECDSA-AES128-SHA256:!ECDHE-ECDSA-AES256-SHA:!ECDHE-ECDSA-AES256-SHA384' +\n  ':!kRSA';\n</code></pre>\n<p>The default can also be replaced on a per client or server basis using the\n<code>ciphers</code> option from <a href=\"#tlscreatesecurecontextoptions\"><code>tls.createSecureContext()</code></a>, which is also available\nin <a href=\"#tlscreateserveroptions-secureconnectionlistener\"><code>tls.createServer()</code></a>, <a href=\"#tlsconnectoptions-callback\"><code>tls.connect()</code></a>, and when creating new\n<a href=\"#class-tlstlssocket\"><code>tls.TLSSocket</code></a>s.</p>\n<p>The ciphers list can contain a mixture of TLSv1.3 cipher suite names, the ones\nthat start with <code>'TLS_'</code>, and specifications for TLSv1.2 and below cipher\nsuites. The TLSv1.2 ciphers support a legacy specification format, consult\nthe OpenSSL <a href=\"https://www.openssl.org/docs/man3.0/man1/ciphers.html#CIPHER-LIST-FORMAT\">cipher list format</a> documentation for details, but those\nspecifications do <em>not</em> apply to TLSv1.3 ciphers. The TLSv1.3 suites can only\nbe enabled by including their full name in the cipher list. They cannot, for\nexample, be enabled or disabled by using the legacy TLSv1.2 <code>'EECDH'</code> or\n<code>'!EECDH'</code> specification.</p>\n<p>Despite the relative order of TLSv1.3 and TLSv1.2 cipher suites, the TLSv1.3\nprotocol is significantly more secure than TLSv1.2, and will always be chosen\nover TLSv1.2 if the handshake indicates it is supported, and if any TLSv1.3\ncipher suites are enabled.</p>\n<p>The default cipher suite included within Node.js has been carefully\nselected to reflect current security best practices and risk mitigation.\nChanging the default cipher suite can have a significant impact on the security\nof an application. The <code>--tls-cipher-list</code> switch and <code>ciphers</code> option should by\nused only if absolutely necessary.</p>\n<p>The default cipher suite prefers GCM ciphers for <a href=\"https://www.chromium.org/Home/chromium-security/education/tls#TOC-Cipher-Suites\">Chrome's 'modern\ncryptography' setting</a> and also prefers ECDHE and DHE ciphers for perfect\nforward secrecy, while offering <em>some</em> backward compatibility.</p>\n<p>Old clients that rely on insecure and deprecated RC4 or DES-based ciphers\n(like Internet Explorer 6) cannot complete the handshaking process with\nthe default configuration. If these clients <em>must</em> be supported, the\n<a href=\"https://wiki.mozilla.org/Security/Server_Side_TLS\">TLS recommendations</a> may offer a compatible cipher suite. For more details\non the format, see the OpenSSL <a href=\"https://www.openssl.org/docs/man3.0/man1/ciphers.html#CIPHER-LIST-FORMAT\">cipher list format</a> documentation.</p>\n<p>There are only five TLSv1.3 cipher suites:</p>\n<ul>\n<li><code>'TLS_AES_256_GCM_SHA384'</code></li>\n<li><code>'TLS_CHACHA20_POLY1305_SHA256'</code></li>\n<li><code>'TLS_AES_128_GCM_SHA256'</code></li>\n<li><code>'TLS_AES_128_CCM_SHA256'</code></li>\n<li><code>'TLS_AES_128_CCM_8_SHA256'</code></li>\n</ul>\n<p>The first three are enabled by default. The two <code>CCM</code>-based suites are supported\nby TLSv1.3 because they may be more performant on constrained systems, but they\nare not enabled by default since they offer less security.</p>",
           "displayName": "Modifying the default TLS cipher suite"
         },
         {
@@ -110,7 +119,7 @@
           "textRaw": "X509 certificate error codes",
           "name": "x509_certificate_error_codes",
           "type": "module",
-          "desc": "<p>Multiple functions can fail due to certificate errors that are reported by\nOpenSSL. In such a case, the function provides an <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Error\"><code>&#x3C;Error></code></a> via its callback that\nhas the property <code>code</code> which can take one of the following values:</p>\n<!--\nvalues are taken from src/crypto/crypto_common.cc\ndescription are taken from deps/openssl/openssl/crypto/x509/x509_txt.c\n-->\n<ul>\n<li><code>'UNABLE_TO_GET_ISSUER_CERT'</code>: Unable to get issuer certificate.</li>\n<li><code>'UNABLE_TO_GET_CRL'</code>: Unable to get certificate CRL.</li>\n<li><code>'UNABLE_TO_DECRYPT_CERT_SIGNATURE'</code>: Unable to decrypt certificate's\nsignature.</li>\n<li><code>'UNABLE_TO_DECRYPT_CRL_SIGNATURE'</code>: Unable to decrypt CRL's signature.</li>\n<li><code>'UNABLE_TO_DECODE_ISSUER_PUBLIC_KEY'</code>: Unable to decode issuer public key.</li>\n<li><code>'CERT_SIGNATURE_FAILURE'</code>: Certificate signature failure.</li>\n<li><code>'CRL_SIGNATURE_FAILURE'</code>: CRL signature failure.</li>\n<li><code>'CERT_NOT_YET_VALID'</code>: Certificate is not yet valid.</li>\n<li><code>'CERT_HAS_EXPIRED'</code>: Certificate has expired.</li>\n<li><code>'CRL_NOT_YET_VALID'</code>: CRL is not yet valid.</li>\n<li><code>'CRL_HAS_EXPIRED'</code>: CRL has expired.</li>\n<li><code>'ERROR_IN_CERT_NOT_BEFORE_FIELD'</code>: Format error in certificate's notBefore\nfield.</li>\n<li><code>'ERROR_IN_CERT_NOT_AFTER_FIELD'</code>: Format error in certificate's notAfter\nfield.</li>\n<li><code>'ERROR_IN_CRL_LAST_UPDATE_FIELD'</code>: Format error in CRL's lastUpdate field.</li>\n<li><code>'ERROR_IN_CRL_NEXT_UPDATE_FIELD'</code>: Format error in CRL's nextUpdate field.</li>\n<li><code>'OUT_OF_MEM'</code>: Out of memory.</li>\n<li><code>'DEPTH_ZERO_SELF_SIGNED_CERT'</code>: Self signed certificate.</li>\n<li><code>'SELF_SIGNED_CERT_IN_CHAIN'</code>: Self signed certificate in certificate chain.</li>\n<li><code>'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'</code>: Unable to get local issuer certificate.</li>\n<li><code>'UNABLE_TO_VERIFY_LEAF_SIGNATURE'</code>: Unable to verify the first certificate.</li>\n<li><code>'CERT_CHAIN_TOO_LONG'</code>: Certificate chain too long.</li>\n<li><code>'CERT_REVOKED'</code>: Certificate revoked.</li>\n<li><code>'INVALID_CA'</code>: Invalid CA certificate.</li>\n<li><code>'PATH_LENGTH_EXCEEDED'</code>: Path length constraint exceeded.</li>\n<li><code>'INVALID_PURPOSE'</code>: Unsupported certificate purpose.</li>\n<li><code>'CERT_UNTRUSTED'</code>: Certificate not trusted.</li>\n<li><code>'CERT_REJECTED'</code>: Certificate rejected.</li>\n<li><code>'HOSTNAME_MISMATCH'</code>: Hostname mismatch.</li>\n</ul>\n<p>When certificate errors like <code>UNABLE_TO_VERIFY_LEAF_SIGNATURE</code>,\n<code>DEPTH_ZERO_SELF_SIGNED_CERT</code>, or <code>UNABLE_TO_GET_ISSUER_CERT</code> occur, Node.js\nappends a hint suggesting that if the root CA is installed locally,\ntry running with the <code>--use-system-ca</code> flag to direct developers towards a\nsecure solution, to prevent unsafe workarounds.</p>",
+          "desc": "<p>Multiple functions can fail due to certificate errors that are reported by\nOpenSSL. In such a case, the function provides an <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Error\" class=\"type-link\">Error</a></code> via its callback that\nhas the property <code>code</code> which can take one of the following values:</p>\n<!--\nvalues are taken from src/crypto/crypto_common.cc\ndescription are taken from deps/openssl/openssl/crypto/x509/x509_txt.c\n-->\n<ul>\n<li><code>'UNABLE_TO_GET_ISSUER_CERT'</code>: Unable to get issuer certificate.</li>\n<li><code>'UNABLE_TO_GET_CRL'</code>: Unable to get certificate CRL.</li>\n<li><code>'UNABLE_TO_DECRYPT_CERT_SIGNATURE'</code>: Unable to decrypt certificate's\nsignature.</li>\n<li><code>'UNABLE_TO_DECRYPT_CRL_SIGNATURE'</code>: Unable to decrypt CRL's signature.</li>\n<li><code>'UNABLE_TO_DECODE_ISSUER_PUBLIC_KEY'</code>: Unable to decode issuer public key.</li>\n<li><code>'CERT_SIGNATURE_FAILURE'</code>: Certificate signature failure.</li>\n<li><code>'CRL_SIGNATURE_FAILURE'</code>: CRL signature failure.</li>\n<li><code>'CERT_NOT_YET_VALID'</code>: Certificate is not yet valid.</li>\n<li><code>'CERT_HAS_EXPIRED'</code>: Certificate has expired.</li>\n<li><code>'CRL_NOT_YET_VALID'</code>: CRL is not yet valid.</li>\n<li><code>'CRL_HAS_EXPIRED'</code>: CRL has expired.</li>\n<li><code>'ERROR_IN_CERT_NOT_BEFORE_FIELD'</code>: Format error in certificate's notBefore\nfield.</li>\n<li><code>'ERROR_IN_CERT_NOT_AFTER_FIELD'</code>: Format error in certificate's notAfter\nfield.</li>\n<li><code>'ERROR_IN_CRL_LAST_UPDATE_FIELD'</code>: Format error in CRL's lastUpdate field.</li>\n<li><code>'ERROR_IN_CRL_NEXT_UPDATE_FIELD'</code>: Format error in CRL's nextUpdate field.</li>\n<li><code>'OUT_OF_MEM'</code>: Out of memory.</li>\n<li><code>'DEPTH_ZERO_SELF_SIGNED_CERT'</code>: Self signed certificate.</li>\n<li><code>'SELF_SIGNED_CERT_IN_CHAIN'</code>: Self signed certificate in certificate chain.</li>\n<li><code>'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'</code>: Unable to get local issuer certificate.</li>\n<li><code>'UNABLE_TO_VERIFY_LEAF_SIGNATURE'</code>: Unable to verify the first certificate.</li>\n<li><code>'CERT_CHAIN_TOO_LONG'</code>: Certificate chain too long.</li>\n<li><code>'CERT_REVOKED'</code>: Certificate revoked.</li>\n<li><code>'INVALID_CA'</code>: Invalid CA certificate.</li>\n<li><code>'PATH_LENGTH_EXCEEDED'</code>: Path length constraint exceeded.</li>\n<li><code>'INVALID_PURPOSE'</code>: Unsupported certificate purpose.</li>\n<li><code>'CERT_UNTRUSTED'</code>: Certificate not trusted.</li>\n<li><code>'CERT_REJECTED'</code>: Certificate rejected.</li>\n<li><code>'HOSTNAME_MISMATCH'</code>: Hostname mismatch.</li>\n</ul>\n<p>When certificate errors like <code>UNABLE_TO_VERIFY_LEAF_SIGNATURE</code>,\n<code>DEPTH_ZERO_SELF_SIGNED_CERT</code>, or <code>UNABLE_TO_GET_ISSUER_CERT</code> occur, Node.js\nappends a hint suggesting that if the root CA is installed locally,\ntry running with the <code>--use-system-ca</code> flag to direct developers towards a\nsecure solution, to prevent unsafe workarounds.</p>",
           "displayName": "X509 certificate error codes"
         }
       ],
@@ -125,7 +134,7 @@
             ],
             "changes": []
           },
-          "desc": "<ul>\n<li>Extends: <a href=\"net.html#class-netserver\"><code>&#x3C;net.Server></code></a></li>\n</ul>\n<p>Accepts encrypted connections using TLS or SSL.</p>",
+          "desc": "<ul>\n<li>Extends: <code class=\"type\"><a href=\"net.html#class-netserver\" class=\"type-link\">net.Server</a></code></li>\n</ul>\n<p>Accepts encrypted connections using TLS or SSL.</p>",
           "events": [
             {
               "textRaw": "Event: `'connection'`",
@@ -183,6 +192,11 @@
                 ],
                 "changes": [
                   {
+                    "version": "v27.0.0-alpha.0.3.0",
+                    "pr-url": "https://github.com/nodejs-private/node-private/pull/951",
+                    "description": "The `sessionData` is now opaque and bound to the SNI."
+                  },
+                  {
                     "version": "v0.11.12",
                     "pr-url": "https://github.com/nodejs/node-v0.x-archive/pull/7118",
                     "description": "The `callback` argument is now supported."
@@ -209,7 +223,7 @@
                   "desc": "A callback function taking no arguments that must be invoked in order for data to be sent or received over the secure connection."
                 }
               ],
-              "desc": "<p>The <code>'newSession'</code> event is emitted upon creation of a new TLS session. This may\nbe used to store sessions in external storage. The data should be provided to\nthe <a href=\"#event-resumesession\"><code>'resumeSession'</code></a> callback.</p>\n<p>The listener callback is passed three arguments when called:</p>\n<p>Listening for this event will have an effect only on connections established\nafter the addition of the event listener.</p>"
+              "desc": "<p>The <code>'newSession'</code> event is emitted upon creation of a new TLS session. This may\nbe used to store sessions in external storage. The data should be provided to\nthe <a href=\"#event-resumesession\"><code>'resumeSession'</code></a> callback.</p>\n<p>The listener callback is passed three arguments when called:</p>\n<p><code>sessionData</code> is an opaque Node.js value, not a DER-encoded TLS session. It is\nbound to the ClientHello SNI and must be stored and returned without\nmodification. Session data cached by Node.js versions that predate this binding\nis rejected as a cache miss, and the connection continues with a full\nhandshake. Applications sharing a session cache between Node.js versions during\na rolling upgrade must tolerate temporary cache misses and full handshakes.</p>\n<p>Listening for this event will have an effect only on connections established\nafter the addition of the event listener.</p>"
             },
             {
               "textRaw": "Event: `'OCSPRequest'`",
@@ -251,7 +265,13 @@
                 "added": [
                   "v0.9.2"
                 ],
-                "changes": []
+                "changes": [
+                  {
+                    "version": "v27.0.0-alpha.0.3.0",
+                    "pr-url": "https://github.com/nodejs-private/node-private/pull/951",
+                    "description": "The `sessionData` is now opaque and bound to the SNI."
+                  }
+                ]
               },
               "params": [
                 {
@@ -279,7 +299,7 @@
                   ]
                 }
               ],
-              "desc": "<p>The <code>'resumeSession'</code> event is emitted when the client requests to resume a\nprevious TLS session. The listener callback is passed two arguments when\ncalled:</p>\n<p>The event listener should perform a lookup in external storage for the\n<code>sessionData</code> saved by the <a href=\"#event-newsession\"><code>'newSession'</code></a> event handler using the given\n<code>sessionId</code>. If found, call <code>callback(null, sessionData)</code> to resume the session.\nIf not found, the session cannot be resumed. <code>callback()</code> must be called\nwithout <code>sessionData</code> so that the handshake can continue and a new session can\nbe created. It is possible to call <code>callback(err)</code> to terminate the incoming\nconnection and destroy the socket.</p>\n<p>Listening for this event will have an effect only on connections established\nafter the addition of the event listener.</p>\n<p>The following illustrates resuming a TLS session:</p>\n<pre><code class=\"language-js\">const tlsSessionStore = {};\nserver.on('newSession', (id, data, cb) => {\n  tlsSessionStore[id.toString('hex')] = data;\n  cb();\n});\nserver.on('resumeSession', (id, cb) => {\n  cb(null, tlsSessionStore[id.toString('hex')] || null);\n});\n</code></pre>"
+              "desc": "<p>The <code>'resumeSession'</code> event is emitted when the client requests to resume a\nprevious TLS session. The listener callback is passed two arguments when\ncalled:</p>\n<p>The event listener should perform a lookup in external storage for the\n<code>sessionData</code> saved by the <a href=\"#event-newsession\"><code>'newSession'</code></a> event handler using the given\n<code>sessionId</code>. If found, call <code>callback(null, sessionData)</code> to resume the session.\nThe value must be treated as opaque and returned without modification.\nIf not found, the session cannot be resumed. <code>callback()</code> must be called\nwithout <code>sessionData</code> so that the handshake can continue and a new session can\nbe created. It is possible to call <code>callback(err)</code> to terminate the incoming\nconnection and destroy the socket.</p>\n<p>Listening for this event will have an effect only on connections established\nafter the addition of the event listener.</p>\n<p>The following illustrates resuming a TLS session:</p>\n<pre><code class=\"language-js\">const tlsSessionStore = {};\nserver.on('newSession', (id, data, cb) => {\n  tlsSessionStore[id.toString('hex')] = data;\n  cb();\n});\nserver.on('resumeSession', (id, cb) => {\n  cb(null, tlsSessionStore[id.toString('hex')] || null);\n});\n</code></pre>"
             },
             {
               "textRaw": "Event: `'secureConnection'`",
@@ -349,9 +369,9 @@
                       "desc": "A SNI host name or wildcard (e.g. `'*'`)"
                     },
                     {
-                      "textRaw": "`context` {Object|tls.SecureContext} An object containing any of the possible properties from the `tls.createSecureContext()` `options` arguments (e.g. `key`, `cert`, `ca`, etc), or a TLS context object created with `tls.createSecureContext()` itself.",
+                      "textRaw": "`context` {Object | tls.SecureContext} An object containing any of the possible properties from the `tls.createSecureContext()` `options` arguments (e.g. `key`, `cert`, `ca`, etc), or a TLS context object created with `tls.createSecureContext()` itself.",
                       "name": "context",
-                      "type": "Object|tls.SecureContext",
+                      "type": "Object | tls.SecureContext",
                       "desc": "An object containing any of the possible properties from the `tls.createSecureContext()` `options` arguments (e.g. `key`, `cert`, `ca`, etc), or a TLS context object created with `tls.createSecureContext()` itself."
                     }
                   ]
@@ -483,9 +503,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`keys` {Buffer|TypedArray|DataView} A 48-byte buffer containing the session ticket keys.",
+                      "textRaw": "`keys` {Buffer | TypedArray | DataView} A 48-byte buffer containing the session ticket keys.",
                       "name": "keys",
-                      "type": "Buffer|TypedArray|DataView",
+                      "type": "Buffer | TypedArray | DataView",
                       "desc": "A 48-byte buffer containing the session ticket keys."
                     }
                   ]
@@ -505,7 +525,7 @@
             ],
             "changes": []
           },
-          "desc": "<ul>\n<li>Extends: <a href=\"net.html#class-netsocket\"><code>&#x3C;net.Socket></code></a></li>\n</ul>\n<p>Performs transparent encryption of written data and all required TLS\nnegotiation.</p>\n<p>Instances of <code>tls.TLSSocket</code> implement the duplex <a href=\"stream.html#stream\">Stream</a> interface.</p>\n<p>Methods that return TLS connection metadata (e.g.\n<a href=\"#tlssocketgetpeercertificatedetailed\"><code>tls.TLSSocket.getPeerCertificate()</code></a>) will only return data while the\nconnection is open.</p>",
+          "desc": "<ul>\n<li>Extends: <code class=\"type\"><a href=\"net.html#class-netsocket\" class=\"type-link\">net.Socket</a></code></li>\n</ul>\n<p>Performs transparent encryption of written data and all required TLS\nnegotiation.</p>\n<p>Instances of <code>tls.TLSSocket</code> implement the duplex <a href=\"stream.html#stream\">Stream</a> interface.</p>\n<p>Methods that return TLS connection metadata (e.g.\n<a href=\"#tlssocketgetpeercertificatedetailed\"><code>tls.TLSSocket.getPeerCertificate()</code></a>) will only return data while the\nconnection is open.</p>",
           "signatures": [
             {
               "textRaw": "`new tls.TLSSocket(socket[, options])`",
@@ -516,6 +536,11 @@
                   "v0.11.4"
                 ],
                 "changes": [
+                  {
+                    "version": "v27.0.0-alpha.0.2.0",
+                    "pr-url": "https://github.com/nodejs/node/pull/67532",
+                    "description": "The `allowRenegotiation` option is now supported."
+                  },
                   {
                     "version": "v12.2.0",
                     "pr-url": "https://github.com/nodejs/node/pull/27497",
@@ -530,9 +555,9 @@
               },
               "params": [
                 {
-                  "textRaw": "`socket` {net.Socket|stream.Duplex} On the server side, any `Duplex` stream. On the client side, any instance of `net.Socket` (for generic `Duplex` stream support on the client side, `tls.connect()` must be used).",
+                  "textRaw": "`socket` {net.Socket | stream.Duplex} On the server side, any `Duplex` stream. On the client side, any instance of `net.Socket` (for generic `Duplex` stream support on the client side, `tls.connect()` must be used).",
                   "name": "socket",
-                  "type": "net.Socket|stream.Duplex",
+                  "type": "net.Socket | stream.Duplex",
                   "desc": "On the server side, any `Duplex` stream. On the client side, any instance of `net.Socket` (for generic `Duplex` stream support on the client side, `tls.connect()` must be used)."
                 },
                 {
@@ -580,6 +605,11 @@
                     {
                       "textRaw": "`ALPNCallback`: See `tls.createServer()`",
                       "name": "ALPNCallback",
+                      "desc": "See `tls.createServer()`"
+                    },
+                    {
+                      "textRaw": "`allowRenegotiation`: See `tls.createServer()`",
+                      "name": "allowRenegotiation",
                       "desc": "See `tls.createServer()`"
                     },
                     {
@@ -664,7 +694,7 @@
                 "changes": []
               },
               "params": [],
-              "desc": "<p>The <code>'secure'</code> event is emitted after the TLS handshake has successfully\ncompleted and a secure connection has been established.</p>\n<p>This event is emitted on both client and server <a href=\"tls.html#tlstlssocket\"><code>&#x3C;tls.TLSSocket></code></a> instances,\nincluding sockets created using the <code>new tls.TLSSocket()</code> constructor.</p>"
+              "desc": "<p>The <code>'secure'</code> event is emitted after the TLS handshake has successfully\ncompleted and a secure connection has been established.</p>\n<p>This event is emitted on both client and server <code class=\"type\"><a href=\"tls.html#class-tlstlssocket\" class=\"type-link\">tls.TLSSocket</a></code> instances,\nincluding sockets created using the <code>new tls.TLSSocket()</code> constructor.</p>"
             },
             {
               "textRaw": "Event: `'secureConnect'`",
@@ -677,7 +707,7 @@
                 "changes": []
               },
               "params": [],
-              "desc": "<p>The <code>'secureConnect'</code> event is emitted after the handshaking process for a new\nconnection has successfully completed. The listener callback will be called\nregardless of whether or not the server's certificate has been authorized. It\nis the client's responsibility to check the <code>tlsSocket.authorized</code> property to\ndetermine if the server certificate was signed by one of the specified CAs. If\n<code>tlsSocket.authorized === false</code>, then the error can be found by examining the\n<code>tlsSocket.authorizationError</code> property. If ALPN was used, the\n<code>tlsSocket.alpnProtocol</code> property can be checked to determine the negotiated\nprotocol.</p>\n<p>The <code>'secureConnect'</code> event is not emitted when a <a href=\"tls.html#tlstlssocket\"><code>&#x3C;tls.TLSSocket></code></a> is created\nusing the <code>new tls.TLSSocket()</code> constructor.</p>"
+              "desc": "<p>The <code>'secureConnect'</code> event is emitted after the handshaking process for a new\nconnection has successfully completed. The listener callback will be called\nregardless of whether or not the server's certificate has been authorized. It\nis the client's responsibility to check the <code>tlsSocket.authorized</code> property to\ndetermine if the server certificate was signed by one of the specified CAs. If\n<code>tlsSocket.authorized === false</code>, then the error can be found by examining the\n<code>tlsSocket.authorizationError</code> property. If ALPN was used, the\n<code>tlsSocket.alpnProtocol</code> property can be checked to determine the negotiated\nprotocol.</p>\n<p>The <code>'secureConnect'</code> event is not emitted when a <code class=\"type\"><a href=\"tls.html#class-tlstlssocket\" class=\"type-link\">tls.TLSSocket</a></code> is created\nusing the <code>new tls.TLSSocket()</code> constructor.</p>"
             },
             {
               "textRaw": "Event: `'session'`",
@@ -741,14 +771,19 @@
                 "added": [
                   "v8.4.0"
                 ],
-                "changes": []
+                "changes": [],
+                "deprecated": [
+                  "v27.0.0-alpha.0.2.0"
+                ]
               },
+              "stability": 0,
+              "stabilityText": "Deprecated. See DEP0213.",
               "signatures": [
                 {
                   "params": []
                 }
               ],
-              "desc": "<p>Disables TLS renegotiation for this <code>TLSSocket</code> instance. Once called, attempts\nto renegotiate will trigger an <code>'error'</code> event on the <code>TLSSocket</code>.</p>"
+              "desc": "<p>Disables TLS renegotiation for this <code>TLSSocket</code> instance. Once called, attempts\nto renegotiate will trigger an <code>'error'</code> event on the <code>TLSSocket</code>.</p>\n<p>Set <code>allowRenegotiation: false</code> when creating the server or connection\ninstead. This method has no effect on a connection created that way, where the\npeer's attempts to renegotiate are refused without an error.</p>"
             },
             {
               "textRaw": "`tlsSocket.enableTrace()`",
@@ -809,7 +844,7 @@
                   }
                 }
               ],
-              "desc": "<p>Keying material is used for validations to prevent different kind of attacks in\nnetwork protocols, for example in the specifications of IEEE 802.1X.</p>\n<p>Example</p>\n<pre><code class=\"language-js\">const keyingMaterial = tlsSocket.exportKeyingMaterial(\n  128,\n  'client finished');\n\n/*\n Example return value of keyingMaterial:\n &#x3C;Buffer 76 26 af 99 c5 56 8e 42 09 91 ef 9f 93 cb ad 6c 7b 65 f8 53 f1 d8 d9\n    12 5a 33 b8 b5 25 df 7b 37 9f e0 e2 4f b8 67 83 a3 2f cd 5d 41 42 4c 91\n    74 ef 2c ... 78 more bytes>\n*/\n</code></pre>\n<p>See the OpenSSL <a href=\"https://www.openssl.org/docs/man1.1.1/man3/SSL_export_keying_material.html\"><code>SSL_export_keying_material</code></a> documentation for more\ninformation.</p>"
+              "desc": "<p>Keying material is used for validations to prevent different kind of attacks in\nnetwork protocols, for example in the specifications of IEEE 802.1X.</p>\n<p>Example</p>\n<pre><code class=\"language-js\">const keyingMaterial = tlsSocket.exportKeyingMaterial(\n  128,\n  'client finished');\n\n/*\n Example return value of keyingMaterial:\n &#x3C;Buffer 76 26 af 99 c5 56 8e 42 09 91 ef 9f 93 cb ad 6c 7b 65 f8 53 f1 d8 d9\n    12 5a 33 b8 b5 25 df 7b 37 9f e0 e2 4f b8 67 83 a3 2f cd 5d 41 42 4c 91\n    74 ef 2c ... 78 more bytes>\n*/\n</code></pre>\n<p>See the OpenSSL <a href=\"https://www.openssl.org/docs/man3.0/man3/SSL_export_keying_material.html\"><code>SSL_export_keying_material</code></a> documentation for more\ninformation.</p>"
             },
             {
               "textRaw": "`tlsSocket.getCertificate()`",
@@ -887,7 +922,7 @@
                   }
                 }
               ],
-              "desc": "<p>Returns an object containing information on the negotiated cipher suite.</p>\n<p>For example, a TLSv1.2 protocol with AES256-SHA cipher:</p>\n<pre><code class=\"language-json\">{\n    \"name\": \"AES256-SHA\",\n    \"standardName\": \"TLS_RSA_WITH_AES_256_CBC_SHA\",\n    \"version\": \"SSLv3\"\n}\n</code></pre>\n<p>See\n<a href=\"https://www.openssl.org/docs/man1.1.1/man3/SSL_CIPHER_get_name.html\">SSL_CIPHER_get_name</a>\nfor more information.</p>"
+              "desc": "<p>Returns an object containing information on the negotiated cipher suite.</p>\n<p>For example, a TLSv1.2 protocol with AES256-SHA cipher:</p>\n<pre><code class=\"language-json\">{\n    \"name\": \"AES256-SHA\",\n    \"standardName\": \"TLS_RSA_WITH_AES_256_CBC_SHA\",\n    \"version\": \"SSLv3\"\n}\n</code></pre>\n<p>See\n<a href=\"https://www.openssl.org/docs/man3.0/man3/SSL_CIPHER_get_name.html\">SSL_CIPHER_get_name</a>\nfor more information.</p>"
             },
             {
               "textRaw": "`tlsSocket.getEphemeralKeyInfo()`",
@@ -909,7 +944,7 @@
                   }
                 }
               ],
-              "desc": "<p>Returns an object describing ephemeral key agreement in <a href=\"#perfect-forward-secrecy\">perfect forward\nsecrecy</a> on a client connection. It returns an empty object when the key\nagreement is not ephemeral. As this is only supported on a client socket;\n<code>null</code> is returned if called on a server socket. The supported types are <code>'DH'</code>,\n<code>'ECDH'</code>, and <code>'TLSGroup'</code>. For <code>'DH'</code> and <code>'ECDH'</code>, the object describes peer\ntemporary key parameters. For <code>'TLSGroup'</code>, the object identifies the negotiated\nTLS Supported Group used for key agreement when a peer temporary key object is\nnot available.</p>\n<p>The <code>name</code> property is available only when type is <code>'ECDH'</code> or <code>'TLSGroup'</code>. The\n<code>size</code> property is not available when type is <code>'TLSGroup'</code>. For <code>'TLSGroup'</code>,\n<code>name</code> is the negotiated TLS Supported Group name. Standardized TLS group names\nand code points are listed in the <a href=\"https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8\">IANA TLS Supported Groups registry</a>.</p>\n<p>For example: <code>{ type: 'ECDH', name: 'prime256v1', size: 256 }</code>.</p>"
+              "desc": "<p>Returns an object describing ephemeral key agreement in <a href=\"#perfect-forward-secrecy\">perfect forward\nsecrecy</a> on a client connection. It returns an empty object when the key\nagreement is not ephemeral. As this is only supported on a client socket;\n<code>null</code> is returned if called on a server socket. Use\n<a href=\"#tlssocketgetnegotiatedgroup\"><code>tlsSocket.getNegotiatedGroup()</code></a> to get the negotiated group on a server\nsocket. The supported types are <code>'DH'</code>, <code>'ECDH'</code>, and <code>'TLSGroup'</code>. For <code>'DH'</code> and <code>'ECDH'</code>, the object describes peer\ntemporary key parameters. For <code>'TLSGroup'</code>, the object identifies the negotiated\nTLS Supported Group used for key agreement when a peer temporary key object is\nnot available.</p>\n<p>The <code>name</code> property is available only when type is <code>'ECDH'</code> or <code>'TLSGroup'</code>. The\n<code>size</code> property is not available when type is <code>'TLSGroup'</code>. For <code>'TLSGroup'</code>,\n<code>name</code> is the negotiated TLS Supported Group name. Standardized TLS group names\nand code points are listed in the <a href=\"https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8\">IANA TLS Supported Groups registry</a>.</p>\n<p>For example: <code>{ type: 'ECDH', name: 'prime256v1', size: 256 }</code>.</p>"
             },
             {
               "textRaw": "`tlsSocket.getFinished()`",
@@ -925,14 +960,37 @@
                 {
                   "params": [],
                   "return": {
-                    "textRaw": "Returns: {Buffer|undefined} The latest `Finished` message that has been sent to the socket as part of an SSL/TLS handshake, or `undefined` if no `Finished` message has been sent yet.",
+                    "textRaw": "Returns: {Buffer | undefined} The latest `Finished` message that has been sent to the socket as part of an SSL/TLS handshake, or `undefined` if no `Finished` message has been sent yet.",
                     "name": "return",
-                    "type": "Buffer|undefined",
+                    "type": "Buffer | undefined",
                     "desc": "The latest `Finished` message that has been sent to the socket as part of an SSL/TLS handshake, or `undefined` if no `Finished` message has been sent yet."
                   }
                 }
               ],
               "desc": "<p>As the <code>Finished</code> messages are message digests of the complete handshake\n(with a total of 192 bits for TLS 1.0 and more for SSL 3.0), they can\nbe used for external authentication procedures when the authentication\nprovided by SSL/TLS is not desired or is not enough.</p>\n<p>Corresponds to the <code>SSL_get_finished</code> routine in OpenSSL and may be used\nto implement the <code>tls-unique</code> channel binding from <a href=\"https://tools.ietf.org/html/rfc5929\">RFC 5929</a>.</p>"
+            },
+            {
+              "textRaw": "`tlsSocket.getNegotiatedGroup()`",
+              "name": "getNegotiatedGroup",
+              "type": "method",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.3.0"
+                ],
+                "changes": []
+              },
+              "signatures": [
+                {
+                  "params": [],
+                  "return": {
+                    "textRaw": "Returns: {string | undefined} The name of the TLS group used for key agreement, or `undefined` if no group was negotiated.",
+                    "name": "return",
+                    "type": "string | undefined",
+                    "desc": "The name of the TLS group used for key agreement, or `undefined` if no group was negotiated."
+                  }
+                }
+              ],
+              "desc": "<p>Returns the TLS Supported Group negotiated for key agreement, for example\n<code>'X25519MLKEM768'</code>, <code>'x25519'</code>, or <code>'secp256r1'</code>. Unlike\n<a href=\"#tlssocketgetephemeralkeyinfo\"><code>tlsSocket.getEphemeralKeyInfo()</code></a>, this method works on both client and\nserver sockets. <code>undefined</code> is returned when the key agreement does not use a\ngroup, such as with TLSv1.2 RSA key exchange, or before the handshake has\ncompleted. With TLSv1.2 DHE key exchange, only the server socket reports the\ngroup.</p>"
             },
             {
               "textRaw": "`tlsSocket.getPeerCertificate([detailed])`",
@@ -994,7 +1052,7 @@
                       }
                     ]
                   },
-                  "desc": "<p>A certificate object has properties corresponding to the fields of the\ncertificate.</p>\n<ul>\n<li><code>ca</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#boolean_type\"><code>&#x3C;boolean></code></a> <code>true</code> if a Certificate Authority (CA), <code>false</code> otherwise.</li>\n<li><code>raw</code> <a href=\"buffer.html#class-buffer\"><code>&#x3C;Buffer></code></a> The DER encoded X.509 certificate data.</li>\n<li><code>subject</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object\"><code>&#x3C;Object></code></a> The certificate subject, described in terms of\nCountry (<code>C</code>), StateOrProvince (<code>ST</code>), Locality (<code>L</code>), Organization (<code>O</code>),\nOrganizationalUnit (<code>OU</code>), and CommonName (<code>CN</code>). The CommonName is typically\na DNS name with TLS certificates. Example:\n<code>{C: 'UK', ST: 'BC', L: 'Metro', O: 'Node Fans', OU: 'Docs', CN: 'example.com'}</code>.</li>\n<li><code>issuer</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object\"><code>&#x3C;Object></code></a> The certificate issuer, described in the same terms as the <code>subject</code>.</li>\n<li><code>valid_from</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> The date-time the certificate is valid from.</li>\n<li><code>valid_to</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> The date-time the certificate is valid to.</li>\n<li><code>serialNumber</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> The certificate serial number, as a hex string.\nExample: <code>'B9B0D332A1AA5635'</code>.</li>\n<li><code>fingerprint</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> The SHA-1 digest of the DER encoded certificate. It is\nreturned as a <code>:</code> separated hexadecimal string. Example: <code>'2A:7A:C2:DD:...'</code>.</li>\n<li><code>fingerprint256</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> The SHA-256 digest of the DER encoded certificate.\nIt is returned as a <code>:</code> separated hexadecimal string. Example:\n<code>'2A:7A:C2:DD:...'</code>.</li>\n<li><code>fingerprint512</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> The SHA-512 digest of the DER encoded certificate.\nIt is returned as a <code>:</code> separated hexadecimal string. Example:\n<code>'2A:7A:C2:DD:...'</code>.</li>\n<li><code>ext_key_usage</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Array\"><code>&#x3C;Array></code></a> (Optional) The extended key usage, a set of OIDs.</li>\n<li><code>subjectaltname</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> (Optional) A string containing concatenated names\nfor the subject, an alternative to the <code>subject</code> names.</li>\n<li><code>infoAccess</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Array\"><code>&#x3C;Array></code></a> (Optional) An array describing the AuthorityInfoAccess,\nused with OCSP.</li>\n<li><code>issuerCertificate</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object\"><code>&#x3C;Object></code></a> (Optional) The issuer certificate object. For\nself-signed certificates, this may be a circular reference.</li>\n</ul>\n<p>The certificate may contain information about the public key, depending on\nthe key type.</p>\n<p>For RSA keys, the following properties may be defined:</p>\n<ul>\n<li><code>bits</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#number_type\"><code>&#x3C;number></code></a> The RSA bit size. Example: <code>1024</code>.</li>\n<li><code>exponent</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> The RSA exponent, as a string in hexadecimal number\nnotation. Example: <code>'0x010001'</code>.</li>\n<li><code>modulus</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> The RSA modulus, as a hexadecimal string. Example: <code>'B56CE45CB7...'</code>.</li>\n<li><code>pubkey</code> <a href=\"buffer.html#class-buffer\"><code>&#x3C;Buffer></code></a> The public key.</li>\n</ul>\n<p>For EC keys, the following properties may be defined:</p>\n<ul>\n<li><code>pubkey</code> <a href=\"buffer.html#class-buffer\"><code>&#x3C;Buffer></code></a> The public key.</li>\n<li><code>bits</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#number_type\"><code>&#x3C;number></code></a> The key size in bits. Example: <code>256</code>.</li>\n<li><code>asn1Curve</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> (Optional) The ASN.1 name of the OID of the elliptic\ncurve. Well-known curves are identified by an OID. While it is unusual, it is\npossible that the curve is identified by its mathematical properties, in which\ncase it will not have an OID. Example: <code>'prime256v1'</code>.</li>\n<li><code>nistCurve</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> (Optional) The NIST name for the elliptic curve, if it\nhas one (not all well-known curves have been assigned names by NIST). Example: <code>'P-256'</code>.</li>\n</ul>\n<p>Example certificate:</p>\n<pre><code class=\"language-js\">{ subject:\n   { OU: [ 'Domain Control Validated', 'PositiveSSL Wildcard' ],\n     CN: '*.nodejs.org' },\n  issuer:\n   { C: 'GB',\n     ST: 'Greater Manchester',\n     L: 'Salford',\n     O: 'COMODO CA Limited',\n     CN: 'COMODO RSA Domain Validation Secure Server CA' },\n  subjectaltname: 'DNS:*.nodejs.org, DNS:nodejs.org',\n  infoAccess:\n   { 'CA Issuers - URI':\n      [ 'http://crt.comodoca.com/COMODORSADomainValidationSecureServerCA.crt' ],\n     'OCSP - URI': [ 'http://ocsp.comodoca.com' ] },\n  modulus: 'B56CE45CB740B09A13F64AC543B712FF9EE8E4C284B542A1708A27E82A8D151CA178153E12E6DDA15BF70FFD96CB8A88618641BDFCCA03527E665B70D779C8A349A6F88FD4EF6557180BD4C98192872BCFE3AF56E863C09DDD8BC1EC58DF9D94F914F0369102B2870BECFA1348A0838C9C49BD1C20124B442477572347047506B1FCD658A80D0C44BCC16BC5C5496CFE6E4A8428EF654CD3D8972BF6E5BFAD59C93006830B5EB1056BBB38B53D1464FA6E02BFDF2FF66CD949486F0775EC43034EC2602AEFBF1703AD221DAA2A88353C3B6A688EFE8387811F645CEED7B3FE46E1F8B9F59FAD028F349B9BC14211D5830994D055EEA3D547911E07A0ADDEB8A82B9188E58720D95CD478EEC9AF1F17BE8141BE80906F1A339445A7EB5B285F68039B0F294598A7D1C0005FC22B5271B0752F58CCDEF8C8FD856FB7AE21C80B8A2CE983AE94046E53EDE4CB89F42502D31B5360771C01C80155918637490550E3F555E2EE75CC8C636DDE3633CFEDD62E91BF0F7688273694EEEBA20C2FC9F14A2A435517BC1D7373922463409AB603295CEB0BB53787A334C9CA3CA8B30005C5A62FC0715083462E00719A8FA3ED0A9828C3871360A73F8B04A4FC1E71302844E9BB9940B77E745C9D91F226D71AFCAD4B113AAF68D92B24DDB4A2136B55A1CD1ADF39605B63CB639038ED0F4C987689866743A68769CC55847E4A06D6E2E3F1',\n  exponent: '0x10001',\n  pubkey: &#x3C;Buffer ... >,\n  valid_from: 'Aug 14 00:00:00 2017 GMT',\n  valid_to: 'Nov 20 23:59:59 2019 GMT',\n  fingerprint: '01:02:59:D9:C3:D2:0D:08:F7:82:4E:44:A4:B4:53:C5:E2:3A:87:4D',\n  fingerprint256: '69:AE:1A:6A:D4:3D:C6:C1:1B:EA:C6:23:DE:BA:2A:14:62:62:93:5C:7A:EA:06:41:9B:0B:BC:87:CE:48:4E:02',\n  fingerprint512: '19:2B:3E:C3:B3:5B:32:E8:AE:BB:78:97:27:E4:BA:6C:39:C9:92:79:4F:31:46:39:E2:70:E5:5F:89:42:17:C9:E8:64:CA:FF:BB:72:56:73:6E:28:8A:92:7E:A3:2A:15:8B:C2:E0:45:CA:C3:BC:EA:40:52:EC:CA:A2:68:CB:32',\n  ext_key_usage: [ '1.3.6.1.5.5.7.3.1', '1.3.6.1.5.5.7.3.2' ],\n  serialNumber: '66593D57F20CBC573E433381B5FEC280',\n  raw: &#x3C;Buffer ... > }\n</code></pre>",
+                  "desc": "<p>A certificate object has properties corresponding to the fields of the\ncertificate.</p>\n<ul>\n<li><code>ca</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#boolean_type\" class=\"type-link\">boolean</a></code> <code>true</code> if a Certificate Authority (CA), <code>false</code> otherwise.</li>\n<li><code>raw</code> <code class=\"type\"><a href=\"buffer.html#class-buffer\" class=\"type-link\">Buffer</a></code> The DER encoded X.509 certificate data.</li>\n<li><code>subject</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object\" class=\"type-link\">Object</a></code> The certificate subject, described in terms of\nCountry (<code>C</code>), StateOrProvince (<code>ST</code>), Locality (<code>L</code>), Organization (<code>O</code>),\nOrganizationalUnit (<code>OU</code>), and CommonName (<code>CN</code>). The CommonName is typically\na DNS name with TLS certificates. Example:\n<code>{C: 'UK', ST: 'BC', L: 'Metro', O: 'Node Fans', OU: 'Docs', CN: 'example.com'}</code>.</li>\n<li><code>issuer</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object\" class=\"type-link\">Object</a></code> The certificate issuer, described in the same terms as the\n<code>subject</code>.</li>\n<li><code>valid_from</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> The date-time the certificate is valid from.</li>\n<li><code>valid_to</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> The date-time the certificate is valid to.</li>\n<li><code>serialNumber</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> The certificate serial number, as a hex string.\nExample: <code>'B9B0D332A1AA5635'</code>.</li>\n<li><code>fingerprint</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> The SHA-1 digest of the DER encoded certificate. It is\nreturned as a <code>:</code> separated hexadecimal string. Example: <code>'2A:7A:C2:DD:...'</code>.</li>\n<li><code>fingerprint256</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> The SHA-256 digest of the DER encoded certificate.\nIt is returned as a <code>:</code> separated hexadecimal string. Example:\n<code>'2A:7A:C2:DD:...'</code>.</li>\n<li><code>fingerprint512</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> The SHA-512 digest of the DER encoded certificate.\nIt is returned as a <code>:</code> separated hexadecimal string. Example:\n<code>'2A:7A:C2:DD:...'</code>.</li>\n<li><code>ext_key_usage</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Array\" class=\"type-link\">Array</a></code> (Optional) The extended key usage, a set of OIDs.</li>\n<li><code>subjectaltname</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> (Optional) A string containing concatenated names\nfor the subject, an alternative to the <code>subject</code> names.</li>\n<li><code>infoAccess</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Array\" class=\"type-link\">Array</a></code> (Optional) An array describing the AuthorityInfoAccess,\nused with OCSP.</li>\n<li><code>issuerCertificate</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object\" class=\"type-link\">Object</a></code> (Optional) The issuer certificate object. For\nself-signed certificates, this may be a circular reference.</li>\n</ul>\n<p>The certificate may contain information about the public key, depending on\nthe key type.</p>\n<p>For RSA keys, the following properties may be defined:</p>\n<ul>\n<li><code>bits</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#number_type\" class=\"type-link\">number</a></code> The RSA bit size. Example: <code>1024</code>.</li>\n<li><code>exponent</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> The RSA exponent, as a string in hexadecimal number\nnotation. Example: <code>'0x010001'</code>.</li>\n<li><code>modulus</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> The RSA modulus, as a hexadecimal string. Example:\n<code>'B56CE45CB7...'</code>.</li>\n<li><code>pubkey</code> <code class=\"type\"><a href=\"buffer.html#class-buffer\" class=\"type-link\">Buffer</a></code> The public key.</li>\n</ul>\n<p>For EC keys, the following properties may be defined:</p>\n<ul>\n<li><code>pubkey</code> <code class=\"type\"><a href=\"buffer.html#class-buffer\" class=\"type-link\">Buffer</a></code> The public key.</li>\n<li><code>bits</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#number_type\" class=\"type-link\">number</a></code> The key size in bits. Example: <code>256</code>.</li>\n<li><code>asn1Curve</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> (Optional) The ASN.1 name of the OID of the elliptic\ncurve. Well-known curves are identified by an OID. While it is unusual, it is\npossible that the curve is identified by its mathematical properties, in which\ncase it will not have an OID. Example: <code>'prime256v1'</code>.</li>\n<li><code>nistCurve</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> (Optional) The NIST name for the elliptic curve, if it\nhas one (not all well-known curves have been assigned names by NIST). Example:\n<code>'P-256'</code>.</li>\n</ul>\n<p>Example certificate:</p>\n<pre><code class=\"language-js\">{ subject:\n   { OU: [ 'Domain Control Validated', 'PositiveSSL Wildcard' ],\n     CN: '*.nodejs.org' },\n  issuer:\n   { C: 'GB',\n     ST: 'Greater Manchester',\n     L: 'Salford',\n     O: 'COMODO CA Limited',\n     CN: 'COMODO RSA Domain Validation Secure Server CA' },\n  subjectaltname: 'DNS:*.nodejs.org, DNS:nodejs.org',\n  infoAccess:\n   { 'CA Issuers - URI':\n      [ 'http://crt.comodoca.com/COMODORSADomainValidationSecureServerCA.crt' ],\n     'OCSP - URI': [ 'http://ocsp.comodoca.com' ] },\n  modulus: 'B56CE45CB740B09A13F64AC543B712FF9EE8E4C284B542A1708A27E82A8D151CA178153E12E6DDA15BF70FFD96CB8A88618641BDFCCA03527E665B70D779C8A349A6F88FD4EF6557180BD4C98192872BCFE3AF56E863C09DDD8BC1EC58DF9D94F914F0369102B2870BECFA1348A0838C9C49BD1C20124B442477572347047506B1FCD658A80D0C44BCC16BC5C5496CFE6E4A8428EF654CD3D8972BF6E5BFAD59C93006830B5EB1056BBB38B53D1464FA6E02BFDF2FF66CD949486F0775EC43034EC2602AEFBF1703AD221DAA2A88353C3B6A688EFE8387811F645CEED7B3FE46E1F8B9F59FAD028F349B9BC14211D5830994D055EEA3D547911E07A0ADDEB8A82B9188E58720D95CD478EEC9AF1F17BE8141BE80906F1A339445A7EB5B285F68039B0F294598A7D1C0005FC22B5271B0752F58CCDEF8C8FD856FB7AE21C80B8A2CE983AE94046E53EDE4CB89F42502D31B5360771C01C80155918637490550E3F555E2EE75CC8C636DDE3633CFEDD62E91BF0F7688273694EEEBA20C2FC9F14A2A435517BC1D7373922463409AB603295CEB0BB53787A334C9CA3CA8B30005C5A62FC0715083462E00719A8FA3ED0A9828C3871360A73F8B04A4FC1E71302844E9BB9940B77E745C9D91F226D71AFCAD4B113AAF68D92B24DDB4A2136B55A1CD1ADF39605B63CB639038ED0F4C987689866743A68769CC55847E4A06D6E2E3F1',\n  exponent: '0x10001',\n  pubkey: &#x3C;Buffer ... >,\n  valid_from: 'Aug 14 00:00:00 2017 GMT',\n  valid_to: 'Nov 20 23:59:59 2019 GMT',\n  fingerprint: '01:02:59:D9:C3:D2:0D:08:F7:82:4E:44:A4:B4:53:C5:E2:3A:87:4D',\n  fingerprint256: '69:AE:1A:6A:D4:3D:C6:C1:1B:EA:C6:23:DE:BA:2A:14:62:62:93:5C:7A:EA:06:41:9B:0B:BC:87:CE:48:4E:02',\n  fingerprint512: '19:2B:3E:C3:B3:5B:32:E8:AE:BB:78:97:27:E4:BA:6C:39:C9:92:79:4F:31:46:39:E2:70:E5:5F:89:42:17:C9:E8:64:CA:FF:BB:72:56:73:6E:28:8A:92:7E:A3:2A:15:8B:C2:E0:45:CA:C3:BC:EA:40:52:EC:CA:A2:68:CB:32',\n  ext_key_usage: [ '1.3.6.1.5.5.7.3.1', '1.3.6.1.5.5.7.3.2' ],\n  serialNumber: '66593D57F20CBC573E433381B5FEC280',\n  raw: &#x3C;Buffer ... > }\n</code></pre>",
                   "displayName": "Certificate object"
                 }
               ]
@@ -1013,9 +1071,9 @@
                 {
                   "params": [],
                   "return": {
-                    "textRaw": "Returns: {Buffer|undefined} The latest `Finished` message that is expected or has actually been received from the socket as part of an SSL/TLS handshake, or `undefined` if there is no `Finished` message so far.",
+                    "textRaw": "Returns: {Buffer | undefined} The latest `Finished` message that is expected or has actually been received from the socket as part of an SSL/TLS handshake, or `undefined` if there is no `Finished` message so far.",
                     "name": "return",
-                    "type": "Buffer|undefined",
+                    "type": "Buffer | undefined",
                     "desc": "The latest `Finished` message that is expected or has actually been received from the socket as part of an SSL/TLS handshake, or `undefined` if there is no `Finished` message so far."
                   }
                 }
@@ -1042,7 +1100,7 @@
                   }
                 }
               ],
-              "desc": "<p>Returns the peer certificate as an <a href=\"crypto.html#class-x509certificate\"><code>&#x3C;X509Certificate></code></a> object.</p>\n<p>If there is no peer certificate, or the socket has been destroyed,\n<code>undefined</code> will be returned.</p>"
+              "desc": "<p>Returns the peer certificate as an <code class=\"type\"><a href=\"crypto.html#class-x509certificate\" class=\"type-link\">X509Certificate</a></code> object.</p>\n<p>If there is no peer certificate, or the socket has been destroyed,\n<code>undefined</code> will be returned.</p>"
             },
             {
               "textRaw": "`tlsSocket.getProtocol()`",
@@ -1058,13 +1116,13 @@
                 {
                   "params": [],
                   "return": {
-                    "textRaw": "Returns: {string|null}",
+                    "textRaw": "Returns: {string | null}",
                     "name": "return",
-                    "type": "string|null"
+                    "type": "string | null"
                   }
                 }
               ],
-              "desc": "<p>Returns a string containing the negotiated SSL/TLS protocol version of the\ncurrent connection. The value <code>'unknown'</code> will be returned for connected\nsockets that have not completed the handshaking process. The value <code>null</code> will\nbe returned for server sockets or disconnected client sockets.</p>\n<p>Protocol versions are:</p>\n<ul>\n<li><code>'SSLv3'</code></li>\n<li><code>'TLSv1'</code></li>\n<li><code>'TLSv1.1'</code></li>\n<li><code>'TLSv1.2'</code></li>\n<li><code>'TLSv1.3'</code></li>\n</ul>\n<p>See the OpenSSL <a href=\"https://www.openssl.org/docs/man1.1.1/man3/SSL_get_version.html\"><code>SSL_get_version</code></a> documentation for more information.</p>"
+              "desc": "<p>Returns a string containing the negotiated SSL/TLS protocol version of the\ncurrent connection. The value <code>'unknown'</code> will be returned for connected\nsockets that have not completed the handshaking process. The value <code>null</code> will\nbe returned for server sockets or disconnected client sockets.</p>\n<p>Protocol versions are:</p>\n<ul>\n<li><code>'SSLv3'</code></li>\n<li><code>'TLSv1'</code></li>\n<li><code>'TLSv1.1'</code></li>\n<li><code>'TLSv1.2'</code></li>\n<li><code>'TLSv1.3'</code></li>\n</ul>\n<p>See the OpenSSL <a href=\"https://www.openssl.org/docs/man3.0/man3/SSL_get_version.html\"><code>SSL_get_version</code></a> documentation for more information.</p>"
             },
             {
               "textRaw": "`tlsSocket.getSession()`",
@@ -1104,7 +1162,7 @@
                   }
                 }
               ],
-              "desc": "<p>See\n<a href=\"https://www.openssl.org/docs/man1.1.1/man3/SSL_get_shared_sigalgs.html\">SSL_get_shared_sigalgs</a>\nfor more information.</p>"
+              "desc": "<p>See\n<a href=\"https://www.openssl.org/docs/man3.0/man3/SSL_get_shared_sigalgs.html\">SSL_get_shared_sigalgs</a>\nfor more information.</p>"
             },
             {
               "textRaw": "`tlsSocket.getTLSTicket()`",
@@ -1143,7 +1201,7 @@
                   }
                 }
               ],
-              "desc": "<p>Returns the local certificate as an <a href=\"crypto.html#class-x509certificate\"><code>&#x3C;X509Certificate></code></a> object.</p>\n<p>If there is no local certificate, or the socket has been destroyed,\n<code>undefined</code> will be returned.</p>"
+              "desc": "<p>Returns the local certificate as an <code class=\"type\"><a href=\"crypto.html#class-x509certificate\" class=\"type-link\">X509Certificate</a></code> object.</p>\n<p>If there is no local certificate, or the socket has been destroyed,\n<code>undefined</code> will be returned.</p>"
             },
             {
               "textRaw": "`tlsSocket.isSessionReused()`",
@@ -1182,8 +1240,13 @@
                     "pr-url": "https://github.com/nodejs/node/pull/41678",
                     "description": "Passing an invalid callback to the `callback` argument now throws `ERR_INVALID_ARG_TYPE` instead of `ERR_INVALID_CALLBACK`."
                   }
+                ],
+                "deprecated": [
+                  "v27.0.0-alpha.0.2.0"
                 ]
               },
+              "stability": 0,
+              "stabilityText": "Deprecated. See DEP0213.",
               "signatures": [
                 {
                   "params": [
@@ -1220,7 +1283,7 @@
                   }
                 }
               ],
-              "desc": "<p>The <code>tlsSocket.renegotiate()</code> method initiates a TLS renegotiation process.\nUpon completion, the <code>callback</code> function will be passed a single argument\nthat is either an <code>Error</code> (if the request failed) or <code>null</code>.</p>\n<p>This method can be used to request a peer's certificate after the secure\nconnection has been established.</p>\n<p>When running as the server, the socket will be destroyed with an error after\n<code>handshakeTimeout</code> timeout.</p>\n<p>For TLSv1.3, renegotiation cannot be initiated, it is not supported by the\nprotocol.</p>"
+              "desc": "<p>The <code>tlsSocket.renegotiate()</code> method initiates a TLS renegotiation process.\nUpon completion, the <code>callback</code> function will be passed a single argument\nthat is either an <code>Error</code> (if the request failed) or <code>null</code>.</p>\n<p>This method can be used to request a peer's certificate after the secure\nconnection has been established.</p>\n<p>When running as the server, the socket will be destroyed with an error after\n<code>handshakeTimeout</code> timeout.</p>\n<p>For TLSv1.3, renegotiation cannot be initiated, it is not supported by the\nprotocol.</p>\n<p>If the connection was created with <code>allowRenegotiation: false</code>, this method\nreturns <code>false</code> and <code>callback</code> is called with an\n<a href=\"errors.html#err_tls_renegotiation_disabled\"><code>ERR_TLS_RENEGOTIATION_DISABLED</code></a> error. A future version of Node.js will\ndisable renegotiation by default, and this method will then only work on\nconnections created with <code>allowRenegotiation: true</code>.</p>"
             },
             {
               "textRaw": "`tlsSocket.setKeyCert(context)`",
@@ -1237,15 +1300,15 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`context` {Object|tls.SecureContext} An object containing at least `key` and `cert` properties from the `tls.createSecureContext()` `options`, or a TLS context object created with `tls.createSecureContext()` itself.",
+                      "textRaw": "`context` {Object | tls.SecureContext} An object containing at least `key` and `cert` properties from the `tls.createSecureContext()` `options`, or a TLS context object created with `tls.createSecureContext()` itself.",
                       "name": "context",
-                      "type": "Object|tls.SecureContext",
+                      "type": "Object | tls.SecureContext",
                       "desc": "An object containing at least `key` and `cert` properties from the `tls.createSecureContext()` `options`, or a TLS context object created with `tls.createSecureContext()` itself."
                     }
                   ]
                 }
               ],
-              "desc": "<p>The <code>tlsSocket.setKeyCert()</code> method sets the private key and certificate to use\nfor the socket. This is mainly useful if you wish to select a server certificate\nfrom a TLS server's <code>ALPNCallback</code>.</p>"
+              "desc": "<p>The <code>tlsSocket.setKeyCert()</code> method sets the private key and certificate to use\nfor the socket. This is mainly useful if you wish to select a server certificate\nfrom a TLS server's <code>ALPNCallback</code>.</p>\n<p>If <code>context</code> has no certificate, the socket keeps its current certificate and\nonly the <code>ca</code> and <code>crl</code> of <code>context</code> are applied. A <code>ca</code> replaces the trust\nstore used to verify the peer certificate, including any CRL added to it\nbefore, while a <code>crl</code> without a <code>ca</code> is added to the current trust store. A\ncontext without a certificate, <code>ca</code> or <code>crl</code> throws an error.</p>"
             },
             {
               "textRaw": "`tlsSocket.setMaxSendFragment(size)`",
@@ -1280,9 +1343,9 @@
           ],
           "properties": [
             {
-              "textRaw": "Type: {string|boolean|null}",
+              "textRaw": "Type: {string | boolean | null}",
               "name": "alpnProtocol",
-              "type": "string|boolean|null",
+              "type": "string | boolean | null",
               "meta": {
                 "added": [
                   "v6.0.0"
@@ -1313,7 +1376,10 @@
                 ],
                 "changes": [
                   {
-                    "version": "v26.8.0",
+                    "version": [
+                      "v26.8.0",
+                      "v24.22.0"
+                    ],
                     "pr-url": "https://github.com/nodejs/node/pull/64677",
                     "description": "On TLS 1.3, a resumed session where the client presented no certificate is no longer reported as authorized."
                   }
@@ -1394,9 +1460,9 @@
               "desc": "<p>Returns the numeric representation of the remote port. For example, <code>443</code>.</p>"
             },
             {
-              "textRaw": "Type: {string|boolean|null}",
+              "textRaw": "Type: {string | boolean | null}",
               "name": "servername",
-              "type": "string|boolean|null",
+              "type": "string | boolean | null",
               "meta": {
                 "added": [
                   "v0.11.3"
@@ -1404,6 +1470,18 @@
                 "changes": []
               },
               "desc": "<p>The SNI (Server Name Indication) host name associated with the socket. This is\n<code>null</code> before the handshake completes. Once the handshake completes it settles\nas either the host name string, or <code>false</code> if SNI was not used.</p>"
+            },
+            {
+              "textRaw": "Type: {net.Socket | stream.Duplex | null}",
+              "name": "socket",
+              "type": "net.Socket | stream.Duplex | null",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.0.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>The underlying socket or stream that this socket reads and writes TLS data\nthrough. This is the <code>socket</code> passed to <a href=\"#new-tlstlssocketsocket-options\"><code>new tls.TLSSocket()</code></a> or\n<a href=\"#tlsconnectoptions-callback\"><code>tls.connect()</code></a>, or the connection given to a <a href=\"#class-tlsserver\"><code>tls.Server</code></a> by its\n<code>'connection'</code> event.</p>\n<p>This is only <code>null</code> for client sockets that manage their own connection,\ncreated by <a href=\"#tlsconnectoptions-callback\"><code>tls.connect()</code></a> with a <code>port</code> or <code>path</code> rather than a <code>socket</code>.\nConnection details such as <code>remoteAddress</code> are then available directly on this\nsocket. Server sockets always have an underlying socket.</p>\n<p>This remains available after the socket has been destroyed, for example to\nidentify the underlying connection from a <a href=\"#event-tlsclienterror\"><code>'tlsClientError'</code></a> listener.</p>"
             }
           ]
         }
@@ -1447,13 +1525,13 @@
                 }
               ],
               "return": {
-                "textRaw": "Returns: {Error|undefined}",
+                "textRaw": "Returns: {Error | undefined}",
                 "name": "return",
-                "type": "Error|undefined"
+                "type": "Error | undefined"
               }
             }
           ],
-          "desc": "<p>Verifies the certificate <code>cert</code> is issued to <code>hostname</code>.</p>\n<p>Returns <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Error\"><code>&#x3C;Error></code></a> object, populating it with <code>reason</code>, <code>host</code>, and <code>cert</code> on\nfailure. On success, returns <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#undefined_type\"><code>&#x3C;undefined></code></a>.</p>\n<p>This function is intended to be used in combination with the\n<code>checkServerIdentity</code> option that can be passed to <a href=\"#tlsconnectoptions-callback\"><code>tls.connect()</code></a> and as\nsuch operates on a <a href=\"#certificate-object\">certificate object</a>. For other purposes, consider using\n<a href=\"crypto.html#x509checkhostname-options\"><code>x509.checkHost()</code></a> instead.</p>\n<p>This function can be overwritten by providing an alternative function as the\n<code>options.checkServerIdentity</code> option that is passed to <code>tls.connect()</code>. The\noverwriting function can call <code>tls.checkServerIdentity()</code> of course, to augment\nthe checks done with additional verification.</p>\n<p>This function is only called if the certificate passed all other checks, such as\nbeing issued by trusted CA (<code>options.ca</code>).</p>\n<p>Earlier versions of Node.js incorrectly accepted certificates for a given\n<code>hostname</code> if a matching <code>uniformResourceIdentifier</code> subject alternative name\nwas present (see <a href=\"https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2021-44531\">CVE-2021-44531</a>). Applications that wish to accept\n<code>uniformResourceIdentifier</code> subject alternative names can use a custom\n<code>options.checkServerIdentity</code> function that implements the desired behavior.</p>"
+          "desc": "<p>Verifies the certificate <code>cert</code> is issued to <code>hostname</code>.</p>\n<p>Returns <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Error\" class=\"type-link\">Error</a></code> object, populating it with <code>reason</code>, <code>host</code>, and <code>cert</code> on\nfailure. On success, returns <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#undefined_type\" class=\"type-link\">undefined</a></code>.</p>\n<p>This function is intended to be used in combination with the\n<code>checkServerIdentity</code> option that can be passed to <a href=\"#tlsconnectoptions-callback\"><code>tls.connect()</code></a> and as\nsuch operates on a <a href=\"#certificate-object\">certificate object</a>. For other purposes, consider using\n<a href=\"crypto.html#x509checkhostname-options\"><code>x509.checkHost()</code></a> instead.</p>\n<p>This function can be overwritten by providing an alternative function as the\n<code>options.checkServerIdentity</code> option that is passed to <code>tls.connect()</code>. The\noverwriting function can call <code>tls.checkServerIdentity()</code> of course, to augment\nthe checks done with additional verification.</p>\n<p>This function is only called if the certificate passed all other checks, such as\nbeing issued by trusted CA (<code>options.ca</code>).</p>\n<p>Earlier versions of Node.js incorrectly accepted certificates for a given\n<code>hostname</code> if a matching <code>uniformResourceIdentifier</code> subject alternative name\nwas present (see <a href=\"https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2021-44531\">CVE-2021-44531</a>). Applications that wish to accept\n<code>uniformResourceIdentifier</code> subject alternative names can use a custom\n<code>options.checkServerIdentity</code> function that implements the desired behavior.</p>"
         },
         {
           "textRaw": "`tls.connect(options[, callback])`",
@@ -1464,6 +1542,11 @@
               "v0.11.3"
             ],
             "changes": [
+              {
+                "version": "v27.0.0-alpha.0.2.0",
+                "pr-url": "https://github.com/nodejs/node/pull/67532",
+                "description": "The `allowRenegotiation` option is now supported."
+              },
               {
                 "version": [
                   "v15.1.0",
@@ -1595,10 +1678,10 @@
                       "desc": "For TLS-PSK negotiation, see Pre-shared keys."
                     },
                     {
-                      "textRaw": "`ALPNProtocols` {string}[] | {Buffer|TypedArray|DataView} An array of strings, or a single `Buffer`, `TypedArray`, or `DataView` containing the supported ALPN protocols. Buffers should have the format `[len][name][len][name]...` e.g. `'\\x08http/1.1\\x08http/1.0'`, where the `len` byte is the length of the next protocol name. Passing an array is usually much simpler, e.g. `['http/1.1', 'http/1.0']`. Protocols earlier in the list have higher preference than those later.",
+                      "textRaw": "`ALPNProtocols` {string[] | Buffer | TypedArray | DataView} An array of strings, or a single `Buffer`, `TypedArray`, or `DataView` containing the supported ALPN protocols. Buffers should have the format `[len][name][len][name]...` e.g. `'\\x08http/1.1\\x08http/1.0'`, where the `len` byte is the length of the next protocol name. Passing an array is usually much simpler, e.g. `['http/1.1', 'http/1.0']`. Protocols earlier in the list have higher preference than those later.",
                       "name": "ALPNProtocols",
-                      "type": "string",
-                      "desc": "[] | {Buffer|TypedArray|DataView} An array of strings, or a single `Buffer`, `TypedArray`, or `DataView` containing the supported ALPN protocols. Buffers should have the format `[len][name][len][name]...` e.g. `'\\x08http/1.1\\x08http/1.0'`, where the `len` byte is the length of the next protocol name. Passing an array is usually much simpler, e.g. `['http/1.1', 'http/1.0']`. Protocols earlier in the list have higher preference than those later."
+                      "type": "string[] | Buffer | TypedArray | DataView",
+                      "desc": "An array of strings, or a single `Buffer`, `TypedArray`, or `DataView` containing the supported ALPN protocols. Buffers should have the format `[len][name][len][name]...` e.g. `'\\x08http/1.1\\x08http/1.0'`, where the `len` byte is the length of the next protocol name. Passing an array is usually much simpler, e.g. `['http/1.1', 'http/1.0']`. Protocols earlier in the list have higher preference than those later."
                     },
                     {
                       "textRaw": "`servername` {string} Server name for the SNI (Server Name Indication) TLS extension. It is the name of the host being connected to, and must be a host name, and not an IP address. It can be used by a multi-homed server to choose the correct certificate to present to the client, see the `SNICallback` option to `tls.createServer()`.",
@@ -1629,6 +1712,13 @@
                       "type": "number",
                       "default": "`1024`",
                       "desc": "Minimum size of the DH parameter in bits to accept a TLS connection. When a server offers a DH parameter with a size less than `minDHSize`, the TLS connection is destroyed and an error is thrown."
+                    },
+                    {
+                      "textRaw": "`allowRenegotiation` {boolean} If `true`, the client accepts renegotiation requested by the server. A future version of Node.js will change this default to `false` (see DEP0213). **Default:** `true`.",
+                      "name": "allowRenegotiation",
+                      "type": "boolean",
+                      "default": "`true`",
+                      "desc": "If `true`, the client accepts renegotiation requested by the server. A future version of Node.js will change this default to `false` (see DEP0213)."
                     },
                     {
                       "textRaw": "`highWaterMark` {number} Consistent with the readable stream `highWaterMark` parameter. **Default:** `16 * 1024`.",
@@ -1785,7 +1875,15 @@
             ],
             "changes": [
               {
-                "version": "v26.4.0",
+                "version": "v27.0.0-alpha.0.0.0",
+                "pr-url": "https://github.com/nodejs/node/pull/64777",
+                "description": "Using the `clientCertEngine`, `privateKeyEngine`, or `privateKeyIdentifier` option now throws `ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED`."
+              },
+              {
+                "version": [
+                  "v26.4.0",
+                  "v24.19.0"
+                ],
                 "pr-url": "https://github.com/nodejs/node/pull/62217",
                 "description": "The `certificateCompression` option has been added."
               },
@@ -1883,23 +1981,23 @@
                       "desc": "Treat intermediate (non-self-signed) certificates in the trust CA certificate list as trusted."
                     },
                     {
-                      "textRaw": "`ca` {string|string}[] | {Buffer|Buffer}[] Optionally override the trusted CA certificates. If not specified, the CA certificates trusted by default are the same as the ones returned by `tls.getCACertificates()` using the `default` type. If specified, the default list would be completely replaced (instead of being concatenated) by the certificates in the `ca` option. Users need to concatenate manually if they wish to add additional certificates instead of completely overriding the default. The value can be a string or `Buffer`, or an `Array` of strings and/or `Buffer`s. Any string or `Buffer` can contain multiple PEM CAs concatenated together. The peer's certificate must be chainable to a CA trusted by the server for the connection to be authenticated. When using certificates that are not chainable to a well-known CA, the certificate's CA must be explicitly specified as a trusted or the connection will fail to authenticate. If the peer uses a certificate that doesn't match or chain to one of the default CAs, use the `ca` option to provide a CA certificate that the peer's certificate can match or chain to. For self-signed certificates, the certificate is its own CA, and must be provided. For PEM encoded certificates, supported types are \"TRUSTED CERTIFICATE\", \"X509 CERTIFICATE\", and \"CERTIFICATE\".",
+                      "textRaw": "`ca` {string | string[] | Buffer | Buffer[]} Optionally override the trusted CA certificates. If not specified, the CA certificates trusted by default are the same as the ones returned by `tls.getCACertificates()` using the `default` type. If specified, the default list would be completely replaced (instead of being concatenated) by the certificates in the `ca` option. Users need to concatenate manually if they wish to add additional certificates instead of completely overriding the default. The value can be a string or `Buffer`, or an `Array` of strings and/or `Buffer`s. Any string or `Buffer` can contain multiple PEM CAs concatenated together. The peer's certificate must be chainable to a CA trusted by the server for the connection to be authenticated. When using certificates that are not chainable to a well-known CA, the certificate's CA must be explicitly specified as a trusted or the connection will fail to authenticate. If the peer uses a certificate that doesn't match or chain to one of the default CAs, use the `ca` option to provide a CA certificate that the peer's certificate can match or chain to. For self-signed certificates, the certificate is its own CA, and must be provided. For PEM encoded certificates, supported types are \"TRUSTED CERTIFICATE\", \"X509 CERTIFICATE\", and \"CERTIFICATE\".",
                       "name": "ca",
-                      "type": "string|string",
-                      "desc": "[] | {Buffer|Buffer}[] Optionally override the trusted CA certificates. If not specified, the CA certificates trusted by default are the same as the ones returned by `tls.getCACertificates()` using the `default` type. If specified, the default list would be completely replaced (instead of being concatenated) by the certificates in the `ca` option. Users need to concatenate manually if they wish to add additional certificates instead of completely overriding the default. The value can be a string or `Buffer`, or an `Array` of strings and/or `Buffer`s. Any string or `Buffer` can contain multiple PEM CAs concatenated together. The peer's certificate must be chainable to a CA trusted by the server for the connection to be authenticated. When using certificates that are not chainable to a well-known CA, the certificate's CA must be explicitly specified as a trusted or the connection will fail to authenticate. If the peer uses a certificate that doesn't match or chain to one of the default CAs, use the `ca` option to provide a CA certificate that the peer's certificate can match or chain to. For self-signed certificates, the certificate is its own CA, and must be provided. For PEM encoded certificates, supported types are \"TRUSTED CERTIFICATE\", \"X509 CERTIFICATE\", and \"CERTIFICATE\"."
+                      "type": "string | string[] | Buffer | Buffer[]",
+                      "desc": "Optionally override the trusted CA certificates. If not specified, the CA certificates trusted by default are the same as the ones returned by `tls.getCACertificates()` using the `default` type. If specified, the default list would be completely replaced (instead of being concatenated) by the certificates in the `ca` option. Users need to concatenate manually if they wish to add additional certificates instead of completely overriding the default. The value can be a string or `Buffer`, or an `Array` of strings and/or `Buffer`s. Any string or `Buffer` can contain multiple PEM CAs concatenated together. The peer's certificate must be chainable to a CA trusted by the server for the connection to be authenticated. When using certificates that are not chainable to a well-known CA, the certificate's CA must be explicitly specified as a trusted or the connection will fail to authenticate. If the peer uses a certificate that doesn't match or chain to one of the default CAs, use the `ca` option to provide a CA certificate that the peer's certificate can match or chain to. For self-signed certificates, the certificate is its own CA, and must be provided. For PEM encoded certificates, supported types are \"TRUSTED CERTIFICATE\", \"X509 CERTIFICATE\", and \"CERTIFICATE\"."
                     },
                     {
-                      "textRaw": "`cert` {string|string}[] | {Buffer|Buffer}[] Cert chains in PEM format. One cert chain should be provided per private key. Each cert chain should consist of the PEM formatted certificate for a provided private `key`, followed by the PEM formatted intermediate certificates (if any), in order, and not including the root CA (the root CA must be pre-known to the peer, see `ca`). When providing multiple cert chains, they do not have to be in the same order as their private keys in `key`. If the intermediate certificates are not provided, the peer will not be able to validate the certificate, and the handshake will fail.",
+                      "textRaw": "`cert` {string | string[] | Buffer | Buffer[]} Cert chains in PEM format. One cert chain should be provided per private key. Each cert chain should consist of the PEM formatted certificate for a provided private `key`, followed by the PEM formatted intermediate certificates (if any), in order, and not including the root CA (the root CA must be pre-known to the peer, see `ca`). When providing multiple cert chains, they do not have to be in the same order as their private keys in `key`. If the intermediate certificates are not provided, the peer will not be able to validate the certificate, and the handshake will fail.",
                       "name": "cert",
-                      "type": "string|string",
-                      "desc": "[] | {Buffer|Buffer}[] Cert chains in PEM format. One cert chain should be provided per private key. Each cert chain should consist of the PEM formatted certificate for a provided private `key`, followed by the PEM formatted intermediate certificates (if any), in order, and not including the root CA (the root CA must be pre-known to the peer, see `ca`). When providing multiple cert chains, they do not have to be in the same order as their private keys in `key`. If the intermediate certificates are not provided, the peer will not be able to validate the certificate, and the handshake will fail."
+                      "type": "string | string[] | Buffer | Buffer[]",
+                      "desc": "Cert chains in PEM format. One cert chain should be provided per private key. Each cert chain should consist of the PEM formatted certificate for a provided private `key`, followed by the PEM formatted intermediate certificates (if any), in order, and not including the root CA (the root CA must be pre-known to the peer, see `ca`). When providing multiple cert chains, they do not have to be in the same order as their private keys in `key`. If the intermediate certificates are not provided, the peer will not be able to validate the certificate, and the handshake will fail."
                     },
                     {
-                      "textRaw": "`certificateCompression` {string}[] An array of supported certificate compression algorithm names, in preference order. Supported values are `'zlib'`, `'brotli'`, and `'zstd'`. When set, enables TLS certificate compression (RFC 8879) which compresses certificates during the TLS handshake, reducing handshake size. Only effective with TLSv1.3. **Default:** `[]` (disabled).",
+                      "textRaw": "`certificateCompression` {string[]} An array of supported certificate compression algorithm names, in preference order. Supported values are `'zlib'`, `'brotli'`, and `'zstd'`. When set, enables TLS certificate compression (RFC 8879) which compresses certificates during the TLS handshake, reducing handshake size. Only effective with TLSv1.3. **Default:** `[]` (disabled).",
                       "name": "certificateCompression",
-                      "type": "string",
+                      "type": "string[]",
                       "default": "`[]` (disabled)",
-                      "desc": "[] An array of supported certificate compression algorithm names, in preference order. Supported values are `'zlib'`, `'brotli'`, and `'zstd'`. When set, enables TLS certificate compression (RFC 8879) which compresses certificates during the TLS handshake, reducing handshake size. Only effective with TLSv1.3."
+                      "desc": "An array of supported certificate compression algorithm names, in preference order. Supported values are `'zlib'`, `'brotli'`, and `'zstd'`. When set, enables TLS certificate compression (RFC 8879) which compresses certificates during the TLS handshake, reducing handshake size. Only effective with TLSv1.3."
                     },
                     {
                       "textRaw": "`sigalgs` {string} Colon-separated list of supported signature algorithms. The list can contain digest algorithms (`SHA256`, `MD5` etc.), public key algorithms (`RSA-PSS`, `ECDSA` etc.), combination of both (e.g 'RSA+SHA384') or TLS v1.3 scheme names (e.g. `rsa_pss_pss_sha512`). See OpenSSL man pages for more info.",
@@ -1914,29 +2012,23 @@
                       "desc": "Cipher suite specification, replacing the default. For more information, see Modifying the default TLS cipher suite. Permitted ciphers can be obtained via `tls.getCiphers()`. Cipher names must be uppercased in order for OpenSSL to accept them."
                     },
                     {
-                      "textRaw": "`clientCertEngine` {string} Name of an OpenSSL engine which can provide the client certificate. **Deprecated.**",
-                      "name": "clientCertEngine",
-                      "type": "string",
-                      "desc": "Name of an OpenSSL engine which can provide the client certificate. **Deprecated.**"
-                    },
-                    {
-                      "textRaw": "`crl` {string|string}[] | {Buffer|Buffer}[] PEM formatted CRLs (Certificate Revocation Lists).",
+                      "textRaw": "`crl` {string | string[] | Buffer | Buffer[]} PEM formatted CRLs (Certificate Revocation Lists).",
                       "name": "crl",
-                      "type": "string|string",
-                      "desc": "[] | {Buffer|Buffer}[] PEM formatted CRLs (Certificate Revocation Lists)."
+                      "type": "string | string[] | Buffer | Buffer[]",
+                      "desc": "PEM formatted CRLs (Certificate Revocation Lists)."
                     },
                     {
-                      "textRaw": "`dhparam` {string|Buffer} `'auto'` or custom Diffie-Hellman parameters, required for non-ECDHE perfect forward secrecy. If omitted or invalid, the parameters are silently discarded and DHE ciphers will not be available. ECDHE-based perfect forward secrecy will still be available.",
+                      "textRaw": "`dhparam` {string | Buffer} `'auto'` or custom Diffie-Hellman parameters, used for DHE perfect forward secrecy with TLSv1.2 clients that do not offer an RFC 7919 FFDHE group. If omitted or invalid, the parameters are silently discarded and DHE ciphers are only available to clients that offer an FFDHE group. ECDHE-based perfect forward secrecy will still be available.",
                       "name": "dhparam",
-                      "type": "string|Buffer",
-                      "desc": "`'auto'` or custom Diffie-Hellman parameters, required for non-ECDHE perfect forward secrecy. If omitted or invalid, the parameters are silently discarded and DHE ciphers will not be available. ECDHE-based perfect forward secrecy will still be available."
+                      "type": "string | Buffer",
+                      "desc": "`'auto'` or custom Diffie-Hellman parameters, used for DHE perfect forward secrecy with TLSv1.2 clients that do not offer an RFC 7919 FFDHE group. If omitted or invalid, the parameters are silently discarded and DHE ciphers are only available to clients that offer an FFDHE group. ECDHE-based perfect forward secrecy will still be available."
                     },
                     {
-                      "textRaw": "`ecdhCurve` {string} A string describing a named curve, TLS group, or colon-separated list of named curves or TLS groups to use for key agreement, for example `P-521:P-384:P-256`, `X25519`, or `X25519MLKEM768`. The historical name of this option refers to ECDH key agreement in TLSv1.2 and below. In TLSv1.3, this option configures the TLS Supported Groups and key share groups offered or accepted by the TLS stack. Set to `auto` to select the group automatically. Use `crypto.getCurves()` to obtain a list of available elliptic curve names. For TLS group names, use `openssl list -tls-groups` or consult the IANA TLS Supported Groups registry. **Default:** `tls.DEFAULT_ECDH_CURVE`.",
+                      "textRaw": "`ecdhCurve` {string} A string describing a named curve, TLS group, or colon-separated list of named curves or TLS groups to use for key agreement, for example `X25519MLKEM768:X25519`, `X25519`, or `P-521:P-384:P-256`. The historical name of this option refers to ECDH key agreement in TLSv1.2 and below. In TLSv1.3, this option configures the TLS Supported Groups and key share groups offered or accepted by the TLS stack. Set to `auto` to use the OpenSSL default list, which prefers the `X25519MLKEM768` hybrid post-quantum group. A list replaces the default list, so a list without a post-quantum group disables post-quantum key exchange. The `DEFAULT` keyword stands for the default list within a list, for example `DEFAULT:SecP384r1MLKEM1024`. See perfect forward secrecy. Use `crypto.getCurves()` to obtain a list of available elliptic curve names. For TLS group names, use `openssl list -tls-groups` or consult the IANA TLS Supported Groups registry. **Default:** `tls.DEFAULT_ECDH_CURVE`.",
                       "name": "ecdhCurve",
                       "type": "string",
                       "default": "`tls.DEFAULT_ECDH_CURVE`",
-                      "desc": "A string describing a named curve, TLS group, or colon-separated list of named curves or TLS groups to use for key agreement, for example `P-521:P-384:P-256`, `X25519`, or `X25519MLKEM768`. The historical name of this option refers to ECDH key agreement in TLSv1.2 and below. In TLSv1.3, this option configures the TLS Supported Groups and key share groups offered or accepted by the TLS stack. Set to `auto` to select the group automatically. Use `crypto.getCurves()` to obtain a list of available elliptic curve names. For TLS group names, use `openssl list -tls-groups` or consult the IANA TLS Supported Groups registry."
+                      "desc": "A string describing a named curve, TLS group, or colon-separated list of named curves or TLS groups to use for key agreement, for example `X25519MLKEM768:X25519`, `X25519`, or `P-521:P-384:P-256`. The historical name of this option refers to ECDH key agreement in TLSv1.2 and below. In TLSv1.3, this option configures the TLS Supported Groups and key share groups offered or accepted by the TLS stack. Set to `auto` to use the OpenSSL default list, which prefers the `X25519MLKEM768` hybrid post-quantum group. A list replaces the default list, so a list without a post-quantum group disables post-quantum key exchange. The `DEFAULT` keyword stands for the default list within a list, for example `DEFAULT:SecP384r1MLKEM1024`. See perfect forward secrecy. Use `crypto.getCurves()` to obtain a list of available elliptic curve names. For TLS group names, use `openssl list -tls-groups` or consult the IANA TLS Supported Groups registry."
                     },
                     {
                       "textRaw": "`honorCipherOrder` {boolean} Attempt to use the server's cipher suite preferences instead of the client's. When `true`, causes `SSL_OP_CIPHER_SERVER_PREFERENCE` to be set in `secureOptions`, see OpenSSL Options for more information.",
@@ -1945,22 +2037,10 @@
                       "desc": "Attempt to use the server's cipher suite preferences instead of the client's. When `true`, causes `SSL_OP_CIPHER_SERVER_PREFERENCE` to be set in `secureOptions`, see OpenSSL Options for more information."
                     },
                     {
-                      "textRaw": "`key` {string|string}[] | {Buffer|Buffer}[] | {Object}[] Private keys in PEM format. PEM allows the option of private keys being encrypted. Encrypted keys will be decrypted with `options.passphrase`. Multiple keys using different algorithms can be provided either as an array of unencrypted key strings or buffers, or an array of objects in the form `{pem: <string|buffer>[, passphrase: <string>]}`. The object form can only occur in an array. `object.passphrase` is optional. Encrypted keys will be decrypted with `object.passphrase` if provided, or `options.passphrase` if it is not.",
+                      "textRaw": "`key` {string | string[] | Buffer | Buffer[] | Object[]} Private keys in PEM format. PEM allows the option of private keys being encrypted. Encrypted keys will be decrypted with `options.passphrase`. Multiple keys using different algorithms can be provided either as an array of unencrypted key strings or buffers, or an array of objects in the form `{pem: <string|buffer>[, passphrase: <string>]}`. The object form can only occur in an array. `object.passphrase` is optional. Encrypted keys will be decrypted with `object.passphrase` if provided, or `options.passphrase` if it is not.",
                       "name": "key",
-                      "type": "string|string",
-                      "desc": "[] | {Buffer|Buffer}[] | {Object}[] Private keys in PEM format. PEM allows the option of private keys being encrypted. Encrypted keys will be decrypted with `options.passphrase`. Multiple keys using different algorithms can be provided either as an array of unencrypted key strings or buffers, or an array of objects in the form `{pem: <string|buffer>[, passphrase: <string>]}`. The object form can only occur in an array. `object.passphrase` is optional. Encrypted keys will be decrypted with `object.passphrase` if provided, or `options.passphrase` if it is not."
-                    },
-                    {
-                      "textRaw": "`privateKeyEngine` {string} Name of an OpenSSL engine to get private key from. Should be used together with `privateKeyIdentifier`. **Deprecated.**",
-                      "name": "privateKeyEngine",
-                      "type": "string",
-                      "desc": "Name of an OpenSSL engine to get private key from. Should be used together with `privateKeyIdentifier`. **Deprecated.**"
-                    },
-                    {
-                      "textRaw": "`privateKeyIdentifier` {string} Identifier of a private key managed by an OpenSSL engine. Should be used together with `privateKeyEngine`. Should not be set together with `key`, because both options define a private key in different ways. **Deprecated.**",
-                      "name": "privateKeyIdentifier",
-                      "type": "string",
-                      "desc": "Identifier of a private key managed by an OpenSSL engine. Should be used together with `privateKeyEngine`. Should not be set together with `key`, because both options define a private key in different ways. **Deprecated.**"
+                      "type": "string | string[] | Buffer | Buffer[] | Object[]",
+                      "desc": "Private keys in PEM format. PEM allows the option of private keys being encrypted. Encrypted keys will be decrypted with `options.passphrase`. Multiple keys using different algorithms can be provided either as an array of unencrypted key strings or buffers, or an array of objects in the form `{pem: <string|buffer>[, passphrase: <string>]}`. The object form can only occur in an array. `object.passphrase` is optional. Encrypted keys will be decrypted with `object.passphrase` if provided, or `options.passphrase` if it is not."
                     },
                     {
                       "textRaw": "`maxVersion` {string} Optionally set the maximum TLS version to allow. One of `'TLSv1.3'`, `'TLSv1.2'`, `'TLSv1.1'`, or `'TLSv1'`. Cannot be specified along with the `secureProtocol` option; use one or the other. **Default:** `tls.DEFAULT_MAX_VERSION`.",
@@ -1983,10 +2063,10 @@
                       "desc": "Shared passphrase used for a single private key and/or a PFX."
                     },
                     {
-                      "textRaw": "`pfx` {string|string}[] | {Buffer|Buffer}[] | {Object}[] PFX or PKCS12 encoded private key and certificate chain. `pfx` is an alternative to providing `key` and `cert` individually. PFX is usually encrypted, if it is, `passphrase` will be used to decrypt it. Multiple PFX can be provided either as an array of unencrypted PFX buffers, or an array of objects in the form `{buf: <string|buffer>[, passphrase: <string>]}`. The object form can only occur in an array. `object.passphrase` is optional. Encrypted PFX will be decrypted with `object.passphrase` if provided, or `options.passphrase` if it is not.",
+                      "textRaw": "`pfx` {string | string[] | Buffer | Buffer[] | Object[]} PFX or PKCS12 encoded private key and certificate chain. `pfx` is an alternative to providing `key` and `cert` individually. PFX is usually encrypted, if it is, `passphrase` will be used to decrypt it. Multiple PFX can be provided either as an array of unencrypted PFX buffers, or an array of objects in the form `{buf: <string|buffer>[, passphrase: <string>]}`. The object form can only occur in an array. `object.passphrase` is optional. Encrypted PFX will be decrypted with `object.passphrase` if provided, or `options.passphrase` if it is not.",
                       "name": "pfx",
-                      "type": "string|string",
-                      "desc": "[] | {Buffer|Buffer}[] | {Object}[] PFX or PKCS12 encoded private key and certificate chain. `pfx` is an alternative to providing `key` and `cert` individually. PFX is usually encrypted, if it is, `passphrase` will be used to decrypt it. Multiple PFX can be provided either as an array of unencrypted PFX buffers, or an array of objects in the form `{buf: <string|buffer>[, passphrase: <string>]}`. The object form can only occur in an array. `object.passphrase` is optional. Encrypted PFX will be decrypted with `object.passphrase` if provided, or `options.passphrase` if it is not."
+                      "type": "string | string[] | Buffer | Buffer[] | Object[]",
+                      "desc": "PFX or PKCS12 encoded private key and certificate chain. `pfx` is an alternative to providing `key` and `cert` individually. PFX is usually encrypted, if it is, `passphrase` will be used to decrypt it. Multiple PFX can be provided either as an array of unencrypted PFX buffers, or an array of objects in the form `{buf: <string|buffer>[, passphrase: <string>]}`. The object form can only occur in an array. `object.passphrase` is optional. Encrypted PFX will be decrypted with `object.passphrase` if provided, or `options.passphrase` if it is not."
                     },
                     {
                       "textRaw": "`secureOptions` {number} Optionally affect the OpenSSL protocol behavior, which is not usually necessary. This should be used carefully if at all! Value is a numeric bitmask of the `SSL_OP_*` options from OpenSSL Options.",
@@ -2026,7 +2106,7 @@
               ]
             }
           ],
-          "desc": "<p><a href=\"#tlscreateserveroptions-secureconnectionlistener\"><code>tls.createServer()</code></a> sets the default value of the <code>honorCipherOrder</code> option\nto <code>true</code>, other APIs that create secure contexts leave it unset.</p>\n<p><a href=\"#tlscreateserveroptions-secureconnectionlistener\"><code>tls.createServer()</code></a> uses a 128 bit truncated SHA1 hash value generated\nfrom <code>process.argv</code> as the default value of the <code>sessionIdContext</code> option, other\nAPIs that create secure contexts have no default value.</p>\n<p>The <code>tls.createSecureContext()</code> method creates a <code>SecureContext</code> object. It is\nusable as an argument to several <code>tls</code> APIs, such as <a href=\"#serveraddcontexthostname-context\"><code>server.addContext()</code></a>,\nbut has no public methods. The <a href=\"#class-tlsserver\"><code>tls.Server</code></a> constructor and the\n<a href=\"#tlscreateserveroptions-secureconnectionlistener\"><code>tls.createServer()</code></a> method do not support the <code>secureContext</code> option.</p>\n<p>A key is <em>required</em> for ciphers that use certificates. Either <code>key</code> or\n<code>pfx</code> can be used to provide it.</p>\n<p>If the <code>ca</code> option is not given, then Node.js will default to using\n<a href=\"https://hg.mozilla.org/mozilla-central/raw-file/tip/security/nss/lib/ckfw/builtins/certdata.txt\">Mozilla's publicly trusted list of CAs</a>.</p>\n<p>Custom DHE parameters are discouraged in favor of the new <code>dhparam: 'auto'</code>\noption. When set to <code>'auto'</code>, well-known DHE parameters of sufficient strength\nwill be selected automatically. Otherwise, if necessary, <code>openssl dhparam</code> can\nbe used to create custom parameters. The key length must be greater than or\nequal to 1024 bits or else an error will be thrown. Although 1024 bits is\npermissible, use 2048 bits or larger for stronger security.</p>"
+          "desc": "<p><a href=\"#tlscreateserveroptions-secureconnectionlistener\"><code>tls.createServer()</code></a> sets the default value of the <code>honorCipherOrder</code> option\nto <code>true</code>, other APIs that create secure contexts leave it unset.</p>\n<p><a href=\"#tlscreateserveroptions-secureconnectionlistener\"><code>tls.createServer()</code></a> uses a 128 bit truncated SHA1 hash value generated\nfrom <code>process.argv</code> as the default value of the <code>sessionIdContext</code> option, other\nAPIs that create secure contexts have no default value.</p>\n<p>The <code>tls.createSecureContext()</code> method creates a <code>SecureContext</code> object. It is\nusable as an argument to several <code>tls</code> APIs, such as <a href=\"#serveraddcontexthostname-context\"><code>server.addContext()</code></a>,\nbut has no public methods. The <a href=\"#class-tlsserver\"><code>tls.Server</code></a> constructor and the\n<a href=\"#tlscreateserveroptions-secureconnectionlistener\"><code>tls.createServer()</code></a> method do not support the <code>secureContext</code> option.</p>\n<p>A key is <em>required</em> for ciphers that use certificates. Either <code>key</code> or\n<code>pfx</code> can be used to provide it.</p>\n<p>If the <code>ca</code> option is not given, then Node.js will default to using\n<a href=\"https://github.com/mozilla/nss/blob/HEAD/lib/ckfw/builtins/certdata.txt\">Mozilla's publicly trusted list of CAs</a>.</p>\n<p>Custom DHE parameters are discouraged in favor of the new <code>dhparam: 'auto'</code>\noption. When set to <code>'auto'</code>, well-known DHE parameters of sufficient strength\nwill be selected automatically. Otherwise, if necessary, <code>openssl dhparam</code> can\nbe used to create custom parameters. The key length must be greater than or\nequal to 1024 bits or else an error will be thrown. Although 1024 bits is\npermissible, use 2048 bits or larger for stronger security.</p>"
         },
         {
           "textRaw": "`tls.createServer([options][, secureConnectionListener])`",
@@ -2037,6 +2117,16 @@
               "v0.3.2"
             ],
             "changes": [
+              {
+                "version": "v27.0.0-alpha.0.2.0",
+                "pr-url": "https://github.com/nodejs/node/pull/67532",
+                "description": "The `allowRenegotiation` option is now supported."
+              },
+              {
+                "version": "v27.0.0-alpha.0.0.0",
+                "pr-url": "https://github.com/nodejs/node/pull/64777",
+                "description": "Using the `clientCertEngine` option now throws `ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED`."
+              },
               {
                 "version": [
                   "v22.4.0",
@@ -2089,22 +2179,23 @@
                   "type": "Object",
                   "options": [
                     {
-                      "textRaw": "`ALPNProtocols` {string}[] | {Buffer|TypedArray|DataView} An array of strings, or a single `Buffer`, `TypedArray`, or `DataView` containing the supported ALPN protocols. Buffers should have the format `[len][name][len][name]...` e.g. `0x05hello0x05world`, where the first byte is the length of the next protocol name. Passing an array is usually much simpler, e.g. `['hello', 'world']`. (Protocols should be ordered by their priority.)",
-                      "name": "ALPNProtocols",
-                      "type": "string",
-                      "desc": "[] | {Buffer|TypedArray|DataView} An array of strings, or a single `Buffer`, `TypedArray`, or `DataView` containing the supported ALPN protocols. Buffers should have the format `[len][name][len][name]...` e.g. `0x05hello0x05world`, where the first byte is the length of the next protocol name. Passing an array is usually much simpler, e.g. `['hello', 'world']`. (Protocols should be ordered by their priority.)"
+                      "textRaw": "`allowRenegotiation` {boolean} If `true`, connections to the server may be renegotiated, either when requested by the client or through local calls to `tlsSocket.renegotiate()`. Renegotiation is deprecated (see DEP0213) and future versions will set this default to `false`. Setting this to `true` throws `ERR_TLS_RENEGOTIATION_UNSUPPORTED` where the TLS library does not support renegotiation on servers. **Default:** `true`.",
+                      "name": "allowRenegotiation",
+                      "type": "boolean",
+                      "default": "`true`",
+                      "desc": "If `true`, connections to the server may be renegotiated, either when requested by the client or through local calls to `tlsSocket.renegotiate()`. Renegotiation is deprecated (see DEP0213) and future versions will set this default to `false`. Setting this to `true` throws `ERR_TLS_RENEGOTIATION_UNSUPPORTED` where the TLS library does not support renegotiation on servers."
                     },
                     {
-                      "textRaw": "`ALPNCallback` {Function} If set, this will be called when a client opens a connection using the ALPN extension. One argument will be passed to the callback: an object containing `servername` and `protocols` fields, respectively containing the server name from the SNI extension (if any) and an array of ALPN protocol name strings. The callback must return either one of the strings listed in `protocols`, which will be returned to the client as the selected ALPN protocol, or `undefined`, to reject the connection with a fatal alert. If a string is returned that does not match one of the client's ALPN protocols, an error will be thrown. This option cannot be used with the `ALPNProtocols` option, and setting both options will throw an error.",
+                      "textRaw": "`ALPNProtocols` {string[] | Buffer | TypedArray | DataView} An array of strings, or a single `Buffer`, `TypedArray`, or `DataView` containing the supported ALPN protocols. Buffers should have the format `[len][name][len][name]...` e.g. `0x05hello0x05world`, where the first byte is the length of the next protocol name. Passing an array is usually much simpler, e.g. `['hello', 'world']`. (Protocols should be ordered by their priority.)",
+                      "name": "ALPNProtocols",
+                      "type": "string[] | Buffer | TypedArray | DataView",
+                      "desc": "An array of strings, or a single `Buffer`, `TypedArray`, or `DataView` containing the supported ALPN protocols. Buffers should have the format `[len][name][len][name]...` e.g. `0x05hello0x05world`, where the first byte is the length of the next protocol name. Passing an array is usually much simpler, e.g. `['hello', 'world']`. (Protocols should be ordered by their priority.)"
+                    },
+                    {
+                      "textRaw": "`ALPNCallback` {Function} If set, this will be called (with `this` set to the `tls.TLSSocket` instance) when a client opens a connection using the ALPN extension. One argument will be passed to the callback: an object containing `servername` and `protocols` fields, respectively containing the server name from the SNI extension (if any) and an array of ALPN protocol name strings. The callback must return either one of the strings listed in `protocols`, which will be returned to the client as the selected ALPN protocol, or `undefined`, to reject the connection with a fatal alert. If a string is returned that does not match one of the client's ALPN protocols, an error will be thrown. This option cannot be used with the `ALPNProtocols` option, and setting both options will throw an error.",
                       "name": "ALPNCallback",
                       "type": "Function",
-                      "desc": "If set, this will be called when a client opens a connection using the ALPN extension. One argument will be passed to the callback: an object containing `servername` and `protocols` fields, respectively containing the server name from the SNI extension (if any) and an array of ALPN protocol name strings. The callback must return either one of the strings listed in `protocols`, which will be returned to the client as the selected ALPN protocol, or `undefined`, to reject the connection with a fatal alert. If a string is returned that does not match one of the client's ALPN protocols, an error will be thrown. This option cannot be used with the `ALPNProtocols` option, and setting both options will throw an error."
-                    },
-                    {
-                      "textRaw": "`clientCertEngine` {string} Name of an OpenSSL engine which can provide the client certificate. **Deprecated.**",
-                      "name": "clientCertEngine",
-                      "type": "string",
-                      "desc": "Name of an OpenSSL engine which can provide the client certificate. **Deprecated.**"
+                      "desc": "If set, this will be called (with `this` set to the `tls.TLSSocket` instance) when a client opens a connection using the ALPN extension. One argument will be passed to the callback: an object containing `servername` and `protocols` fields, respectively containing the server name from the SNI extension (if any) and an array of ALPN protocol name strings. The callback must return either one of the strings listed in `protocols`, which will be returned to the client as the selected ALPN protocol, or `undefined`, to reject the connection with a fatal alert. If a string is returned that does not match one of the client's ALPN protocols, an error will be thrown. This option cannot be used with the `ALPNProtocols` option, and setting both options will throw an error."
                     },
                     {
                       "textRaw": "`enableTrace` {boolean} If `true`, `tls.TLSSocket.enableTrace()` will be called on new connections. Tracing can be enabled after the secure connection is established, but this option must be used to trace the secure connection setup. **Default:** `false`.",
@@ -2142,9 +2233,9 @@
                       "desc": "The number of seconds after which a TLS session created by the server will no longer be resumable. See Session Resumption for more information."
                     },
                     {
-                      "textRaw": "`SNICallback(servername, callback)` {Function} A function that will be called if the client supports SNI TLS extension. Two arguments will be passed when called: `servername` and `callback`. `callback` is an error-first callback that takes two optional arguments: `error` and `ctx`. `ctx`, if provided, is a `SecureContext` instance. `tls.createSecureContext()` can be used to get a proper `SecureContext`. If `callback` is called with a falsy `ctx` argument, the default secure context of the server will be used. If `SNICallback` wasn't provided the default callback with high-level API will be used (see below).",
+                      "textRaw": "`SNICallback(servername, callback)` {Function} A function that will be called if the client supports SNI TLS extension. Two arguments will be passed when called: `servername` and `callback`, with `this` set to the `tls.TLSSocket` instance associated with the connection. `callback` is an error-first callback that takes two optional arguments: `error` and `ctx`. `ctx`, if provided, is a `SecureContext` instance. `tls.createSecureContext()` can be used to get a proper `SecureContext`. If `callback` is called with a falsy `ctx` argument, the default secure context of the server will be used. If `SNICallback` wasn't provided the default callback with high-level API will be used (see below).",
                       "name": "SNICallback(servername,",
-                      "desc": "callback)` {Function} A function that will be called if the client supports SNI TLS extension. Two arguments will be passed when called: `servername` and `callback`. `callback` is an error-first callback that takes two optional arguments: `error` and `ctx`. `ctx`, if provided, is a `SecureContext` instance. `tls.createSecureContext()` can be used to get a proper `SecureContext`. If `callback` is called with a falsy `ctx` argument, the default secure context of the server will be used. If `SNICallback` wasn't provided the default callback with high-level API will be used (see below)."
+                      "desc": "callback)` {Function} A function that will be called if the client supports SNI TLS extension. Two arguments will be passed when called: `servername` and `callback`, with `this` set to the `tls.TLSSocket` instance associated with the connection. `callback` is an error-first callback that takes two optional arguments: `error` and `ctx`. `ctx`, if provided, is a `SecureContext` instance. `tls.createSecureContext()` can be used to get a proper `SecureContext`. If `callback` is called with a falsy `ctx` argument, the default secure context of the server will be used. If `SNICallback` wasn't provided the default callback with high-level API will be used (see below)."
                     },
                     {
                       "textRaw": "`ticketKeys` {Buffer} 48-bytes of cryptographically strong pseudorandom data. See Session Resumption for more information.",
@@ -2208,10 +2299,10 @@
             {
               "params": [
                 {
-                  "textRaw": "`certs` {string}[] | {ArrayBufferView}[] An array of CA certificates in PEM format.",
+                  "textRaw": "`certs` {string[] | ArrayBufferView[]} An array of CA certificates in PEM format.",
                   "name": "certs",
-                  "type": "string",
-                  "desc": "[] | {ArrayBufferView}[] An array of CA certificates in PEM format."
+                  "type": "string[] | ArrayBufferView[]",
+                  "desc": "An array of CA certificates in PEM format."
                 }
               ]
             }
@@ -2233,19 +2324,19 @@
             {
               "params": [
                 {
-                  "textRaw": "`type` {string|undefined} The type of CA certificates that will be returned. Valid values are `\"default\"`, `\"system\"`, `\"bundled\"` and `\"extra\"`. **Default:** `\"default\"`.",
+                  "textRaw": "`type` {string | undefined} The type of CA certificates that will be returned. Valid values are `\"default\"`, `\"system\"`, `\"bundled\"` and `\"extra\"`. **Default:** `\"default\"`.",
                   "name": "type",
-                  "type": "string|undefined",
+                  "type": "string | undefined",
                   "default": "`\"default\"`",
                   "desc": "The type of CA certificates that will be returned. Valid values are `\"default\"`, `\"system\"`, `\"bundled\"` and `\"extra\"`.",
                   "optional": true
                 }
               ],
               "return": {
-                "textRaw": "Returns: {string}[] An array of PEM-encoded certificates. The array may contain duplicates if the same certificate is repeatedly stored in multiple sources.",
+                "textRaw": "Returns: {string[]} An array of PEM-encoded certificates. The array may contain duplicates if the same certificate is repeatedly stored in multiple sources.",
                 "name": "return",
-                "type": "string",
-                "desc": "[] An array of PEM-encoded certificates. The array may contain duplicates if the same certificate is repeatedly stored in multiple sources."
+                "type": "string[]",
+                "desc": "An array of PEM-encoded certificates. The array may contain duplicates if the same certificate is repeatedly stored in multiple sources."
               }
             }
           ],
@@ -2265,22 +2356,21 @@
             {
               "params": [],
               "return": {
-                "textRaw": "Returns: {string}[]",
+                "textRaw": "Returns: {string[]}",
                 "name": "return",
-                "type": "string",
-                "desc": "[]"
+                "type": "string[]"
               }
             }
           ],
           "desc": "<p>Returns an array with the names of the supported TLS ciphers. The names are\nlower-case for historical reasons, but must be uppercased to be used in\nthe <code>ciphers</code> option of <a href=\"#tlscreatesecurecontextoptions\"><code>tls.createSecureContext()</code></a>.</p>\n<p>Not all supported ciphers are enabled by default. See\n<a href=\"#modifying-the-default-tls-cipher-suite\">Modifying the default TLS cipher suite</a>.</p>\n<p>Cipher names that start with <code>'tls_'</code> are for TLSv1.3, all the others are for\nTLSv1.2 and below.</p>\n<pre><code class=\"language-js\">console.log(tls.getCiphers()); // ['aes128-gcm-sha256', 'aes128-sha', ...]\n</code></pre>"
         },
         {
-          "textRaw": "`tls.getCertificateCompressionAlgorithms()`",
-          "name": "getCertificateCompressionAlgorithms",
+          "textRaw": "`tls.getGroups()`",
+          "name": "getGroups",
           "type": "method",
           "meta": {
             "added": [
-              "v26.4.0"
+              "v27.0.0-alpha.0.3.0"
             ],
             "changes": []
           },
@@ -2288,10 +2378,32 @@
             {
               "params": [],
               "return": {
-                "textRaw": "Returns: {string}[]",
+                "textRaw": "Returns: {string[]}",
                 "name": "return",
-                "type": "string",
-                "desc": "[]"
+                "type": "string[]"
+              }
+            }
+          ],
+          "desc": "<p>Returns an array with the names of the TLS groups that can be used in the\n<code>ecdhCurve</code> option of <a href=\"#tlscreatesecurecontextoptions\"><code>tls.createSecureContext()</code></a> and in\n<a href=\"#tlsdefault_ecdh_curve\"><code>tls.DEFAULT_ECDH_CURVE</code></a>. Not all supported groups are enabled by default.</p>\n<p>Requires OpenSSL 3.5 or later. Throws <code>ERR_CRYPTO_UNSUPPORTED_OPERATION</code>\notherwise.</p>\n<pre><code class=\"language-js\">console.log(tls.getGroups()); // ['MLKEM1024', 'MLKEM512', 'MLKEM768', ...]\n</code></pre>"
+        },
+        {
+          "textRaw": "`tls.getCertificateCompressionAlgorithms()`",
+          "name": "getCertificateCompressionAlgorithms",
+          "type": "method",
+          "meta": {
+            "added": [
+              "v26.4.0",
+              "v24.19.0"
+            ],
+            "changes": []
+          },
+          "signatures": [
+            {
+              "params": [],
+              "return": {
+                "textRaw": "Returns: {string[]}",
+                "name": "return",
+                "type": "string[]"
               }
             }
           ],
@@ -2300,17 +2412,21 @@
       ],
       "properties": [
         {
-          "textRaw": "Type: {string}[]",
+          "textRaw": "Type: {string[]}",
           "name": "rootCertificates",
-          "type": "string",
+          "type": "string[]",
           "meta": {
             "added": [
               "v12.3.0"
             ],
-            "changes": []
+            "changes": [],
+            "deprecated": [
+              "v27.0.0-alpha.0.3.0"
+            ]
           },
-          "desc": "<p>An immutable array of strings representing the root certificates (in PEM format)\nfrom the bundled Mozilla CA store as supplied by the current Node.js version.</p>\n<p>The bundled CA store, as supplied by Node.js, is a snapshot of Mozilla CA store\nthat is fixed at release time. It is identical on all supported platforms.</p>\n<p>To get the actual CA certificates used by the current Node.js instance, which\nmay include certificates loaded from the system store (if <code>--use-system-ca</code> is used)\nor loaded from a file indicated by <code>NODE_EXTRA_CA_CERTS</code>, use\n<a href=\"#tlsgetcacertificatestype\"><code>tls.getCACertificates()</code></a>.</p>",
-          "shortDesc": "[]"
+          "stability": 0,
+          "stabilityText": "Deprecated. Use `tls.getCACertificates()` instead. See DEP0214.",
+          "desc": "<p>An immutable array of strings representing the root certificates (in PEM format)\nfrom the bundled Mozilla CA store as supplied by the current Node.js version.</p>\n<p>The bundled CA store, as supplied by Node.js, is a snapshot of Mozilla CA store\nthat is fixed at release time. It is identical on all supported platforms.</p>\n<p>To get the actual CA certificates used by the current Node.js instance, which\nmay include certificates loaded from the system store (if <code>--use-system-ca</code> is used)\nor loaded from a file indicated by <code>NODE_EXTRA_CA_CERTS</code>, use\n<a href=\"#tlsgetcacertificatestype\"><code>tls.getCACertificates()</code></a>.</p>"
         },
         {
           "textRaw": "`tls.DEFAULT_ECDH_CURVE`",
@@ -2328,7 +2444,7 @@
               }
             ]
           },
-          "desc": "<p>The default named curve or TLS group list to use for key agreement in a TLS\nserver. The default value is <code>'auto'</code>. See <a href=\"#tlscreatesecurecontextoptions\"><code>tls.createSecureContext()</code></a> for\nfurther information.</p>"
+          "desc": "<p>The default named curve or TLS group list to use for key agreement in TLS\nclients and servers. The default value is <code>'auto'</code>, or the value of the\n<a href=\"cli.html#--tls-groupslist\"><code>--tls-groups</code></a> command-line option. <code>'auto'</code> uses the OpenSSL default list.\nWith the bundled OpenSSL, that list prefers the <code>X25519MLKEM768</code> hybrid\npost-quantum group for TLSv1.3. See <a href=\"#tlscreatesecurecontextoptions\"><code>tls.createSecureContext()</code></a> for further\ninformation.</p>"
         },
         {
           "textRaw": "Type: {string} The default value of the `maxVersion` option of `tls.createSecureContext()`. It can be assigned any of the supported TLS protocol versions, `'TLSv1.3'`, `'TLSv1.2'`, `'TLSv1.1'`, or `'TLSv1'`. **Default:** `'TLSv1.3'`, unless changed using CLI options. Using `--tls-max-v1.2` sets the default to `'TLSv1.2'`. Using `--tls-max-v1.3` sets the default to `'TLSv1.3'`. If multiple of the options are provided, the highest maximum is used.",

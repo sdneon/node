@@ -1,13 +1,13 @@
 'use strict';
 // https://github.com/nodejs/node/issues/33156
 const common = require('../common');
+const assert = require('assert');
 const fixtures = require('../common/fixtures');
 
 if (!common.hasCrypto) {
   common.skip('missing crypto');
 }
 
-const assert = require('assert');
 const http2 = require('http2');
 
 const key = fixtures.readKey('agent8-key.pem', 'binary');
@@ -26,7 +26,9 @@ server.on('session', common.mustCall(function(session) {
   session.on('stream', common.mustCall(function(stream) {
     // Client destroys mid-stream without END_STREAM (clean RST code).
     // Peer reset before END_STREAM surfaces as ERR_HTTP2_STREAM_ABORTED.
-    stream.on('error', common.mustNotCall());
+    stream.on('error', common.mustCall((err) => {
+      assert.strictEqual(err.code, 'ERR_HTTP2_STREAM_ABORTED');
+    }));
 
     // Every write dispatched before close must have its callback invoked.
     let writes = 0;

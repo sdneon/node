@@ -50,6 +50,7 @@ namespace quic {
   V(WRITE_ENDED, write_ended, uint8_t)                                         \
   V(RESET, reset, uint8_t)                                                     \
   V(RESET_CODE, reset_code, uint64_t)                                          \
+  V(RESET_CODE_IS_ERROR, reset_code_is_error, uint8_t)                         \
   V(HAS_OUTBOUND, has_outbound, uint8_t)                                       \
   V(HAS_READER, has_reader, uint8_t)                                           \
   /* Set when the stream has a block event handler */                          \
@@ -290,11 +291,14 @@ std::unique_ptr<DataQueue::Entry> CreateEntryFromBuffer(
 
 Maybe<std::shared_ptr<DataQueue>> Stream::GetDataQueueFromSource(
     Environment* env, Local<Value> value) {
-  DCHECK_IMPLIES(!value->IsUndefined(), value->IsObject());
+  DCHECK(value->IsUndefined() || value->IsNull() || value->IsObject());
   std::vector<std::unique_ptr<DataQueue::Entry>> entries;
   if (value->IsUndefined()) {
     // Return an empty DataQueue.
     return Just(std::shared_ptr<DataQueue>());
+  } else if (value->IsNull()) {
+    // Return an empty, completed data source.
+    return Just(DataQueue::CreateIdempotent(std::move(entries)));
   } else if (value->IsArrayBuffer()) {
     auto buffer = value.As<ArrayBuffer>();
     auto length = buffer->ByteLength();
@@ -432,14 +436,14 @@ struct Stream::Impl {
   JS_METHOD(StopSending) {
     Stream* stream;
     ASSIGN_OR_RETURN_UNWRAP(&stream, args.This());
-    error_code code = 0;
-    CHECK_IMPLIES(!args[0]->IsUndefined(), args[0]->IsBigInt());
-    if (!args[0]->IsUndefined()) {
-      bool unused = false;  // not used but still necessary.
-      code = args[0].As<BigInt>()->Uint64Value(&unused);
-    }
+    CHECK(args[0]->IsBigInt());
+    error_code code = args[0].As<BigInt>()->Uint64Value();
+    const auto error = QuicError::ForApplication(code);
+    const bool is_error = !stream->session().IsNoError(error);
 
     stream->SendStopSending(code);
+
+    args.GetReturnValue().Set(is_error);
   }
 
   // Sends a reset stream to the peer to tell it we will not be sending any
@@ -449,12 +453,8 @@ struct Stream::Impl {
   JS_METHOD(ResetStream) {
     Stream* stream;
     ASSIGN_OR_RETURN_UNWRAP(&stream, args.This());
-    error_code code = 0;
-    CHECK_IMPLIES(!args[0]->IsUndefined(), args[0]->IsBigInt());
-    if (!args[0]->IsUndefined()) {
-      bool lossless = false;  // not used but still necessary.
-      code = args[0].As<BigInt>()->Uint64Value(&lossless);
-    }
+    CHECK(args[0]->IsBigInt());
+    error_code code = args[0].As<BigInt>()->Uint64Value();
 
     stream->DoStreamReset(code);
   }
@@ -707,8 +707,7 @@ class Stream::Outbound final : public MemoryRetainer {
             // but we have an error! oh no! We need to error the stream.
             if (flags_.next_pending) {
               flags_.next_pending = false;
-              stream_->Destroy(
-                  QuicError::ForNgtcp2Error(NGTCP2_INTERNAL_ERROR));
+              stream_->Destroy(QuicError::ForNgtcp2Error(NGTCP2_ERR_INTERNAL));
               // We do not need to worry about calling MarkErrored in this case
               // since we are immediately destroying the stream which will
               // release the outbound buffer anyway.
@@ -1559,6 +1558,15 @@ void Stream::CapReadable(std::optional<uint64_t> maybe_final_size) {
 void Stream::Destroy(QuicError error) {
   if (is_destroyed()) return;
 
+  // Pin the stream for the duration of Destroy(). Stream objects are detached
+  // from JS ownership (the session's streams_ map holds the sole
+  // BaseObjectPtr<Stream>). ReturnFlowControlCredit and EmitClose below can
+  // call into JS, and a JS callback may destroy the session — which releases
+  // the last BaseObjectPtr<Stream> and frees `this` before the remaining
+  // teardown (id(), ReleaseArenaSlots(), RemoveStream()) runs. The pin keeps
+  // the Stream object alive through the whole function.
+  BaseObjectPtr<Stream> self(this);
+
   // Record the destroyed at timestamp before notifying the JavaScript side
   // that the stream is being destroyed.
   STAT_RECORD_TIMESTAMP(Stats, destroyed_at);
@@ -1746,8 +1754,8 @@ void Stream::ReceiveStopSending(QuicError error) {
 
 void Stream::ReceiveStreamReset(uint64_t final_size, QuicError error) {
   // Importantly, reset stream only impacts the inbound data flow. It has no
-  // impact on the outbound data flow. It is essentially a signal that the peer
-  // has abruptly terminated the writable end of their stream with an error.
+  // impact on the outbound data flow. It signals that the peer abruptly
+  // terminated the writable end of its stream with an application code.
   // Any data we have received up to this point remains in the queue waiting to
   // be read.
   Debug(this,
@@ -1755,6 +1763,7 @@ void Stream::ReceiveStreamReset(uint64_t final_size, QuicError error) {
         final_size,
         error);
   state()->reset_code = error.code();
+  state()->reset_code_is_error = !session().IsNoError(error);
   TruncateReadable(final_size);
   EmitReset(error);
 }
@@ -1868,7 +1877,7 @@ void Stream::EmitClose(const QuicError& error) {
   if (!env()->can_call_into_js()) return;
   CallbackScope<Stream> cb_scope(this);
   Local<Value> err;
-  if (!error.ToV8Value(env()).ToLocal(&err)) return;
+  if (!session().ToV8ErrorValue(error).ToLocal(&err)) return;
   MakeCallback(BindingData::Get(env()).stream_close_callback(), 1, &err);
 }
 

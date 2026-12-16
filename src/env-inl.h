@@ -460,10 +460,6 @@ inline std::shared_ptr<EnvironmentOptions> Environment::options() {
   return options_;
 }
 
-inline bool Environment::async_context_frame_enabled() const {
-  return options_->async_context_frame;
-}
-
 inline const std::vector<std::string>& Environment::argv() {
   return argv_;
 }
@@ -1023,6 +1019,12 @@ inline void Environment::RemoveHeapProfileNearHeapLimitCallback(
     isolate_->RemoveNearHeapLimitCallback(Environment::NearHeapLimitCallback,
                                           heap_limit);
   }
+}
+
+inline void Environment::set_pointer_compression_heap_warning_thresholds(
+    uint64_t likely_bytes, uint64_t certain_bytes) {
+  pointer_compression_heap_likely_threshold_ = likely_bytes;
+  pointer_compression_heap_certain_threshold_ = certain_bytes;
 }
 
 }  // namespace node

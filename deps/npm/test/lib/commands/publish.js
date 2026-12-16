@@ -195,12 +195,8 @@ t.test('foreground-scripts defaults to true', async t => {
   t.matchSnapshot(logs.notice)
   t.strictSame(
     outputs,
-    [
-      '\n> test-fg-scripts@0.0.0 prepack\n> echo prepack!\n',
-      '\n> test-fg-scripts@0.0.0 postpack\n> echo postpack!\n',
-      `+ test-fg-scripts@0.0.0`,
-    ],
-    'prepack and postpack log to stdout')
+    [`+ test-fg-scripts@0.0.0`],
+    'published package is the only stdout output')
 })
 
 t.test('foreground-scripts can still be set to false', async t => {
@@ -237,6 +233,67 @@ t.test('foreground-scripts can still be set to false', async t => {
 t.test('shows usage with wrong set of arguments', async t => {
   const { publish } = await loadNpmWithRegistry(t, { command: 'publish' })
   await t.rejects(publish.exec(['a', 'b', 'c']), publish.usage)
+})
+
+t.test('fails for a non-private package containing packageExtensions', async t => {
+  const { npm } = await loadNpmWithRegistry(t, {
+    config: { ...auth },
+    prefixDir: {
+      'package.json': JSON.stringify({
+        ...pkgJson,
+        packageExtensions: { 'foo@1': { dependencies: { bar: '^1.0.0' } } },
+      }, null, 2),
+    },
+    authorization: token,
+  })
+  await t.rejects(
+    npm.exec('publish', []),
+    { code: 'EPACKAGEEXTENSIONS', message: /must not be published/ },
+    'refuses to publish'
+  )
+})
+
+t.test('fails on --dry-run for a package containing packageExtensions', async t => {
+  const { npm } = await loadNpmWithRegistry(t, {
+    config: { 'dry-run': true, ...auth },
+    prefixDir: {
+      'package.json': JSON.stringify({
+        ...pkgJson,
+        packageExtensions: { 'foo@1': { dependencies: { bar: '^1.0.0' } } },
+      }, null, 2),
+    },
+    authorization: token,
+  })
+  await t.rejects(
+    npm.exec('publish', []),
+    { code: 'EPACKAGEEXTENSIONS' },
+    'dry-run also reports the failure'
+  )
+})
+
+t.test('fails when a lifecycle script injects packageExtensions before the re-read', async t => {
+  const { npm } = await loadNpmWithRegistry(t, {
+    config: { ...auth },
+    prefixDir: {
+      'package.json': JSON.stringify({
+        ...pkgJson,
+        scripts: { prepublishOnly: 'node inject.js' },
+      }, null, 2),
+      // the first manifest read is clean; this hook adds packageExtensions before the authoritative re-read
+      'inject.js': [
+        "const fs = require('fs')",
+        "const p = JSON.parse(fs.readFileSync('package.json'))",
+        "p.packageExtensions = { 'foo@1': { dependencies: { bar: '^1.0.0' } } }",
+        "fs.writeFileSync('package.json', JSON.stringify(p))",
+      ].join('\n'),
+    },
+    authorization: token,
+  })
+  await t.rejects(
+    npm.exec('publish', []),
+    { code: 'EPACKAGEEXTENSIONS' },
+    'the post-script manifest re-read catches the injected field'
+  )
 })
 
 t.test('throws when invalid tag is semver', async t => {
@@ -855,7 +912,7 @@ t.test('manifest', async t => {
   }
   delete manifest.gitHead
 
-  manifest.man.sort()
+  manifest.man?.sort()
 
   t.matchSnapshot(manifest, 'manifest')
 })
@@ -1362,6 +1419,123 @@ t.test('oidc token exchange - no provenance', t => {
       registry: 'https://registry.zzz.org',
     },
   }))
+
+  for (const fallback of [true, false]) {
+    t.test(`workspace exchange failure ${fallback ? 'restores fallback' : 'requires auth'}`, async t => {
+      const fallbackToken = 'existing-fallback-token'
+      const { npm, registry } = await mockOidc(t, {
+        oidcOptions: { github: true },
+        publish: false,
+        config: { workspaces: true },
+        mockGithubOidcOptions: {
+          audience: 'npm:registry.npmjs.org',
+          idToken: githubPrivateIdToken,
+          times: 2,
+        },
+        load: {
+          homeDir: fallback ? {
+            '.npmrc': `//registry.npmjs.org/:_authToken=${fallbackToken}`,
+          } : {},
+          prefixDir: {
+            'package.json': JSON.stringify({
+              name: 'workspace-root',
+              version: '1.0.0',
+              workspaces: ['workspace-a', 'workspace-b'],
+            }),
+            'workspace-a': {
+              'package.json': JSON.stringify({ name: 'workspace-a', version: '1.0.0' }),
+            },
+            'workspace-b': {
+              'package.json': JSON.stringify({ name: 'workspace-b', version: '1.0.0' }),
+            },
+          },
+        },
+      })
+      registry.mockOidcTokenExchange({
+        packageName: 'workspace-a',
+        idToken: githubPrivateIdToken,
+        body: { token: 'workspace-a-exchange-token' },
+      })
+      registry.publish('workspace-a', { token: 'workspace-a-exchange-token' })
+      registry.mockOidcTokenExchange({
+        packageName: 'workspace-b',
+        idToken: githubPrivateIdToken,
+        statusCode: 404,
+        body: { message: 'No trusted publisher configured' },
+      })
+      if (fallback) {
+        registry.publish('workspace-b', { token: fallbackToken })
+        await npm.exec('publish', [])
+      } else {
+        await t.rejects(npm.exec('publish', []), { code: 'ENEEDAUTH' })
+      }
+      t.equal(
+        npm.config.getCredentialsByURI('https://registry.npmjs.org/').token,
+        fallback ? fallbackToken : undefined
+      )
+    })
+  }
+
+  t.test('sequential operations clear OIDC tokens after exchange failure', async t => {
+    // These calls share one npm instance, unlike separate CLI invocations.
+    // The workspace tests above cover one real --workspaces command; this also checks recovery.
+    const packages = ['workflow-one', 'workflow-two', 'workflow-three']
+    const registryUrl = 'https://registry.npmjs.org/'
+    const authTokenKey = '//registry.npmjs.org/:_authToken'
+    const { npm, registry, joinedOutput } = await mockOidc(t, {
+      oidcOptions: { github: true },
+      publish: false,
+      mockGithubOidcOptions: {
+        audience: 'npm:registry.npmjs.org',
+        idToken: githubPrivateIdToken,
+        times: 3,
+      },
+      load: {
+        prefixDir: {
+          'package.json': JSON.stringify({ name: 'workflow-root', version: '1.0.0' }),
+          ...Object.fromEntries(packages.map(name => [name, {
+            'package.json': JSON.stringify({ name, version: '1.0.0' }),
+          }])),
+        },
+      },
+    })
+    t.equal(npm.config.getCredentialsByURI(registryUrl).token, undefined, 'no fallback token')
+
+    registry.mockOidcTokenExchange({
+      packageName: packages[0],
+      idToken: githubPrivateIdToken,
+      body: { token: 'first-exchange-token' },
+    })
+    registry.publish(packages[0], { token: 'first-exchange-token' })
+    await npm.exec('publish', [`./${packages[0]}`])
+    t.equal(npm.flatOptions[authTokenKey], 'first-exchange-token')
+    t.match(joinedOutput(), '+ workflow-one@1.0.0')
+
+    registry.mockOidcTokenExchange({
+      packageName: packages[1],
+      idToken: githubPrivateIdToken,
+      statusCode: 404,
+      body: { message: 'No trusted publisher configured' },
+    })
+    await t.rejects(
+      npm.exec('publish', [`./${packages[1]}`]),
+      { code: 'ENEEDAUTH' },
+      'failed exchange cannot reuse the previous operation token'
+    )
+    t.equal(npm.config.getCredentialsByURI(registryUrl).token, undefined, 'token is cleared')
+    t.notOk(Object.hasOwn(npm.flatOptions, authTokenKey), 'flat options contain no stale token')
+    t.notMatch(joinedOutput(), '+ workflow-two@1.0.0')
+
+    registry.mockOidcTokenExchange({
+      packageName: packages[2],
+      idToken: githubPrivateIdToken,
+      body: { token: 'third-exchange-token' },
+    })
+    registry.publish(packages[2], { token: 'third-exchange-token' })
+    await npm.exec('publish', [`./${packages[2]}`])
+    t.equal(npm.flatOptions[authTokenKey], 'third-exchange-token')
+    t.match(joinedOutput(), '+ workflow-three@1.0.0')
+  })
 
   t.test('dry-run can be used to check oidc config but not publish', oidcPublishTest({
     oidcOptions: { github: true },

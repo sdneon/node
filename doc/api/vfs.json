@@ -15,7 +15,7 @@
       },
       "stability": 1,
       "stabilityText": "Experimental",
-      "desc": "<p>The <code>node:vfs</code> module provides a virtual file system with a <code>node:fs</code>-like API.\nIt is useful for tests, fixtures, embedded assets, and other scenarios where you\nneed a self-contained file system without touching the actual file-system.</p>\n<p>To access it:</p>\n<pre><code class=\"language-mjs\">import vfs from 'node:vfs';\n</code></pre>\n<pre><code class=\"language-cjs\">const vfs = require('node:vfs');\n</code></pre>\n<p>This module is only available under the <code>node:</code> scheme, and only when Node.js\nis started with the <code>--experimental-vfs</code> flag.</p>",
+      "desc": "<p>The <code>node:vfs</code> module provides a virtual file system with a <code>node:fs</code>-like API.\nIt is useful for tests, fixtures, embedded assets, and other scenarios where you\nneed a self-contained file system without touching the actual file-system.</p>\n<p>To access it:</p>\n<pre><code class=\"language-mjs\">import vfs from 'node:vfs';\n</code></pre>\n<pre><code class=\"language-cjs\">const vfs = require('node:vfs');\n</code></pre>\n<p>This module is only available under the <code>node:</code> scheme. Loading it emits an\n<code>ExperimentalWarning</code>.</p>",
       "modules": [
         {
           "textRaw": "Security",
@@ -49,7 +49,7 @@
           "textRaw": "Use with Single Executable Applications",
           "name": "use_with_single_executable_applications",
           "type": "module",
-          "desc": "<p>When running as a <a href=\"single-executable-applications.html\">Single Executable Application</a> built with\n<code>\"useVfs\": true</code> in the SEA configuration, the bundled assets are\nautomatically mounted as a read-only virtual file system and the injected\nmain script is executed from the root of the mount. No additional setup is\nrequired. Since the mount point is reserved and chosen at runtime, bundled\ncode accesses the assets through <code>__dirname</code>-relative paths and relative\n<code>require()</code> calls rather than through a fixed path:</p>\n<pre><code class=\"language-cjs\">// In the SEA main script, __dirname is the root of the mounted assets.\nconst fs = require('node:fs');\nconst path = require('node:path');\n\nconst config = JSON.parse(\n  fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));\nconst template = fs.readFileSync(\n  path.join(__dirname, 'templates/index.html'), 'utf8');\n</code></pre>\n<p>ESM entry points (<code>\"mainFormat\": \"module\"</code>) are supported: the main module\nis loaded from inside the mount through the ESM loader, and\n<code>import.meta.dirname</code> points at the mount root.</p>\n<p><code>\"useVfs\"</code> cannot be used together with <code>\"useSnapshot\"</code> or <code>\"useCodeCache\"</code>.\nThe SEA configuration parser will error if either combination is detected.</p>\n<p>Instead of listing individual <code>\"assets\"</code>, the SEA configuration can point\n<code>\"vfsArchive\"</code> at a prebuilt ZIP archive; the mount is then backed by a\n<a href=\"#class-zipprovider\"><code>ZipProvider</code></a> over the embedded archive, and each file is inflated when\nit is read. See <a href=\"single-executable-applications.html#serving-the-assets-from-a-zip-archive-with-vfsarchive\">Serving the assets from a ZIP archive</a> for details.</p>\n<p>See the <a href=\"single-executable-applications.html\">Single Executable Application</a> documentation for more information\non creating SEA builds with assets.</p>",
+          "desc": "<p>When running as a <a href=\"single-executable-applications.html\">Single Executable Application</a> built with\n<code>\"useVfs\": true</code> in the SEA configuration, the bundled assets are\nautomatically mounted as a read-only virtual file system and the injected\nmain script is executed from the root of the mount. No additional setup is\nrequired. Since the mount point is reserved and chosen at runtime, bundled\ncode accesses the assets through <code>__dirname</code>-relative paths and relative\n<code>require()</code> calls rather than through a fixed path:</p>\n<pre><code class=\"language-cjs\">// In the SEA main script, __dirname is the root of the mounted assets.\nconst fs = require('node:fs');\nconst path = require('node:path');\n\nconst config = JSON.parse(\n  fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));\nconst template = fs.readFileSync(\n  path.join(__dirname, 'templates/index.html'), 'utf8');\n</code></pre>\n<p>ESM entry points (<code>\"mainFormat\": \"module\"</code>) are supported: the main module\nis loaded from inside the mount through the ESM loader, and\n<code>import.meta.dirname</code> points at the mount root.</p>\n<p><code>\"useVfs\"</code> cannot be used together with <code>\"useSnapshot\"</code>; the SEA\nconfiguration parser will error if the combination is detected. With\n<code>\"useCodeCache\"</code>, every module in the mount is compiled at build time and its\ncode cache is embedded into the executable.</p>\n<p>Instead of listing individual <code>\"assets\"</code>, the SEA configuration can point\n<code>\"vfsArchive\"</code> at a prebuilt ZIP archive; the mount is then backed by a\n<a href=\"#class-zipprovider\"><code>ZipProvider</code></a> over the embedded archive, and each file is inflated when\nit is read. See <a href=\"single-executable-applications.html#serving-the-assets-from-a-zip-archive-with-vfsarchive\">Serving the assets from a ZIP archive</a> for details.</p>\n<p>See the <a href=\"single-executable-applications.html\">Single Executable Application</a> documentation for more information\non creating SEA builds with assets.</p>",
           "displayName": "Use with Single Executable Applications"
         },
         {
@@ -96,11 +96,11 @@
                   "type": "Object",
                   "options": [
                     {
-                      "textRaw": "`emitExperimentalWarning` {boolean} Whether to emit the experimental warning when the instance is created. **Default:** `true`.",
+                      "textRaw": "`emitExperimentalWarning` {boolean} Whether to emit an experimental warning when an instance is created. **Default:** `true`. Loading `node:vfs` emits the warning regardless of this option.",
                       "name": "emitExperimentalWarning",
                       "type": "boolean",
-                      "default": "`true`",
-                      "desc": "Whether to emit the experimental warning when the instance is created."
+                      "default": "`true`. Loading `node:vfs` emits the warning regardless of this option",
+                      "desc": "Whether to emit an experimental warning when an instance is created."
                     }
                   ],
                   "optional": true
@@ -156,7 +156,7 @@
               ]
             }
           ],
-          "desc": "<p>Registers a provider that <a href=\"cli.html#--vfs-loadsource\"><code>--vfs-load</code></a> can select for a source it\nrecognizes, so a file format Node.js has no built-in provider for can still be\nmounted.</p>\n<p>A source is claimed by the first provider whose <code>canHandle()</code> returns <code>true</code>.\nRegistered providers are consulted before the built-in ones, newest\nregistration first, and are offered directories as well as files, so a\nregistered provider can back, wrap, or vet any source. If none claims the\nsource, the built-in providers handle it: a directory with\n<a href=\"#class-realfsprovider\"><code>RealFSProvider</code></a>, and a file whose bytes are a ZIP archive with\n<a href=\"#class-zipprovider\"><code>ZipProvider</code></a>.</p>\n<p>Providers must be registered before the source is mounted. Register from a\nmodule preloaded with <a href=\"cli.html#-r---require-module\"><code>--require</code></a> or <a href=\"cli.html#--importmodule\"><code>--import</code></a>:</p>\n<pre><code class=\"language-cjs\">// provider.js, preloaded with --require\nconst fs = require('node:fs');\nconst vfs = require('node:vfs');\n\nconst MAGIC = Buffer.from('CUSTOMFMT');\n\nvfs.registerProvider({\n  name: 'customfmt',\n  canHandle(path, stats) {\n    if (!stats.isFile()) return false;\n    const head = Buffer.alloc(MAGIC.length);\n    const fd = fs.openSync(path, 'r');\n    try {\n      fs.readSync(fd, head, 0, MAGIC.length, 0);\n    } finally {\n      fs.closeSync(fd);\n    }\n    return head.equals(MAGIC);\n  },\n  create(path) {\n    return new MyCustomProvider(path);\n  },\n});\n</code></pre>\n<pre><code class=\"language-console\">$ node --experimental-vfs --require ./provider.js \\\n       --vfs-load archive.customfmt\n</code></pre>"
+          "desc": "<p>Registers a provider that <a href=\"cli.html#--vfs-loadsource\"><code>--vfs-load</code></a> can select for a source it\nrecognizes, so a file format Node.js has no built-in provider for can still be\nmounted.</p>\n<p>A source is claimed by the first provider whose <code>canHandle()</code> returns <code>true</code>.\nRegistered providers are consulted before the built-in ones, newest\nregistration first, and are offered directories as well as files, so a\nregistered provider can back, wrap, or vet any source. If none claims the\nsource, the built-in providers handle it: a directory with\n<a href=\"#class-realfsprovider\"><code>RealFSProvider</code></a>, and a file whose bytes are a ZIP archive with\n<a href=\"#class-zipprovider\"><code>ZipProvider</code></a>.</p>\n<p>Providers must be registered before the source is mounted. Register from a\nmodule preloaded with <a href=\"cli.html#-r---require-module\"><code>--require</code></a> or <a href=\"cli.html#--importmodule\"><code>--import</code></a>:</p>\n<pre><code class=\"language-cjs\">// provider.js, preloaded with --require\nconst fs = require('node:fs');\nconst vfs = require('node:vfs');\n\nconst MAGIC = Buffer.from('CUSTOMFMT');\n\nvfs.registerProvider({\n  name: 'customfmt',\n  canHandle(path, stats) {\n    if (!stats.isFile()) return false;\n    const head = Buffer.alloc(MAGIC.length);\n    const fd = fs.openSync(path, 'r');\n    try {\n      fs.readSync(fd, head, 0, MAGIC.length, 0);\n    } finally {\n      fs.closeSync(fd);\n    }\n    return head.equals(MAGIC);\n  },\n  create(path) {\n    return new MyCustomProvider(path);\n  },\n});\n</code></pre>\n<pre><code class=\"language-console\">$ node --require ./provider.js \\\n       --vfs-load archive.customfmt\n</code></pre>"
         },
         {
           "textRaw": "`vfs.vfsBase()`",
@@ -220,11 +220,11 @@
                   "type": "Object",
                   "options": [
                     {
-                      "textRaw": "`emitExperimentalWarning` {boolean} Whether to emit the experimental warning. **Default:** `true`.",
+                      "textRaw": "`emitExperimentalWarning` {boolean} Whether to emit an experimental warning when an instance is created. **Default:** `true`. Loading `node:vfs` emits the warning regardless of this option.",
                       "name": "emitExperimentalWarning",
                       "type": "boolean",
-                      "default": "`true`",
-                      "desc": "Whether to emit the experimental warning."
+                      "default": "`true`. Loading `node:vfs` emits the warning regardless of this option",
+                      "desc": "Whether to emit an experimental warning when an instance is created."
                     }
                   ],
                   "optional": true
@@ -254,7 +254,7 @@
                   }
                 }
               ],
-              "desc": "<p>Mounts the virtual file system and returns the resulting mount point.\nAfter mounting, files in the VFS can be accessed through the\n<code>node:fs</code> module and resolved through <code>require()</code> and <code>import</code>\nusing paths under the returned mount point.</p>\n<p>Mount points always live inside a reserved namespace that cannot have child file system entries,\nso virtual paths never conflate with (or shadow) real paths. A mount point is obtained from what\n<code>vfs.mount()</code> returns or from <a href=\"#vfsmountpoint\"><code>vfs.mountPoint</code></a>, and the mount points of all mounted file\nsystems can be listed by reading the <a href=\"#the-reserved-root-directory\">reserved root directory</a>, whose path <a href=\"#vfsvfsbase\"><code>vfs.vfsBase()</code></a>\nreturns. The name of a mount point within that directory is assigned at runtime, so it is not\nsomething to construct or hard-code.</p>\n<pre><code class=\"language-cjs\">const vfs = require('node:vfs');\nconst fs = require('node:fs');\n\nconst myVfs = vfs.create();\nmyVfs.writeFileSync('/data.txt', 'Hello');\nconst mountPoint = myVfs.mount();\n// e.g. '/dev/null/vfs/0'\n\nfs.readFileSync(`${mountPoint}/data.txt`, 'utf8'); // 'Hello'\n</code></pre>\n<p>Like any mount point, the mount point cannot be removed or renamed, nor\nreplaced by renaming something else onto it: <a href=\"fs.html#fsrmdirpath-options-callback\"><code>fs.rmdir()</code></a> and\n<a href=\"fs.html#fsrenameoldpath-newpath-callback\"><code>fs.rename()</code></a> fail with <code>EBUSY</code>. A recursive <a href=\"fs.html#fsrmpath-options-callback\"><code>fs.rm()</code></a> of the mount\npoint empties the file system before failing the same way.</p>\n<p>Each <code>VirtualFileSystem</code> instance may be mounted at most once at a\ntime. Attempting to mount an already-mounted instance throws\n<code>ERR_INVALID_STATE</code>. Because each instance mounts inside its own\nper-layer namespace, mounts from different instances can never\noverlap.</p>\n<p>The VFS supports the <a href=\"https://github.com/tc39/proposal-explicit-resource-management\">Explicit Resource Management</a> proposal. Use\na <code>using</code> declaration to unmount automatically when leaving scope:</p>\n<pre><code class=\"language-cjs\">const vfs = require('node:vfs');\nconst fs = require('node:fs');\n\nlet mountPoint;\n{\n  using myVfs = vfs.create();\n  myVfs.writeFileSync('/data.txt', 'Hello');\n  mountPoint = myVfs.mount();\n\n  fs.readFileSync(`${mountPoint}/data.txt`, 'utf8'); // 'Hello'\n} // VFS is automatically unmounted here\n\nfs.existsSync(`${mountPoint}/data.txt`); // false\n</code></pre>"
+              "desc": "<p>Mounts the virtual file system and returns the resulting mount point.\nAfter mounting, files in the VFS can be accessed through the\n<code>node:fs</code> module and resolved through <code>require()</code> and <code>import</code>\nusing paths under the returned mount point.</p>\n<p>Mount points always live inside a reserved namespace that cannot have child file system entries,\nso virtual paths never conflate with (or shadow) real paths. A mount point is obtained from what\n<code>vfs.mount()</code> returns or from <a href=\"#vfsmountpoint\"><code>vfs.mountPoint</code></a>, and the mount points of all mounted file\nsystems can be listed by reading the <a href=\"#the-reserved-root-directory\">reserved root directory</a>, whose path <a href=\"#vfsvfsbase\"><code>vfs.vfsBase()</code></a>\nreturns. The name of a mount point within that directory is assigned at runtime, so it is not\nsomething to construct or hard-code.</p>\n<pre><code class=\"language-cjs\">const vfs = require('node:vfs');\nconst fs = require('node:fs');\n\nconst myVfs = vfs.create();\nmyVfs.writeFileSync('/data.txt', 'Hello');\nconst mountPoint = myVfs.mount();\n// e.g. '/dev/null/vfs/1'\n\nfs.readFileSync(`${mountPoint}/data.txt`, 'utf8'); // 'Hello'\n</code></pre>\n<p>Like any mount point, the mount point cannot be removed or renamed, nor\nreplaced by renaming something else onto it: <a href=\"fs.html#fsrmdirpath-options-callback\"><code>fs.rmdir()</code></a> and\n<a href=\"fs.html#fsrenameoldpath-newpath-callback\"><code>fs.rename()</code></a> fail with <code>EBUSY</code>. A recursive <a href=\"fs.html#fsrmpath-options-callback\"><code>fs.rm()</code></a> of the mount\npoint empties the file system before failing the same way.</p>\n<p>Each <code>VirtualFileSystem</code> instance may be mounted at most once at a\ntime. Attempting to mount an already-mounted instance throws\n<code>ERR_INVALID_STATE</code>. Because each instance mounts inside its own\nper-layer namespace, mounts from different instances can never\noverlap.</p>\n<p>The VFS supports the <a href=\"https://github.com/tc39/proposal-explicit-resource-management\">Explicit Resource Management</a> proposal. Use\na <code>using</code> declaration to unmount automatically when leaving scope:</p>\n<pre><code class=\"language-cjs\">const vfs = require('node:vfs');\nconst fs = require('node:fs');\n\nlet mountPoint;\n{\n  using myVfs = vfs.create();\n  myVfs.writeFileSync('/data.txt', 'Hello');\n  mountPoint = myVfs.mount();\n\n  fs.readFileSync(`${mountPoint}/data.txt`, 'utf8'); // 'Hello'\n} // VFS is automatically unmounted here\n\nfs.existsSync(`${mountPoint}/data.txt`); // false\n</code></pre>"
             },
             {
               "textRaw": "`vfs.unmount()`",
@@ -288,9 +288,9 @@
               "desc": "<p><code>true</code> while the VFS is mounted; <code>false</code> otherwise.</p>"
             },
             {
-              "textRaw": "{string|null}",
+              "textRaw": "{string | null}",
               "name": "mountPoint",
-              "type": "string|null",
+              "type": "string | null",
               "meta": {
                 "added": [
                   "v26.9.0"
@@ -300,9 +300,9 @@
               "desc": "<p>The current mount point as an absolute string (the value returned by\nthe last <a href=\"#vfsmount\"><code>vfs.mount()</code></a> call), or <code>null</code> when the VFS is not\nmounted.</p>"
             },
             {
-              "textRaw": "{string|null}",
+              "textRaw": "{string | null}",
               "name": "mountPointURL",
-              "type": "string|null",
+              "type": "string | null",
               "meta": {
                 "added": [
                   "v26.9.0"
@@ -347,21 +347,21 @@
                   "textRaw": "Synchronous API",
                   "name": "synchronous_api",
                   "type": "module",
-                  "desc": "<ul>\n<li><code>existsSync(path)</code></li>\n<li><code>statSync(path[, options])</code></li>\n<li><code>lstatSync(path[, options])</code></li>\n<li><code>readFileSync(path[, options])</code></li>\n<li><code>writeFileSync(path, data[, options])</code></li>\n<li><code>appendFileSync(path, data[, options])</code></li>\n<li><code>readdirSync(path[, options])</code></li>\n<li><code>mkdirSync(path[, options])</code></li>\n<li><code>rmdirSync(path)</code></li>\n<li><code>unlinkSync(path)</code></li>\n<li><code>renameSync(oldPath, newPath)</code></li>\n<li><code>copyFileSync(src, dest[, mode])</code></li>\n<li><code>realpathSync(path[, options])</code></li>\n<li><code>readlinkSync(path[, options])</code></li>\n<li><code>symlinkSync(target, path[, type])</code></li>\n<li><code>accessSync(path[, mode])</code></li>\n<li><code>rmSync(path[, options])</code></li>\n<li><code>truncateSync(path[, len])</code></li>\n<li><code>ftruncateSync(fd[, len])</code></li>\n<li><code>linkSync(existingPath, newPath)</code></li>\n<li><code>chmodSync(path, mode)</code></li>\n<li><code>chownSync(path, uid, gid)</code></li>\n<li><code>lchownSync(path, uid, gid)</code></li>\n<li><code>utimesSync(path, atime, mtime)</code></li>\n<li><code>lutimesSync(path, atime, mtime)</code></li>\n<li><code>mkdtempSync(prefix)</code></li>\n<li><code>opendirSync(path[, options])</code></li>\n<li><code>openAsBlob(path[, options])</code></li>\n<li>File-descriptor ops: <code>openSync</code>, <code>closeSync</code>, <code>readSync</code>, <code>writeSync</code>,\n<code>fstatSync</code></li>\n<li>Streams: <code>createReadStream</code>, <code>createWriteStream</code></li>\n<li>Watchers: <code>watch</code>, <code>watchFile</code>, <code>unwatchFile</code></li>\n</ul>",
+                  "desc": "<ul>\n<li><code>existsSync(path)</code></li>\n<li><code>statSync(path[, options])</code></li>\n<li><code>lstatSync(path[, options])</code></li>\n<li><code>readFileSync(path[, options])</code></li>\n<li><code>writeFileSync(path, data[, options])</code></li>\n<li><code>appendFileSync(path, data[, options])</code></li>\n<li><code>readdirSync(path[, options])</code></li>\n<li><code>mkdirSync(path[, options])</code></li>\n<li><code>rmdirSync(path)</code></li>\n<li><code>unlinkSync(path)</code></li>\n<li><code>renameSync(oldPath, newPath)</code></li>\n<li><code>copyFileSync(src, dest[, mode])</code></li>\n<li><code>realpathSync(path[, options])</code></li>\n<li><code>readlinkSync(path[, options])</code></li>\n<li><code>symlinkSync(target, path[, type])</code></li>\n<li><code>accessSync(path[, mode])</code></li>\n<li><code>rmSync(path[, options])</code></li>\n<li><code>truncateSync(path[, len])</code></li>\n<li><code>ftruncateSync(fd[, len])</code></li>\n<li><code>linkSync(existingPath, newPath)</code></li>\n<li><code>chmodSync(path, mode)</code></li>\n<li><code>chownSync(path, uid, gid)</code></li>\n<li><code>lchownSync(path, uid, gid)</code></li>\n<li><code>utimesSync(path, atime, mtime)</code></li>\n<li><code>lutimesSync(path, atime, mtime)</code></li>\n<li><code>mkdtempSync(prefix)</code></li>\n<li><code>mkstempSync(prefix)</code></li>\n<li><code>opendirSync(path[, options])</code></li>\n<li><code>openAsBlob(path[, options])</code></li>\n<li>File-descriptor ops: <code>openSync</code>, <code>closeSync</code>, <code>readSync</code>, <code>writeSync</code>,\n<code>fstatSync</code></li>\n<li>Streams: <code>createReadStream</code>, <code>createWriteStream</code></li>\n<li>Watchers: <code>watch</code>, <code>watchFile</code>, <code>unwatchFile</code></li>\n</ul>",
                   "displayName": "Synchronous API"
                 },
                 {
                   "textRaw": "Callback API",
                   "name": "callback_api",
                   "type": "module",
-                  "desc": "<p><code>readFile</code>, <code>writeFile</code>, <code>stat</code>, <code>lstat</code>, <code>readdir</code>, <code>realpath</code>, <code>readlink</code>,\n<code>access</code>, <code>open</code>, <code>close</code>, <code>read</code>, <code>write</code>, <code>rm</code>, <code>fstat</code>, <code>truncate</code>,\n<code>ftruncate</code>, <code>link</code>, <code>mkdtemp</code>, <code>opendir</code>. Each takes a Node.js-style\ncallback <code>(err, ...result) => {}</code>.</p>",
+                  "desc": "<p><code>readFile</code>, <code>writeFile</code>, <code>stat</code>, <code>lstat</code>, <code>readdir</code>, <code>realpath</code>, <code>readlink</code>,\n<code>access</code>, <code>open</code>, <code>close</code>, <code>read</code>, <code>write</code>, <code>rm</code>, <code>fstat</code>, <code>truncate</code>,\n<code>ftruncate</code>, <code>link</code>, <code>mkdtemp</code>, <code>mkstemp</code>, <code>opendir</code>. Each takes a\nNode.js-style callback <code>(err, ...result) => {}</code>.</p>",
                   "displayName": "Callback API"
                 },
                 {
                   "textRaw": "Promise API",
                   "name": "promise_api",
                   "type": "module",
-                  "desc": "<p><code>vfs.promises</code> exposes the promise-based variants:</p>\n<pre><code class=\"language-cjs\">const vfs = require('node:vfs');\n\nasync function example() {\n  const myVfs = vfs.create();\n  await myVfs.promises.writeFile('/file.txt', 'hello');\n  const data = await myVfs.promises.readFile('/file.txt', 'utf8');\n  return data;\n}\nexample();\n</code></pre>\n<p>The promise namespace mirrors <code>fs.promises</code> and includes <code>readFile</code>,\n<code>writeFile</code>, <code>appendFile</code>, <code>stat</code>, <code>lstat</code>, <code>readdir</code>, <code>mkdir</code>, <code>rmdir</code>,\n<code>unlink</code>, <code>rename</code>, <code>copyFile</code>, <code>realpath</code>, <code>readlink</code>, <code>symlink</code>,\n<code>access</code>, <code>rm</code>, <code>truncate</code>, <code>link</code>, <code>mkdtemp</code>, <code>chmod</code>, <code>chown</code>, <code>lchown</code>,\n<code>utimes</code>, <code>lutimes</code>, <code>open</code>, <code>lchmod</code>, and <code>watch</code>.</p>",
+                  "desc": "<p><code>vfs.promises</code> exposes the promise-based variants:</p>\n<pre><code class=\"language-cjs\">const vfs = require('node:vfs');\n\nasync function example() {\n  const myVfs = vfs.create();\n  await myVfs.promises.writeFile('/file.txt', 'hello');\n  const data = await myVfs.promises.readFile('/file.txt', 'utf8');\n  return data;\n}\nexample();\n</code></pre>\n<p>The promise namespace mirrors <code>fs.promises</code> and includes <code>readFile</code>,\n<code>writeFile</code>, <code>appendFile</code>, <code>stat</code>, <code>lstat</code>, <code>readdir</code>, <code>mkdir</code>, <code>rmdir</code>,\n<code>unlink</code>, <code>rename</code>, <code>copyFile</code>, <code>realpath</code>, <code>readlink</code>, <code>symlink</code>,\n<code>access</code>, <code>rm</code>, <code>truncate</code>, <code>link</code>, <code>mkdtemp</code>, <code>mkstemp</code>, <code>chmod</code>, <code>chown</code>,\n<code>lchown</code>, <code>utimes</code>, <code>lutimes</code>, <code>open</code>, <code>lchmod</code>, and <code>watch</code>.</p>",
                   "displayName": "Promise API"
                 }
               ],
@@ -385,7 +385,7 @@
               "textRaw": "Capability flags",
               "name": "capability_flags",
               "type": "module",
-              "desc": "<ul>\n<li><code>provider.readonly</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#boolean_type\"><code>&#x3C;boolean></code></a> <strong>Default:</strong> <code>false</code>.</li>\n<li><code>provider.supportsSymlinks</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#boolean_type\"><code>&#x3C;boolean></code></a> <strong>Default:</strong> <code>false</code>.</li>\n<li><code>provider.supportsWatch</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#boolean_type\"><code>&#x3C;boolean></code></a> <strong>Default:</strong> <code>false</code>.</li>\n</ul>",
+              "desc": "<ul>\n<li><code>provider.readonly</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#boolean_type\" class=\"type-link\">boolean</a></code> <strong>Default:</strong> <code>false</code>.</li>\n<li><code>provider.supportsSymlinks</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#boolean_type\" class=\"type-link\">boolean</a></code> <strong>Default:</strong> <code>false</code>.</li>\n<li><code>provider.supportsWatch</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#boolean_type\" class=\"type-link\">boolean</a></code> <strong>Default:</strong> <code>false</code>.</li>\n</ul>",
               "displayName": "Capability flags"
             },
             {
@@ -452,10 +452,10 @@
               },
               "params": [
                 {
-                  "textRaw": "`providers` {VirtualProvider}[] Non-empty array of providers, ordered from highest to lowest priority.",
+                  "textRaw": "`providers` {VirtualProvider[]} Non-empty array of providers, ordered from highest to lowest priority.",
                   "name": "providers",
-                  "type": "VirtualProvider",
-                  "desc": "[] Non-empty array of providers, ordered from highest to lowest priority."
+                  "type": "VirtualProvider[]",
+                  "desc": "Non-empty array of providers, ordered from highest to lowest priority."
                 }
               ],
               "desc": "<pre><code class=\"language-cjs\">const vfs = require('node:vfs');\n\nconst memory = new vfs.MemoryProvider();\nconst disk = new vfs.RealFSProvider('/tmp/vfs-root');\nconst combined = vfs.create(new vfs.ComposableProvider([memory, disk]));\ncombined.writeFileSync('/config.json', '{\"debug\":true}');\n// The file in memory shadows /tmp/vfs-root/config.json.\n</code></pre>"
@@ -463,17 +463,16 @@
           ],
           "properties": [
             {
-              "textRaw": "{VirtualProvider}[]",
+              "textRaw": "{VirtualProvider[]}",
               "name": "providers",
-              "type": "VirtualProvider",
+              "type": "VirtualProvider[]",
               "meta": {
                 "added": [
                   "v26.12.0"
                 ],
                 "changes": []
               },
-              "desc": "<p>A copy of the ordered provider list. Changes to this array do not affect the\ncomposition. File handles opened before a write continue to refer to the layer\non which they were opened. Watching a path watches only its currently selected\nprovider, not changes across the entire composition. Symbolic links are\nresolved by the provider containing them, not across providers. Traversal\nthrough a symbolic-link directory is not supported by the composition. Renaming\na directory over a directory that exists only in a lower layer is not supported.\nLayer selection and copy-up use synchronous provider operations, including\nwhen invoked through the asynchronous VFS API.</p>",
-              "shortDesc": "[]"
+              "desc": "<p>A copy of the ordered provider list. Changes to this array do not affect the\ncomposition. File handles opened before a write continue to refer to the layer\non which they were opened. Watching a path watches only its currently selected\nprovider, not changes across the entire composition. Symbolic links are\nresolved by the provider containing them, not across providers. Traversal\nthrough a symbolic-link directory is not supported by the composition. Renaming\na directory over a directory that exists only in a lower layer is not supported.\nLayer selection and copy-up use synchronous provider operations, including\nwhen invoked through the asynchronous VFS API.</p>"
             }
           ]
         },
@@ -549,9 +548,9 @@
               },
               "params": [
                 {
-                  "textRaw": "`source` {zlib.ZipBuffer|zlib.ZipFile} An already-open archive.",
+                  "textRaw": "`source` {zlib.ZipBuffer | zlib.ZipFile} An already-open archive.",
                   "name": "source",
-                  "type": "zlib.ZipBuffer|zlib.ZipFile",
+                  "type": "zlib.ZipBuffer | zlib.ZipFile",
                   "desc": "An already-open archive."
                 }
               ]

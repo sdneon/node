@@ -692,6 +692,7 @@ For more details, see the official CDP documentation: [Network.loadNetworkResour
 <!-- YAML
 added:
   - v25.5.0
+  - v24.16.0
 -->
 
 * `params` {Object}
@@ -713,6 +714,7 @@ This event indicates that a new item has been added to the storage.
 <!-- YAML
 added:
   - v25.5.0
+  - v24.16.0
 -->
 
 * `params` {Object}
@@ -733,6 +735,7 @@ This event indicates that an item has been removed from the storage.
 <!-- YAML
 added:
   - v25.5.0
+  - v24.16.0
 -->
 
 * `params` {Object}
@@ -755,6 +758,7 @@ This event indicates that a storage item has been updated.
 <!-- YAML
 added:
   - v25.5.0
+  - v24.16.0
 -->
 
 * `params` {Object}
@@ -775,6 +779,7 @@ storage.
 <!-- YAML
 added:
   - v25.5.0
+  - v24.16.0
 -->
 
 * `params` {Object}

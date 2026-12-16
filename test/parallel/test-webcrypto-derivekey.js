@@ -1,3 +1,4 @@
+// Flags: --expose-internals
 'use strict';
 
 const common = require('../common');
@@ -5,11 +6,11 @@ const common = require('../common');
 if (!common.hasCrypto)
   common.skip('missing crypto');
 
-const { hasOpenSSL, hasFIPS, isBoringSSL } = require('../common/crypto');
+const { hasFIPS, isBoringSSL } = require('../common/crypto');
 
 const assert = require('assert');
 const { subtle } = globalThis.crypto;
-const { KeyObject } = require('crypto');
+const { getCryptoKeyHandle } = require('internal/crypto/keys');
 const rejectsXCurves = hasFIPS(3, 5);
 const fips4 = hasFIPS(4);
 
@@ -96,7 +97,7 @@ const fips4 = hasFIPS(4);
        'ac5d90a6bc848961e78a491887539b29c532a9c0d0b39cec464df071a63e0061'],
     );
   } else {
-    common.printSkipMessage('Skipping unsupported SHA-3 test cases');
+    common.printSkipMessage('SHA-3 is only supported for digest operations');
   }
 
   const tests = Promise.all(kTests.map((args) => test(...args)));
@@ -149,7 +150,7 @@ const fips4 = hasFIPS(4);
        '03431052c37d626ae3fc1df582ff2a4d610642fc27e1b8130ca5980c0b0756ac']
     );
   } else {
-    common.printSkipMessage('Skipping unsupported SHA-3 test cases');
+    common.printSkipMessage('SHA-3 is only supported for digest operations');
   }
 
   const promises = kTests.map((args) => test(...args));
@@ -187,10 +188,10 @@ const fips4 = hasFIPS(4);
       // [{ name: 'HMAC', hash: 'SHA3-512' }, 'sign', 512],
     );
   } else {
-    common.printSkipMessage('Skipping unsupported SHA-3 test cases');
+    common.printSkipMessage('SHA-3 is only supported for digest operations');
   }
 
-  if (hasOpenSSL(3)) {
+  if (!isBoringSSL) {
     vectors.push(
       ['KMAC128', 'sign', 128],
       [{ name: 'KMAC128', length: 384 }, 'sign', 384],
@@ -219,8 +220,8 @@ const fips4 = hasFIPS(4);
           assert.strictEqual(derived.algorithm.length, expected);
         } else {
           // KDFs cannot be exportable and do not indicate their length
-          const secretKey = KeyObject.from(derived);
-          assert.strictEqual(secretKey.symmetricKeySize, expected / 8);
+          assert.strictEqual(getCryptoKeyHandle(derived).getSymmetricKeySize(),
+                             expected / 8);
         }
       }
     }
@@ -247,10 +248,10 @@ const fips4 = hasFIPS(4);
       // [{ name: 'HMAC', hash: 'SHA3-512' }, 'sign', 512],
     );
   } else {
-    common.printSkipMessage('Skipping unsupported SHA-3 test cases');
+    common.printSkipMessage('SHA-3 is only supported for digest operations');
   }
 
-  if (hasOpenSSL(3)) {
+  if (!isBoringSSL) {
     vectors.push(
       ['KMAC128', 'sign', 128],
       [{ name: 'KMAC128', length: 384 }, 'sign', 384],
@@ -283,7 +284,7 @@ const fips4 = hasFIPS(4);
   })().then(common.mustCall());
 }
 
-if (hasOpenSSL(3)) {
+if (!isBoringSSL) {
   (async () => {
     const derivedKeyAlgorithm = { name: 'KMAC128', length: 0 };
     const usages = ['sign'];

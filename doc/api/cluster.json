@@ -29,7 +29,7 @@
             ],
             "changes": []
           },
-          "desc": "<ul>\n<li>Extends: <a href=\"events.html#class-eventemitter\"><code>&#x3C;EventEmitter></code></a></li>\n</ul>\n<p>A <code>Worker</code> object contains all public information and method about a worker.\nIn the primary it can be obtained using <code>cluster.workers</code>. In a worker\nit can be obtained using <code>cluster.worker</code>.</p>",
+          "desc": "<ul>\n<li>Extends: <code class=\"type\"><a href=\"events.html#class-eventemitter\" class=\"type-link\">EventEmitter</a></code></li>\n</ul>\n<p>A <code>Worker</code> object contains all public information and method about a worker.\nIn the primary it can be obtained using <code>cluster.workers</code>. In a worker\nit can be obtained using <code>cluster.worker</code>.</p>",
           "events": [
             {
               "textRaw": "Event: `'disconnect'`",
@@ -119,9 +119,9 @@
                   "type": "Object"
                 },
                 {
-                  "textRaw": "`handle` {undefined|Object}",
+                  "textRaw": "`handle` {undefined | Object}",
                   "name": "handle",
-                  "type": "undefined|Object"
+                  "type": "undefined | Object"
                 }
               ],
               "desc": "<p>Similar to the <code>'message'</code> event of <code>cluster</code>, but specific to this worker.</p>\n<p>Within a worker, <code>process.on('message')</code> may also be used.</p>\n<p>See <a href=\"process.html#event-message\"><code>process</code> event: <code>'message'</code></a>.</p>\n<p>Here is an example using the message system. It keeps a count in the primary\nprocess of the number of HTTP requests received by the workers:</p>\n<pre><code class=\"language-mjs\">import cluster from 'node:cluster';\nimport http from 'node:http';\nimport { availableParallelism } from 'node:os';\nimport process from 'node:process';\n\nif (cluster.isPrimary) {\n\n  // Keep track of http requests\n  let numReqs = 0;\n  setInterval(() => {\n    console.log(`numReqs = ${numReqs}`);\n  }, 1000);\n\n  // Count requests\n  function messageHandler(msg) {\n    if (msg.cmd &#x26;&#x26; msg.cmd === 'notifyRequest') {\n      numReqs += 1;\n    }\n  }\n\n  // Start workers and listen for messages containing notifyRequest\n  const numCPUs = availableParallelism();\n  for (let i = 0; i &#x3C; numCPUs; i++) {\n    cluster.fork();\n  }\n\n  for (const id in cluster.workers) {\n    cluster.workers[id].on('message', messageHandler);\n  }\n\n} else {\n\n  // Worker processes have a http server.\n  http.Server((req, res) => {\n    res.writeHead(200);\n    res.end('hello world\\n');\n\n    // Notify primary about the request\n    process.send({ cmd: 'notifyRequest' });\n  }).listen(8000);\n}\n</code></pre>\n<pre><code class=\"language-cjs\">const cluster = require('node:cluster');\nconst http = require('node:http');\nconst numCPUs = require('node:os').availableParallelism();\n\nif (cluster.isPrimary) {\n\n  // Keep track of http requests\n  let numReqs = 0;\n  setInterval(() => {\n    console.log(`numReqs = ${numReqs}`);\n  }, 1000);\n\n  // Count requests\n  function messageHandler(msg) {\n    if (msg.cmd &#x26;&#x26; msg.cmd === 'notifyRequest') {\n      numReqs += 1;\n    }\n  }\n\n  // Start workers and listen for messages containing notifyRequest\n  for (let i = 0; i &#x3C; numCPUs; i++) {\n    cluster.fork();\n  }\n\n  for (const id in cluster.workers) {\n    cluster.workers[id].on('message', messageHandler);\n  }\n\n} else {\n\n  // Worker processes have a http server.\n  http.Server((req, res) => {\n    res.writeHead(200);\n    res.end('hello world\\n');\n\n    // Notify primary about the request\n    process.send({ cmd: 'notifyRequest' });\n  }).listen(8000);\n}\n</code></pre>"
@@ -465,9 +465,9 @@
               "type": "Object"
             },
             {
-              "textRaw": "`handle` {undefined|Object}",
+              "textRaw": "`handle` {undefined | Object}",
               "name": "handle",
-              "type": "undefined|Object"
+              "type": "undefined | Object"
             }
           ],
           "desc": "<p>Emitted when the cluster primary receives a message from any worker.</p>\n<p>See <a href=\"child_process.html#event-message\"><code>child_process</code> event: <code>'message'</code></a>.</p>"
@@ -722,11 +722,11 @@
           "desc": "<p>After calling <a href=\"#clustersetupprimarysettings\"><code>.setupPrimary()</code></a> (or <a href=\"#clusterforkenv\"><code>.fork()</code></a>) this settings object will\ncontain the settings, including the default values.</p>\n<p>This object is not intended to be changed or set manually.</p>",
           "options": [
             {
-              "textRaw": "`execArgv` {string}[] List of string arguments passed to the Node.js executable. **Default:** `process.execArgv`.",
+              "textRaw": "`execArgv` {string[]} List of string arguments passed to the Node.js executable. **Default:** `process.execArgv`.",
               "name": "execArgv",
-              "type": "string",
+              "type": "string[]",
               "default": "`process.execArgv`",
-              "desc": "[] List of string arguments passed to the Node.js executable."
+              "desc": "List of string arguments passed to the Node.js executable."
             },
             {
               "textRaw": "`exec` {string} File path to worker file. **Default:** `process.argv[1]`.",
@@ -736,11 +736,11 @@
               "desc": "File path to worker file."
             },
             {
-              "textRaw": "`args` {string}[] String arguments passed to worker. **Default:** `process.argv.slice(2)`.",
+              "textRaw": "`args` {string[]} String arguments passed to worker. **Default:** `process.argv.slice(2)`.",
               "name": "args",
-              "type": "string",
+              "type": "string[]",
               "default": "`process.argv.slice(2)`",
-              "desc": "[] String arguments passed to worker."
+              "desc": "String arguments passed to worker."
             },
             {
               "textRaw": "`cwd` {string} Current working directory of the worker process. **Default:** `undefined` (inherits from parent process).",
@@ -782,9 +782,9 @@
               "desc": "Sets the group identity of the process. (See `setgid(2)`.)"
             },
             {
-              "textRaw": "`inspectPort` {number|Function} Sets inspector port of worker. This can be a number, or a function that takes no arguments and returns a number. By default each worker gets its own port, incremented from the primary's `process.debugPort`.",
+              "textRaw": "`inspectPort` {number | Function} Sets inspector port of worker. This can be a number, or a function that takes no arguments and returns a number. By default each worker gets its own port, incremented from the primary's `process.debugPort`.",
               "name": "inspectPort",
-              "type": "number|Function",
+              "type": "number | Function",
               "desc": "Sets inspector port of worker. This can be a number, or a function that takes no arguments and returns a number. By default each worker gets its own port, incremented from the primary's `process.debugPort`."
             },
             {

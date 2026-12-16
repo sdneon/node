@@ -2,10 +2,14 @@
 
 <!-- YAML
 changes:
-  - version: v26.10.0
+  - version:
+    - v26.10.0
+    - v24.22.0
     pr-url: https://github.com/nodejs/node/pull/65759
     description: Hybrid KEM algorithms are now supported.
-  - version: v25.9.0
+  - version:
+     - v25.9.0
+     - v24.18.0
     pr-url: https://github.com/nodejs/node/pull/62183
     description: TurboSHAKE and KangarooTwelve algorithms
       are now supported.
@@ -120,15 +124,15 @@ WICG proposal:
 
 Algorithms:
 
-* `'AES-OCB'`[^openssl30]
+* `'AES-OCB'`[^noboringssl]
 * `'Argon2d'`[^openssl32]
 * `'Argon2i'`[^openssl32]
 * `'Argon2id'`[^openssl32]
 * `'ChaCha20-Poly1305'`
 * `'cSHAKE128'`
 * `'cSHAKE256'`
-* `'KMAC128'`[^openssl30]
-* `'KMAC256'`[^openssl30]
+* `'KMAC128'`[^noboringssl]
+* `'KMAC256'`[^noboringssl]
 * `'KT128'`
 * `'KT256'`
 * `'ML-DSA-44'`[^openssl35]
@@ -970,7 +974,9 @@ The algorithms currently supported include:
 <!-- YAML
 added: v15.0.0
 changes:
-  - version: v25.9.0
+  - version:
+     - v25.9.0
+     - v24.18.0
     pr-url: https://github.com/nodejs/node/pull/62183
     description: TurboSHAKE and KangarooTwelve algorithms
       are now supported.
@@ -990,7 +996,7 @@ Using the method identified by `algorithm`, this method attempts to
 generate a digest of `data`. If successful, the returned promise is resolved
 with an {ArrayBuffer} containing the computed digest.
 
-If `algorithm` is provided as a {string}, it must be one of:
+The supported algorithm names are:
 
 * `'cSHAKE128'`[^modern-algos]
 * `'cSHAKE256'`[^modern-algos]
@@ -1008,6 +1014,10 @@ If `algorithm` is provided as a {string}, it must be one of:
 
 If `algorithm` is provided as an {Object}, it must have a `name` property
 whose value is one of the above.
+
+For cSHAKE, TurboSHAKE, and KangarooTwelve algorithms, `algorithm` must be a
+{CShakeParams}, {TurboShakeParams}, or {KangarooTwelveParams} object,
+respectively, with the required `outputLength` property.
 
 ### `subtle.encapsulateBits(encapsulationAlgorithm, encapsulationKey)`
 
@@ -1097,10 +1107,14 @@ The algorithms currently supported include:
 <!-- YAML
 added: v15.0.0
 changes:
-  - version: v26.10.0
+  - version:
+    - v26.10.0
+    - v24.22.0
     pr-url: https://github.com/nodejs/node/pull/65759
     description: Hybrid KEM algorithms are now supported.
-  - version: v26.1.0
+  - version:
+    - v26.1.0
+    - v24.18.0
     pr-url: https://github.com/nodejs/node/pull/62706
     description: Added JWK format support for ML-KEM key types.
   - version: v24.8.0
@@ -1164,7 +1178,9 @@ Derives the public key from a given private key.
 <!-- YAML
 added: v15.0.0
 changes:
-  - version: v26.10.0
+  - version:
+    - v26.10.0
+    - v24.22.0
     pr-url: https://github.com/nodejs/node/pull/65759
     description: Hybrid KEM algorithms are now supported.
   - version: v24.8.0
@@ -1234,13 +1250,19 @@ The {CryptoKey} (secret key) generating algorithms supported include:
 <!-- YAML
 added: v15.0.0
 changes:
-  - version: v26.10.0
+  - version:
+    - v26.10.0
+    - v24.22.0
     pr-url: https://github.com/nodejs/node/pull/65759
     description: Hybrid KEM algorithms are now supported.
-  - version: v26.1.0
+  - version:
+    - v26.1.0
+    - v24.18.0
     pr-url: https://github.com/nodejs/node/pull/62706
     description: Added JWK format support for ML-KEM key types.
-  - version: v25.9.0
+  - version:
+     - v25.9.0
+     - v24.15.0
     pr-url: https://github.com/nodejs/node/pull/62218
     description: Importing ML-DSA and ML-KEM PKCS#8 keys
       without a seed is no longer supported.
@@ -1825,7 +1847,9 @@ the message.
 <!-- YAML
 added: v24.7.0
 changes:
-  - version: v25.9.0
+  - version:
+     - v25.9.0
+     - v24.15.0
     pr-url: https://github.com/nodejs/node/pull/61875
     description: Renamed `cShakeParams.length` to `cShakeParams.outputLength`.
 -->
@@ -1844,27 +1868,30 @@ added: v24.7.0
 #### `cShakeParams.outputLength`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.15.0
 -->
 
-* Type: {number} represents the requested output length in bits. Must be a
-  multiple of 8.
+* Type: {number} The required output length in bits. Must be a multiple of 8.
 
 #### `cShakeParams.functionName`
 
 <!-- YAML
 added: v24.7.0
 changes:
-  - version: v26.4.0
+  - version:
+     - v26.4.0
+     - v24.19.0
     pr-url: https://github.com/nodejs/node/pull/63988
     description: Named cSHAKE variants are now accepted.
 -->
 
 * Type: {ArrayBuffer|TypedArray|DataView|Buffer|undefined}
 
-The `functionName` member represents the NIST function-name byte string used to
-domain-separate functions built on top of cSHAKE. Non-empty values require
-OpenSSL 4.0 or later. Accepted values are:
+The optional `functionName` member represents the NIST function-name byte string
+used to domain-separate functions built on top of cSHAKE. It defaults to an empty
+byte string. Accepted values are:
 
 * empty or `undefined`
 * the ASCII byte sequence `'KMAC'`
@@ -1876,18 +1903,17 @@ OpenSSL 4.0 or later. Accepted values are:
 <!-- YAML
 added: v24.7.0
 changes:
-  - version: v26.4.0
+  - version:
+     - v26.4.0
+     - v24.19.0
     pr-url: https://github.com/nodejs/node/pull/63988
     description: Non-empty customization is now supported.
 -->
 
 * Type: {ArrayBuffer|TypedArray|DataView|Buffer|undefined}
 
-The `customization` member represents the customization data. Non-empty values
-require OpenSSL 4.0 or later. Accepted values are:
-
-* empty or `undefined`
-* up to 512 bytes of data without null bytes
+The optional `customization` member is a byte string of at most 512 bytes without
+null bytes. It defaults to an empty byte string.
 
 ### Class: `EcdhKeyDeriveParams`
 
@@ -2288,28 +2314,36 @@ added: v15.0.0
 ### Class: `KangarooTwelveParams`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.18.0
 -->
 
 #### `kangarooTwelveParams.customization`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.18.0
 changes:
-  - version: v26.6.0
+  - version:
+     - v26.6.0
+     - v24.20.0
     pr-url: https://github.com/nodejs/node/pull/64557
     description: Limit customization to 512 bytes.
 -->
 
 * Type: {ArrayBuffer|TypedArray|DataView|Buffer|undefined}
 
-The optional customization string for KangarooTwelve. It must not exceed 512
-bytes.
+The optional customization byte string for KangarooTwelve. It must not exceed
+512 bytes and defaults to an empty byte string.
 
 #### `kangarooTwelveParams.name`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.18.0
 -->
 
 * Type: {string} Must be `'KT128'`[^modern-algos] or `'KT256'`[^modern-algos].
@@ -2317,10 +2351,13 @@ added: v25.9.0
 #### `kangarooTwelveParams.outputLength`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.18.0
 -->
 
-* Type: {number} represents the requested output length in bits.
+* Type: {number} The required output length in bits. Must be a nonzero
+  multiple of 8.
 
 ### Class: `KmacImportParams`
 
@@ -2403,12 +2440,14 @@ added: v24.8.0
 <!-- YAML
 added: v24.8.0
 changes:
-  - version: v25.9.0
+  - version:
+     - v25.9.0
+     - v24.15.0
     pr-url: https://github.com/nodejs/node/pull/61875
     description: Renamed `kmacParams.length` to `kmacParams.outputLength`.
 -->
 
-#### `kmacParams.algorithm`
+#### `kmacParams.name`
 
 <!-- YAML
 added: v24.8.0
@@ -2419,11 +2458,12 @@ added: v24.8.0
 #### `kmacParams.outputLength`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.15.0
 -->
 
-* Type: {number} represents the requested output length in bits. Must be a
-  multiple of 8.
+* Type: {number} The required output length in bits. Must be a multiple of 8.
 
 #### `kmacParams.customization`
 
@@ -2433,7 +2473,7 @@ added: v24.8.0
 
 * Type: {ArrayBuffer|TypedArray|DataView|Buffer|undefined}
 
-The `customization` member represents the optional customization string.
+The optional customization byte string. It defaults to an empty byte string.
 
 ### Class: `Pbkdf2Params`
 
@@ -2695,13 +2735,17 @@ The length (in bytes) of the random salt to use.
 ### Class: `TurboShakeParams`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.18.0
 -->
 
 #### `turboShakeParams.domainSeparation`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.18.0
 -->
 
 * Type: {number|undefined}
@@ -2711,7 +2755,9 @@ The optional domain separation byte (0x01-0x7f). Defaults to `0x1f`.
 #### `turboShakeParams.name`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.18.0
 -->
 
 * Type: {string} Must be `'TurboSHAKE128'`[^modern-algos] or `'TurboSHAKE256'`[^modern-algos].
@@ -2719,16 +2765,19 @@ added: v25.9.0
 #### `turboShakeParams.outputLength`
 
 <!-- YAML
-added: v25.9.0
+added:
+ - v25.9.0
+ - v24.18.0
 -->
 
-* Type: {number} represents the requested output length in bits.
+* Type: {number} The required output length in bits. Must be a nonzero
+  multiple of 8.
 
 [^secure-curves]: See [Secure Curves in the Web Cryptography API][]
 
 [^modern-algos]: See [Modern Algorithms in the Web Cryptography API][]
 
-[^openssl30]: Requires OpenSSL >= 3.0
+[^noboringssl]: Not available when Node.js is built against BoringSSL
 
 [^openssl32]: Requires OpenSSL >= 3.2
 

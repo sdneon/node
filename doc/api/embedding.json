@@ -23,6 +23,19 @@
               "displayName": "Setting up a per-process state"
             },
             {
+              "textRaw": "Restricting access to environment variables",
+              "name": "restricting_access_to_environment_variables",
+              "type": "module",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.0.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>When the arguments passed to <code>node::InitializeOncePerProcess()</code> enable the\n<a href=\"permissions.html#permission-model\">Permission Model</a> without <code>--allow-env=*</code>, the process environment must not\ncontain any variable that <a href=\"cli.html#--allow-env\"><code>--allow-env</code></a> does not grant access to.\n<code>node::InitializeOncePerProcess()</code> fails otherwise. Unlike the <code>node</code>\nexecutable, embedders own the process environment, so Node.js does not remove\nthese variables itself.</p>\n<p><code>node::ScrubProcessEnvironment()</code> removes them. Because it modifies the process\nenvironment without any locking that native code calling <code>getenv()</code>\nparticipates in, it must be called before starting any thread that may read the\nenvironment, and before <code>node::InitializeOncePerProcess()</code>:</p>\n<pre><code class=\"language-cpp\">int main(int argc, char** argv) {\n  argv = uv_setup_args(argc, argv);\n  std::vector&#x3C;std::string> args(argv, argv + argc);\n\n  // Keep the variables the embedder itself reads, in addition to the ones\n  // Node.js reads (see node::GetRuntimeEnvironmentDefaults()).\n  node::ProcessEnvironmentScrubOptions scrub_options;\n  scrub_options.allow = {\"PORT\", \"APP_*\"};\n  if (node::ScrubProcessEnvironment(scrub_options).IsNothing()) {\n    return 1;\n  }\n\n  // args contains, for example, --permission --allow-env=PORT\n  std::unique_ptr&#x3C;node::InitializationResult> result =\n      node::InitializeOncePerProcess(args, {\n        node::ProcessInitializationFlags::kNoInitializeV8,\n        node::ProcessInitializationFlags::kNoInitializeNodeV8Platform\n      });\n  // ...\n}\n</code></pre>\n<p><code>process.permission.drop('env', name)</code> removes a variable from the process\nenvironment, so it throws when called from a <code>node::Environment</code> created\nwithout <code>node::EnvironmentFlags::kOwnsProcessState</code>.</p>",
+              "displayName": "Restricting access to environment variables"
+            },
+            {
               "textRaw": "Setting up a per-instance state",
               "name": "setting_up_a_per-instance_state",
               "type": "module",

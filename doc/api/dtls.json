@@ -28,8 +28,15 @@
           "textRaw": "DTLS vs TLS",
           "name": "dtls_vs_tls",
           "type": "module",
-          "desc": "<p>DTLS is designed for UDP transport and differs from TLS in several key ways:</p>\n<ul>\n<li>No stream guarantees: Messages may arrive out of order or be lost.\nDTLS preserves datagram semantics.</li>\n<li>One socket, many peers: A single UDP socket can serve multiple DTLS\nsessions. The <code>DTLSEndpoint</code> manages this multiplexing.</li>\n<li>Cookie exchange: DTLS servers use a stateless cookie mechanism\n(HelloVerifyRequest) to prevent denial-of-service amplification attacks.</li>\n<li>Retransmission: DTLS handles handshake retransmission internally since\nUDP does not guarantee delivery.</li>\n</ul>",
+          "desc": "<p>DTLS is designed for UDP transport and differs from TLS in several key ways:</p>\n<ul>\n<li>No stream guarantees: Messages may arrive out of order or be lost.\nDTLS preserves datagram semantics.</li>\n<li>One socket, many peers: A single UDP socket can serve multiple DTLS\nsessions. The <code>DTLSEndpoint</code> manages this multiplexing.</li>\n<li>Cookie exchange: DTLS servers validate a new peer's address with a cookie\n(HelloVerifyRequest in DTLS 1.2, HelloRetryRequest in DTLS 1.3) before\ncommitting to a handshake, to prevent denial-of-service amplification\nattacks.</li>\n<li>Retransmission: DTLS handles handshake retransmission internally since\nUDP does not guarantee delivery.</li>\n</ul>",
           "displayName": "DTLS vs TLS"
+        },
+        {
+          "textRaw": "Protocol versions",
+          "name": "protocol_versions",
+          "type": "module",
+          "desc": "<p>DTLS 1.2 (<a href=\"https://www.rfc-editor.org/rfc/rfc6347\">RFC 6347</a>) and DTLS 1.3 (<a href=\"https://www.rfc-editor.org/rfc/rfc9147\">RFC 9147</a>) are supported. DTLS 1.0 is\nnot: it is deprecated by <a href=\"https://www.rfc-editor.org/rfc/rfc8996\">RFC 8996</a> and has no AEAD cipher suites. Each side\noffers the range from <code>minVersion</code> to <code>maxVersion</code>, and the newest version both\nallow is negotiated; with none in common the handshake fails with a\n<code>protocol_version</code> alert. Both versions are enabled by default.</p>\n<pre><code class=\"language-mjs\">import { connect, listen } from 'node:dtls';\n\nconst endpoint = listen(onsession, { cert, key, port: 5684 });\n\nconst session = connect('192.0.2.1', 5684, { ca });\nconst { protocol } = await session.opened;   // 'DTLSv1.3'\n\n// A peer that only speaks DTLS 1.2 is still served; to offer only that:\nconst legacy = connect('192.0.2.2', 5684, { ca, maxVersion: 'DTLSv1.2' });\n</code></pre>\n<p>What changes under DTLS 1.3:</p>\n<ul>\n<li>A server validates the peer's address with a cookie in a\nHelloRetryRequest rather than a HelloVerifyRequest; see\n<a href=\"#denial-of-service\">Denial of service</a>.</li>\n<li>The server chooses the cipher suite from the first ClientHello, before the\npeer's address is validated, because the HelloRetryRequest commits to it.\nA client the server refuses at that point, for want of a common cipher\nsuite or because it offered a pre-shared key identity the server does not\nknow, is sent an alert, but no session is created for it. An exception\nthrown by the server's <code>psk</code> callback at that point is reported on\n<a href=\"#endpointonerror\"><code>endpoint.onerror</code></a>.</li>\n<li>The server issues resumption tickets after the handshake rather than during\nit, so <a href=\"#sessionsession\"><code>session.session</code></a> is <code>undefined</code> when <code>session.opened</code> settles.\nUse <a href=\"#sessiononsessionticket\"><code>session.onsessionticket</code></a>; see <a href=\"#session-resumption\">Session resumption</a>.</li>\n<li>A missing client certificate is refused with a <code>certificate_required</code>\nalert rather than <code>handshake_failure</code>. The server sends it after the client\nhas finished its side of the handshake, but a DTLS 1.3 client waits for the\nserver to acknowledge that flight, so its <code>session.opened</code> still rejects.</li>\n<li>A wrong pre-shared key is rejected at once with a <code>decrypt_error</code> alert,\nrather than stalling; see <a href=\"#pre-shared-keys\">Pre-shared keys</a>. There is no identity hint,\nand a client's <code>psk</code> callback is called while <code>dtls.connect()</code> builds the\nfirst ClientHello, so an error it throws is reported through\n<code>session.opened</code> alone.</li>\n<li><a href=\"#sessionsenddata\"><code>session.send()</code></a> accepts at most 16383 bytes, and\n<a href=\"#sessionexportkeyingmateriallength-label-context\"><code>session.exportKeyingMaterial()</code></a> at most 255 hash lengths.</li>\n<li>DTLS 1.3 has its own cipher suites, named like TLS 1.3's. As in <code>node:tls</code>,\nthe names in <code>ciphers</code> that begin <code>TLS_</code> configure them and the rest\nconfigure DTLS 1.2. A string without any <code>TLS_</code> names leaves the default\nDTLS 1.3 suites in place, so it does not restrict a DTLS 1.3 handshake. One\nwith only <code>TLS_</code> names raises <code>minVersion</code> to <code>'DTLSv1.3'</code>, since DTLS 1.2\nwould have nothing to negotiate, and throws if DTLS 1.3 is not enabled.</li>\n</ul>",
+          "displayName": "Protocol versions"
         },
         {
           "textRaw": "Server Name Indication",
@@ -42,34 +49,34 @@
           "textRaw": "Denial of service",
           "name": "denial_of_service",
           "type": "module",
-          "desc": "<p>Cookie exchange proves a peer can receive at its claimed address, but it does\nnot limit how many sessions that peer may then establish, and each session\nholds a TLS state machine, two buffers and a timer. <code>maxSessions</code> bounds the\ntotal; <code>maxSessionsPerHost</code> is what prevents one peer from taking all of it.\nA peer refused by either cap is answered with silence rather than an alert,\nbecause replying to an address that has not completed cookie exchange would\ncreate an amplification vector; a legitimate client retransmits and is\nadmitted once there is room. Refusals are counted by\n<a href=\"#endpointstatsserverrefusedcount\"><code>endpointStats.serverRefusedCount</code></a>.</p>\n<p>Deployments serving many clients behind a single NAT may need to raise\n<code>maxSessionsPerHost</code>.</p>",
+          "desc": "<p>A server does not commit to a handshake, or announce a session, until the peer\nhas returned a cookie from the address it claims to be sending from. With only\nDTLS 1.2 enabled this is stateless: nothing is kept for a peer until its\ncookie comes back. With DTLS 1.3 enabled the server keeps a small pending\nhandshake for each new peer while the exchange completes, because a DTLS 1.3\nClientHello often spans several datagrams and the second ClientHello cannot be\nverified without it. Pending handshakes are not visible to JavaScript and do\nnot count against <code>maxSessions</code>; at most 1024 are kept, the oldest giving way\nto a new one, and each expires after 10 seconds. Nothing is sent to a peer\nthat has not completed the exchange except replies to datagrams it sent, each\nsmaller than what it answers.</p>\n<p>Cookie exchange proves a peer can receive at its claimed address, but it does\nnot limit how many sessions that peer may then establish, and each session\nholds a TLS state machine, two buffers and a timer. <code>maxSessions</code> bounds the\ntotal; <code>maxSessionsPerHost</code> is what prevents one peer from taking all of it.\nA peer refused by either cap is answered with silence rather than an alert,\nbecause replying to an address that has not completed cookie exchange would\ncreate an amplification vector; a legitimate client retransmits and is\nadmitted once there is room. Refusals are counted by\n<a href=\"#endpointstatsserverrefusedcount\"><code>endpointStats.serverRefusedCount</code></a>.</p>\n<p>Deployments serving many clients behind a single NAT may need to raise\n<code>maxSessionsPerHost</code>.</p>",
           "displayName": "Denial of service"
         },
         {
           "textRaw": "Handshake timeout",
           "name": "handshake_timeout",
           "type": "module",
-          "desc": "<p>A handshake that never finishes is abandoned after <code>handshakeTimeout</code>\nmilliseconds, and its session error is <code>DTLS handshake timeout</code>.</p>\n<p>OpenSSL already gives up on its own, but only after twelve retransmits on a\ndoubling backoff capped at 60 seconds -- around eight minutes in total. Until\nthen the session holds its place against <code>maxSessions</code> (see\n<a href=\"#denial-of-service\">Denial of service</a>),\nso handshakes that are started and abandoned can occupy an endpoint for the\ncost of starting them. That needs no spoofing: the peer completes the cookie\nexchange and then simply stops.</p>\n<p>The two limits coexist and whichever comes first ends the handshake. The\nretransmit schedule itself is untouched, deliberately -- compressing it to\nforce earlier failure would cause spurious retransmissions on exactly the\nlossy links DTLS is meant for.</p>\n<p>The timeout covers resumed and PSK handshakes as well, and stops applying once\nthe handshake completes; it is not an idle timeout.</p>\n<p>A handshake can stall without either peer being at fault or aware.\nDTLS discards records it cannot authenticate rather than answering them\n(RFC 6347 section 4.1.2.1), so a mismatched pre-shared key or a cipher list\nwith nothing in common produces silence rather than an alert. This timeout is\nwhat ends those.</p>",
+          "desc": "<p>A handshake that never finishes is abandoned after <code>handshakeTimeout</code>\nmilliseconds, and its session error is <code>DTLS handshake timeout</code>.</p>\n<p>OpenSSL already gives up on its own, but only after twelve retransmits on a\ndoubling backoff capped at 60 seconds -- around eight minutes in total. Until\nthen the session holds its place against <code>maxSessions</code> (see\n<a href=\"#denial-of-service\">Denial of service</a>),\nso handshakes that are started and abandoned can occupy an endpoint for the\ncost of starting them. That needs no spoofing: the peer completes the cookie\nexchange and then simply stops.</p>\n<p>The two limits coexist and whichever comes first ends the handshake. The\nretransmit schedule itself is untouched, deliberately -- compressing it to\nforce earlier failure would cause spurious retransmissions on exactly the\nlossy links DTLS is meant for.</p>\n<p>The timeout covers resumed and PSK handshakes as well, and stops applying once\nthe handshake completes; it is not an idle timeout.</p>\n<p>A handshake can stall without either peer being at fault or aware.\nDTLS discards records it cannot authenticate rather than answering them\n(RFC 6347 section 4.1.2.1), so under DTLS 1.2 a mismatched pre-shared key or a\ncipher list with nothing in common produces silence rather than an alert. This\ntimeout is what ends those.</p>",
           "displayName": "Handshake timeout"
         },
         {
           "textRaw": "Pre-shared keys",
           "name": "pre-shared_keys",
           "type": "module",
-          "desc": "<p>DTLS can authenticate with a key both peers already hold instead of a\ncertificate (RFC 4279). This is how it is usually deployed to constrained\ndevices, which frequently have no certificate at all.</p>\n<p>A server gives the identities it accepts; a client gives the one it is. No\ncertificate is needed on either side:</p>\n<pre><code class=\"language-mjs\">import { connect, listen } from 'node:dtls';\n\nconst endpoint = listen(onsession, {\n  port: 5684,\n  psk: { 'device-42': deviceKey },\n});\n\nconst client = connect('192.0.2.1', 5684, {\n  psk: { identity: 'device-42', key: deviceKey },\n});\n</code></pre>\n<p>Either side may pass a function instead, for keys that are looked up or\nderived rather than known up front. A server's is called with the identity the\nclient offered and returns the key, or nothing to refuse it. A client's is\ncalled with the server's identity hint, if it sent one, and returns\n<code>{ identity, key }</code>:</p>\n<pre><code class=\"language-mjs\">listen(onsession, {\n  port: 5684,\n  psk: (identity) => deriveKey(masterSecret, identity),\n});\n</code></pre>\n<p>The callback runs during the handshake and must return synchronously, so it\ncannot consult a database. Where both are given, the map is checked first and\nthe callback is only reached when the map has no answer -- a configuration\nusing only the map never runs JavaScript inside the handshake.</p>\n<p>An exception thrown by the callback fails that handshake and is reported to\nthe session's error handler. It does not reach the process as an uncaught\nexception.</p>",
+          "desc": "<p>DTLS can authenticate with a key both peers already hold instead of a\ncertificate (RFC 4279). This is how it is usually deployed to constrained\ndevices, which frequently have no certificate at all.</p>\n<p>A server gives the identities it accepts; a client gives the one it is. No\ncertificate is needed on either side:</p>\n<pre><code class=\"language-mjs\">import { connect, listen } from 'node:dtls';\n\nconst endpoint = listen(onsession, {\n  port: 5684,\n  psk: { 'device-42': deviceKey },\n});\n\nconst client = connect('192.0.2.1', 5684, {\n  psk: { identity: 'device-42', key: deviceKey },\n});\n</code></pre>\n<p>Either side may pass a function instead, for keys that are looked up or\nderived rather than known up front. A server's is called with the identity the\nclient offered and returns the key, or nothing to refuse it. A client's is\ncalled with the server's identity hint, if it sent one, and returns\n<code>{ identity, key }</code>. A DTLS 1.3 client offers its key in its first message,\nbefore the server has said anything, so there the callback is called without\na hint, once for each ClientHello it sends:</p>\n<pre><code class=\"language-mjs\">listen(onsession, {\n  port: 5684,\n  psk: (identity) => deriveKey(masterSecret, identity),\n});\n</code></pre>\n<p>The callback runs during the handshake and must return synchronously, so it\ncannot consult a database. Under DTLS 1.3 a server's callback is called for\neach ClientHello, so usually twice per handshake, and the first call comes\nbefore the client has completed the cookie exchange. It has to give the same\nanswer both times. Where both are given, the map is checked first and\nthe callback is only reached when the map has no answer -- a configuration\nusing only the map never runs JavaScript inside the handshake.</p>\n<p>An exception thrown by the callback fails that handshake and is reported to\nthe session's error handler. It does not reach the process as an uncaught\nexception.</p>",
           "modules": [
             {
               "textRaw": "Cipher suites",
               "name": "cipher_suites",
               "type": "module",
-              "desc": "<p>The default cipher list excludes PSK, so giving <code>psk</code> without <code>ciphers</code>\nenables the PSK suites. Supplying <code>ciphers</code> disables that and uses exactly\nwhat was asked for.</p>\n<p>A server keeps the certificate suites as well, since it may serve both kinds\nof client on one port. A client does not: a client that configured a\npre-shared key and no CA wants the key, and leaving the certificate suites\nenabled would let a server choose one, failing the handshake while verifying a\ncertificate the caller never meant to rely on.</p>\n<p>Forward-secret PSK key exchanges are preferred over plain PSK of the same\nstrength. Plain PSK derives its keys from the shared secret alone, so anyone\nwho later learns that key can decrypt traffic they recorded earlier. <code>RSA-PSK</code>\nis excluded: it needs a certificate and adds no forward secrecy.</p>\n<p>CoAP requires <code>TLS_PSK_WITH_AES_128_CCM_8</code> (RFC 7252), whose 64-bit\nauthentication tag OpenSSL rejects at security level 1 and above. Node.js\ndefault is above it, so that suite has to be asked for explicitly and with the\nsecurity level lowered:</p>\n<pre><code class=\"language-mjs\">listen(onsession, { port: 5684, psk, ciphers: 'PSK-AES128-CCM8@SECLEVEL=0' });\n</code></pre>",
+              "desc": "<p>The default DTLS 1.2 cipher list excludes PSK, so giving <code>psk</code> without <code>ciphers</code>\nenables the PSK suites. DTLS 1.3 needs no special suites for PSK, but a key\nsupplied by a callback or a map can only be used with a SHA-256 suite, so a\nclient given <code>psk</code> without <code>ciphers</code> offers only <code>TLS_AES_128_GCM_SHA256</code> and\n<code>TLS_CHACHA20_POLY1305_SHA256</code>. Supplying <code>ciphers</code> disables both and uses\nexactly what was asked for.</p>\n<p>A server that also has a certificate takes the client's order of DTLS 1.3\nsuites. A client from another implementation that prefers a SHA-384 suite is\ntherefore offered one in the HelloRetryRequest, and fails, since its key cannot\nbe used with it; such a client has to put the SHA-256 suites first.</p>\n<p>A server keeps the certificate suites as well, since it may serve both kinds\nof client on one port. A client does not: a client that configured a\npre-shared key and no CA wants the key, and leaving the certificate suites\nenabled would let a server choose one, failing the handshake while verifying a\ncertificate the caller never meant to rely on.</p>\n<p>Forward-secret PSK key exchanges are preferred over plain PSK of the same\nstrength. Plain PSK derives its keys from the shared secret alone, so anyone\nwho later learns that key can decrypt traffic they recorded earlier. <code>RSA-PSK</code>\nis excluded: it needs a certificate and adds no forward secrecy.</p>\n<p>CoAP requires <code>TLS_PSK_WITH_AES_128_CCM_8</code> (RFC 7252), whose 64-bit\nauthentication tag OpenSSL rejects at security level 1 and above. Node.js\ndefault is above it, so that suite has to be asked for explicitly and with the\nsecurity level lowered:</p>\n<pre><code class=\"language-mjs\">listen(onsession, { port: 5684, psk, ciphers: 'PSK-AES128-CCM8@SECLEVEL=0' });\n</code></pre>",
               "displayName": "Cipher suites"
             },
             {
               "textRaw": "Failure modes",
               "name": "failure_modes",
               "type": "module",
-              "desc": "<p>A wrong key does not produce an error. The identity only names the key, so the\nhandshake proceeds and the two sides derive different secrets; the first\nrecord that fails authentication is then discarded rather than answered, since\nDTLS discards invalid records instead of replying to them (RFC 6347 section\n4.1.2.1). Neither peer is told anything and both retransmit.</p>\n<p>A cipher list with nothing in common behaves the same way, which is what makes\nthe <code>CCM8</code> case above present as a stall rather than a rejection. Both are\nended by <a href=\"#handshake-timeout\"><code>handshakeTimeout</code></a>, after 60 seconds by default.</p>\n<p>An identity the server does not recognise is refused outright, and the client\nsees the handshake fail.</p>",
+              "desc": "<p>Under DTLS 1.3 a wrong key fails the handshake straight away with a\n<code>decrypt_error</code> alert, because the client proves it holds the key in its\nClientHello. What follows describes DTLS 1.2.</p>\n<p>A wrong key does not produce an error. The identity only names the key, so the\nhandshake proceeds and the two sides derive different secrets; the first\nrecord that fails authentication is then discarded rather than answered, since\nDTLS discards invalid records instead of replying to them (RFC 6347 section\n4.1.2.1). Neither peer is told anything and both retransmit.</p>\n<p>A cipher list with nothing in common behaves the same way, which is what makes\nthe <code>CCM8</code> case above present as a stall rather than a rejection. Both are\nended by <a href=\"#handshake-timeout\"><code>handshakeTimeout</code></a>, after 60 seconds by default.</p>\n<p>An identity the server does not recognise is refused outright, and the client\nsees the handshake fail.</p>",
               "displayName": "Failure modes"
             }
           ],
@@ -79,7 +86,7 @@
           "textRaw": "Session resumption",
           "name": "session_resumption",
           "type": "module",
-          "desc": "<p>A resumed handshake skips the server's certificate, which matters more here\nthan it does over TCP: the <code>Certificate</code> flight is fragmented across several\ndatagrams, and losing any one of them costs a retransmission timeout. Measured\non loopback, a full handshake has the server send 1850 bytes in 4 packets\nagainst 280 bytes in 3 for a resumed one.</p>\n<p>A client reads <a href=\"#sessionsession\"><code>session.session</code></a> once the session is open and passes it to\na later <a href=\"#dtlsconnecthost-port-options\"><code>dtls.connect()</code></a>:</p>\n<pre><code class=\"language-mjs\">import { connect } from 'node:dtls';\n\nconst first = connect('192.0.2.1', 5684, { ca, servername: 'device.example' });\nawait first.opened;\nconst ticket = first.session;        // Buffer.\nawait first.close();\n\nconst second = connect('192.0.2.1', 5684, {\n  ca,\n  servername: 'device.example',\n  session: ticket,\n});\nawait second.opened;\nconsole.log(second.reused);          // True.\n</code></pre>\n<p>A session that the server will not accept -- expired, or issued by a different\nendpoint -- is not an error. The handshake simply proceeds in full, and\n<a href=\"#sessionreused\"><code>session.reused</code></a> is <code>false</code>.</p>\n<p>The cookie exchange still happens for a resumed handshake, so resumption is not\na way around the address validation described under <a href=\"#denial-of-service\">Denial of service</a>.</p>",
+          "desc": "<p>A resumed handshake skips the server's certificate, which matters more here\nthan it does over TCP: the <code>Certificate</code> flight is fragmented across several\ndatagrams, and losing any one of them costs a retransmission timeout. Measured\non loopback, a full handshake has the server send 1850 bytes in 4 packets\nagainst 280 bytes in 3 for a resumed one.</p>\n<p>A client reads <a href=\"#sessionsession\"><code>session.session</code></a> once the session is open and passes it to\na later <a href=\"#dtlsconnecthost-port-options\"><code>dtls.connect()</code></a>:</p>\n<pre><code class=\"language-mjs\">import { connect } from 'node:dtls';\n\nconst first = connect('192.0.2.1', 5684, { ca, servername: 'device.example' });\nawait first.opened;\nconst ticket = first.session;        // Buffer.\nawait first.close();\n\nconst second = connect('192.0.2.1', 5684, {\n  ca,\n  servername: 'device.example',\n  session: ticket,\n});\nawait second.opened;\nconsole.log(second.reused);          // True.\n</code></pre>\n<p>Under DTLS 1.3 the server sends its tickets once the handshake has completed,\nso there is nothing to resume with when <code>opened</code> settles. Set\n<a href=\"#sessiononsessionticket\"><code>session.onsessionticket</code></a>, which is called with each ticket as it arrives\nunder either version:</p>\n<pre><code class=\"language-mjs\">const first = connect('192.0.2.1', 5684, {\n  ca, servername: 'device.example', maxVersion: 'DTLSv1.3',\n});\nfirst.onsessionticket = (ticket) => saveForLater(ticket);\nawait first.opened;\n</code></pre>\n<p>A session that the server will not accept -- expired, or issued by a different\nendpoint -- is not an error. The handshake simply proceeds in full, and\n<a href=\"#sessionreused\"><code>session.reused</code></a> is <code>false</code>.</p>\n<p>The cookie exchange still happens for a resumed handshake, so resumption is not\na way around the address validation described under <a href=\"#denial-of-service\">Denial of service</a>.</p>",
           "modules": [
             {
               "textRaw": "Binding to the authenticated host",
@@ -129,7 +136,13 @@
             "added": [
               "v26.9.0"
             ],
-            "changes": []
+            "changes": [
+              {
+                "version": "v27.0.0-alpha.0.3.0",
+                "pr-url": "https://github.com/nodejs/node/pull/67837",
+                "description": "Added DTLS 1.3, enabled by default, and the `minVersion` and `maxVersion` options."
+              }
+            ]
           },
           "signatures": [
             {
@@ -154,15 +167,15 @@
                   "type": "Object",
                   "options": [
                     {
-                      "textRaw": "`cert` {string|Buffer} Server certificate in PEM format. **Required.**",
+                      "textRaw": "`cert` {string | Buffer} Server certificate in PEM format. **Required.**",
                       "name": "cert",
-                      "type": "string|Buffer",
+                      "type": "string | Buffer",
                       "desc": "Server certificate in PEM format. **Required.**"
                     },
                     {
-                      "textRaw": "`key` {string|Buffer} Server private key in PEM format. **Required.**",
+                      "textRaw": "`key` {string | Buffer} Server private key in PEM format. **Required.**",
                       "name": "key",
-                      "type": "string|Buffer",
+                      "type": "string | Buffer",
                       "desc": "Server private key in PEM format. **Required.**"
                     },
                     {
@@ -172,9 +185,9 @@
                       "desc": "A context from `dtls.createSecureContext()` to use instead of building one from the credential options below. Must have been created with `isServer: true`. Cannot be combined with any option the context already carries."
                     },
                     {
-                      "textRaw": "`sni` {Object|Function} Server Name Indication. A map of host names to the identity to serve them with, or a function returning one. Cannot be combined with `secureContext`; set it on the context instead. See Server Name Indication.",
+                      "textRaw": "`sni` {Object | Function} Server Name Indication. A map of host names to the identity to serve them with, or a function returning one. Cannot be combined with `secureContext`; set it on the context instead. See Server Name Indication.",
                       "name": "sni",
-                      "type": "Object|Function",
+                      "type": "Object | Function",
                       "desc": "Server Name Indication. A map of host names to the identity to serve them with, or a function returning one. Cannot be combined with `secureContext`; set it on the context instead. See Server Name Indication."
                     },
                     {
@@ -197,22 +210,36 @@
                       "desc": "Address to bind to."
                     },
                     {
-                      "textRaw": "`ca` {string|Buffer|string}[] | {Buffer}[] CA certificates in PEM format.",
+                      "textRaw": "`ca` {string | Buffer | string[] | Buffer[]} CA certificates in PEM format.",
                       "name": "ca",
-                      "type": "string|Buffer|string",
-                      "desc": "[] | {Buffer}[] CA certificates in PEM format."
+                      "type": "string | Buffer | string[] | Buffer[]",
+                      "desc": "CA certificates in PEM format."
                     },
                     {
-                      "textRaw": "`ciphers` {string} OpenSSL cipher list string.",
+                      "textRaw": "`ciphers` {string} OpenSSL cipher list string. Names beginning `TLS_` select DTLS 1.3 cipher suites; the rest select DTLS 1.2 cipher suites. See Protocol versions.",
                       "name": "ciphers",
                       "type": "string",
-                      "desc": "OpenSSL cipher list string."
+                      "desc": "OpenSSL cipher list string. Names beginning `TLS_` select DTLS 1.3 cipher suites; the rest select DTLS 1.2 cipher suites. See Protocol versions."
                     },
                     {
-                      "textRaw": "`alpn` {string}[] | {Buffer} ALPN protocol names. Each name must be between 1 and 255 bytes. A `Buffer` must already be in ALPN wire format: one length byte followed by that many bytes, repeated.",
-                      "name": "alpn",
+                      "textRaw": "`minVersion` {string} The oldest protocol version to accept, `'DTLSv1.2'` or `'DTLSv1.3'`. **Default:** `'DTLSv1.2'`. See Protocol versions.",
+                      "name": "minVersion",
                       "type": "string",
-                      "desc": "[] | {Buffer} ALPN protocol names. Each name must be between 1 and 255 bytes. A `Buffer` must already be in ALPN wire format: one length byte followed by that many bytes, repeated."
+                      "default": "`'DTLSv1.2'`. See Protocol versions",
+                      "desc": "The oldest protocol version to accept, `'DTLSv1.2'` or `'DTLSv1.3'`."
+                    },
+                    {
+                      "textRaw": "`maxVersion` {string} The newest protocol version to offer, `'DTLSv1.2'` or `'DTLSv1.3'`. **Default:** `'DTLSv1.3'`.",
+                      "name": "maxVersion",
+                      "type": "string",
+                      "default": "`'DTLSv1.3'`",
+                      "desc": "The newest protocol version to offer, `'DTLSv1.2'` or `'DTLSv1.3'`."
+                    },
+                    {
+                      "textRaw": "`alpn` {string[] | Buffer} ALPN protocol names. Each name must be between 1 and 255 bytes. A `Buffer` must already be in ALPN wire format: one length byte followed by that many bytes, repeated.",
+                      "name": "alpn",
+                      "type": "string[] | Buffer",
+                      "desc": "ALPN protocol names. Each name must be between 1 and 255 bytes. A `Buffer` must already be in ALPN wire format: one length byte followed by that many bytes, repeated."
                     },
                     {
                       "textRaw": "`srtp` {string} Colon-separated SRTP protection profile names (e.g., `'SRTP_AES128_CM_SHA1_80:SRTP_AEAD_AES_128_GCM'`).",
@@ -324,7 +351,13 @@
             "added": [
               "v26.9.0"
             ],
-            "changes": []
+            "changes": [
+              {
+                "version": "v27.0.0-alpha.0.3.0",
+                "pr-url": "https://github.com/nodejs/node/pull/67837",
+                "description": "Added DTLS 1.3, enabled by default, and the `minVersion` and `maxVersion` options."
+              }
+            ]
           },
           "signatures": [
             {
@@ -347,21 +380,21 @@
                   "type": "Object",
                   "options": [
                     {
-                      "textRaw": "`ca` {string|Buffer|string}[] | {Buffer}[] CA certificates in PEM format.",
+                      "textRaw": "`ca` {string | Buffer | string[] | Buffer[]} CA certificates in PEM format.",
                       "name": "ca",
-                      "type": "string|Buffer|string",
-                      "desc": "[] | {Buffer}[] CA certificates in PEM format."
+                      "type": "string | Buffer | string[] | Buffer[]",
+                      "desc": "CA certificates in PEM format."
                     },
                     {
-                      "textRaw": "`cert` {string|Buffer} Client certificate in PEM format.",
+                      "textRaw": "`cert` {string | Buffer} Client certificate in PEM format.",
                       "name": "cert",
-                      "type": "string|Buffer",
+                      "type": "string | Buffer",
                       "desc": "Client certificate in PEM format."
                     },
                     {
-                      "textRaw": "`key` {string|Buffer} Client private key in PEM format.",
+                      "textRaw": "`key` {string | Buffer} Client private key in PEM format.",
                       "name": "key",
-                      "type": "string|Buffer",
+                      "type": "string | Buffer",
                       "desc": "Client private key in PEM format."
                     },
                     {
@@ -371,9 +404,9 @@
                       "desc": "A context from `dtls.createSecureContext()` to use instead of building one from the credential options below. Must **not** have been created with `isServer: true`. Cannot be combined with any option the context already carries."
                     },
                     {
-                      "textRaw": "`psk` {Object|Function} A pre-shared key as `{ identity, key }`, or a function returning one. See Pre-shared keys.",
+                      "textRaw": "`psk` {Object | Function} A pre-shared key as `{ identity, key }`, or a function returning one. See Pre-shared keys.",
                       "name": "psk",
-                      "type": "Object|Function",
+                      "type": "Object | Function",
                       "desc": "A pre-shared key as `{ identity, key }`, or a function returning one. See Pre-shared keys."
                     },
                     {
@@ -417,16 +450,30 @@
                       "desc": "Local bind port."
                     },
                     {
-                      "textRaw": "`alpn` {string}[] | {Buffer} ALPN protocol names. Each name must be between 1 and 255 bytes. A `Buffer` must already be in ALPN wire format: one length byte followed by that many bytes, repeated.",
+                      "textRaw": "`alpn` {string[] | Buffer} ALPN protocol names. Each name must be between 1 and 255 bytes. A `Buffer` must already be in ALPN wire format: one length byte followed by that many bytes, repeated.",
                       "name": "alpn",
-                      "type": "string",
-                      "desc": "[] | {Buffer} ALPN protocol names. Each name must be between 1 and 255 bytes. A `Buffer` must already be in ALPN wire format: one length byte followed by that many bytes, repeated."
+                      "type": "string[] | Buffer",
+                      "desc": "ALPN protocol names. Each name must be between 1 and 255 bytes. A `Buffer` must already be in ALPN wire format: one length byte followed by that many bytes, repeated."
                     },
                     {
                       "textRaw": "`srtp` {string} SRTP protection profile names.",
                       "name": "srtp",
                       "type": "string",
                       "desc": "SRTP protection profile names."
+                    },
+                    {
+                      "textRaw": "`minVersion` {string} The oldest protocol version to accept, `'DTLSv1.2'` or `'DTLSv1.3'`. **Default:** `'DTLSv1.2'`. See Protocol versions.",
+                      "name": "minVersion",
+                      "type": "string",
+                      "default": "`'DTLSv1.2'`. See Protocol versions",
+                      "desc": "The oldest protocol version to accept, `'DTLSv1.2'` or `'DTLSv1.3'`."
+                    },
+                    {
+                      "textRaw": "`maxVersion` {string} The newest protocol version to offer, `'DTLSv1.2'` or `'DTLSv1.3'`. **Default:** `'DTLSv1.3'`.",
+                      "name": "maxVersion",
+                      "type": "string",
+                      "default": "`'DTLSv1.3'`",
+                      "desc": "The newest protocol version to offer, `'DTLSv1.2'` or `'DTLSv1.3'`."
                     },
                     {
                       "textRaw": "`mtu` {number} Maximum size in bytes of a DTLS datagram. **Default:** `1200`.",
@@ -463,7 +510,13 @@
             "added": [
               "v26.10.0"
             ],
-            "changes": []
+            "changes": [
+              {
+                "version": "v27.0.0-alpha.0.3.0",
+                "pr-url": "https://github.com/nodejs/node/pull/67837",
+                "description": "Added DTLS 1.3, enabled by default, and the `minVersion` and `maxVersion` options."
+              }
+            ]
           },
           "signatures": [
             {
@@ -474,28 +527,28 @@
                   "type": "Object",
                   "options": [
                     {
-                      "textRaw": "`alpn` {string}[] ALPN protocols.",
+                      "textRaw": "`alpn` {string[]} ALPN protocols.",
                       "name": "alpn",
-                      "type": "string",
-                      "desc": "[] ALPN protocols."
+                      "type": "string[]",
+                      "desc": "ALPN protocols."
                     },
                     {
-                      "textRaw": "`ca` {string|Buffer|Array} CA certificates in PEM format. When omitted, the bundled default certificate authorities are used.",
+                      "textRaw": "`ca` {string | Buffer | Array} CA certificates in PEM format. When omitted, the bundled default certificate authorities are used.",
                       "name": "ca",
-                      "type": "string|Buffer|Array",
+                      "type": "string | Buffer | Array",
                       "desc": "CA certificates in PEM format. When omitted, the bundled default certificate authorities are used."
                     },
                     {
-                      "textRaw": "`cert` {string|Buffer} Certificate in PEM format.",
+                      "textRaw": "`cert` {string | Buffer} Certificate in PEM format.",
                       "name": "cert",
-                      "type": "string|Buffer",
+                      "type": "string | Buffer",
                       "desc": "Certificate in PEM format."
                     },
                     {
-                      "textRaw": "`ciphers` {string} OpenSSL cipher suite list.",
+                      "textRaw": "`ciphers` {string} OpenSSL cipher list string. Names beginning `TLS_` select DTLS 1.3 cipher suites; the rest select DTLS 1.2 cipher suites. See Protocol versions.",
                       "name": "ciphers",
                       "type": "string",
-                      "desc": "OpenSSL cipher suite list."
+                      "desc": "OpenSSL cipher list string. Names beginning `TLS_` select DTLS 1.3 cipher suites; the rest select DTLS 1.2 cipher suites. See Protocol versions."
                     },
                     {
                       "textRaw": "`ecdhCurve` {string} Named curve or curve list for ECDH.",
@@ -511,10 +564,22 @@
                       "desc": "Build a context for a server."
                     },
                     {
-                      "textRaw": "`key` {string|Buffer} Private key in PEM format.",
+                      "textRaw": "`key` {string | Buffer} Private key in PEM format.",
                       "name": "key",
-                      "type": "string|Buffer",
+                      "type": "string | Buffer",
                       "desc": "Private key in PEM format."
+                    },
+                    {
+                      "textRaw": "`maxVersion` {string} Newest protocol version to offer. See Protocol versions.",
+                      "name": "maxVersion",
+                      "type": "string",
+                      "desc": "Newest protocol version to offer. See Protocol versions."
+                    },
+                    {
+                      "textRaw": "`minVersion` {string} Oldest protocol version to accept. See Protocol versions.",
+                      "name": "minVersion",
+                      "type": "string",
+                      "desc": "Oldest protocol version to accept. See Protocol versions."
                     },
                     {
                       "textRaw": "`passphrase` {string} Passphrase for `key`, if it is encrypted.",
@@ -541,22 +606,22 @@
                       "desc": "Session id context. Servers only."
                     },
                     {
-                      "textRaw": "`sni` {Object|Function} Server Name Indication. Servers only. See Server Name Indication.",
+                      "textRaw": "`sni` {Object | Function} Server Name Indication. Servers only. See Server Name Indication.",
                       "name": "sni",
-                      "type": "Object|Function",
+                      "type": "Object | Function",
                       "desc": "Server Name Indication. Servers only. See Server Name Indication."
                     },
                     {
-                      "textRaw": "`psk` {Object|Function} Pre-shared keys. See Pre-shared keys.",
+                      "textRaw": "`psk` {Object | Function} Pre-shared keys. See Pre-shared keys.",
                       "name": "psk",
-                      "type": "Object|Function",
+                      "type": "Object | Function",
                       "desc": "Pre-shared keys. See Pre-shared keys."
                     },
                     {
-                      "textRaw": "`pskIdentityHint` {string} Identity hint to advertise, naming which key a client should pick. Requires `psk`. Servers only.",
+                      "textRaw": "`pskIdentityHint` {string} Identity hint to advertise, naming which key a client should pick. Requires `psk`. Servers only. DTLS 1.3 has no identity hint, so it is only sent in a DTLS 1.2 handshake.",
                       "name": "pskIdentityHint",
                       "type": "string",
-                      "desc": "Identity hint to advertise, naming which key a client should pick. Requires `psk`. Servers only."
+                      "desc": "Identity hint to advertise, naming which key a client should pick. Requires `psk`. Servers only. DTLS 1.3 has no identity hint, so it is only sent in a DTLS 1.2 handshake."
                     },
                     {
                       "textRaw": "`srtp` {string} SRTP profile list.",
@@ -653,6 +718,25 @@
               "name": "closed",
               "type": "Promise",
               "desc": "Resolves when the endpoint has fully closed."
+            },
+            {
+              "textRaw": "{Function}",
+              "name": "onerror",
+              "type": "Function",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.3.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>Set to receive errors that belong to the endpoint rather than to any one\nsession. Neither closes the endpoint. They are:</p>\n<ul>\n<li>A failure reported by the UDP socket while receiving.</li>\n<li>An exception thrown by the server's <code>psk</code> callback for a DTLS 1.3 client\nwhose address has not yet been validated. The callback is first asked\nabout the client's opening ClientHello, before there is a session to\nreport to, so the exception is passed here, as thrown, and the client is\nrefused. A peer that has not proven its address can cause this once for\neach ClientHello it sends, so the handler should be cheap.</li>\n</ul>\n<p>Without a handler these errors are discarded.</p>",
+              "options": [
+                {
+                  "textRaw": "`error` {Error}",
+                  "name": "error",
+                  "type": "Error"
+                }
+              ]
             }
           ],
           "methods": [
@@ -881,10 +965,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`data` {string|Buffer|TypedArray|DataView} The data to send. At most 16384 bytes. A view sends the bytes it covers, so an offset or a subarray is sent as given rather than as the whole buffer behind it.",
+                      "textRaw": "`data` {string | Buffer | TypedArray | DataView} The data to send. At most 16384 bytes, or 16383 under DTLS 1.3. A view sends the bytes it covers, so an offset or a subarray is sent as given rather than as the whole buffer behind it.",
                       "name": "data",
-                      "type": "string|Buffer|TypedArray|DataView",
-                      "desc": "The data to send. At most 16384 bytes. A view sends the bytes it covers, so an offset or a subarray is sent as given rather than as the whole buffer behind it."
+                      "type": "string | Buffer | TypedArray | DataView",
+                      "desc": "The data to send. At most 16384 bytes, or 16383 under DTLS 1.3. A view sends the bytes it covers, so an offset or a subarray is sent as given rather than as the whole buffer behind it."
                     }
                   ],
                   "return": {
@@ -895,7 +979,7 @@
                   }
                 }
               ],
-              "desc": "<p>Send application data to the peer. The data is encrypted by DTLS before\nbeing sent over UDP. Can only be called after the handshake completes\n(<code>session.opened</code> has resolved).</p>\n<p>DTLS carries application data in a single record per datagram and does not\nfragment it, so <code>data</code> must fit in one record. Sending more throws\n<code>ERR_OUT_OF_RANGE</code>. This limit is independent of the <code>mtu</code> option: a record\nlarger than the path MTU is still sent, and is fragmented by IP.</p>\n<p>Throws <code>ERR_INVALID_STATE</code> if the handshake has not completed, or if the\nsession is closed or destroyed.</p>\n<p>A successful return means the data was handed to the DTLS layer and written\nto the socket, not that the peer received it. DTLS runs over UDP, so\napplication data may still be lost in transit.</p>"
+              "desc": "<p>Send application data to the peer. The data is encrypted by DTLS before\nbeing sent over UDP. Can only be called after the handshake completes\n(<code>session.opened</code> has resolved).</p>\n<p>DTLS carries application data in a single record per datagram and does not\nfragment it, so <code>data</code> must fit in one record. Sending more throws\n<code>ERR_OUT_OF_RANGE</code>. This limit is independent of the <code>mtu</code> option: a record\nlarger than the path MTU is still sent, and is fragmented by IP. The DTLS 1.3\nlimit is a byte lower than the protocol allows because OpenSSL misjudges the\nsize of a full-length DTLS 1.3 record on receipt and ends the association\nwith a <code>record_overflow</code> alert.</p>\n<p>Throws <code>ERR_INVALID_STATE</code> if the handshake has not completed, or if the\nsession is closed or destroyed.</p>\n<p>A successful return means the data was handed to the DTLS layer and written\nto the socket, not that the peer received it. DTLS runs over UDP, so\napplication data may still be lost in transit.</p>"
             },
             {
               "textRaw": "`session.close()`",
@@ -964,7 +1048,7 @@
                   }
                 }
               ],
-              "desc": "<p>Exports keying material from the DTLS session, as defined in\n<a href=\"https://www.rfc-editor.org/rfc/rfc5705\">RFC 5705</a>. This is commonly used with DTLS-SRTP to derive\nencryption keys for media streams.</p>\n<p>Throws <code>ERR_OUT_OF_RANGE</code> if <code>length</code> is outside the accepted range. The upper\nbound is not imposed by <a href=\"https://www.rfc-editor.org/rfc/rfc5705\">RFC 5705</a>; it exists so that a caller cannot request\nan arbitrarily large allocation, and is far above what any defined exporter\nneeds (DTLS-SRTP uses 60 bytes).</p>"
+              "desc": "<p>Exports keying material from the DTLS session, as defined in\n<a href=\"https://www.rfc-editor.org/rfc/rfc5705\">RFC 5705</a>. This is commonly used with DTLS-SRTP to derive\nencryption keys for media streams.</p>\n<p>Throws <code>ERR_OUT_OF_RANGE</code> if <code>length</code> is outside the accepted range. The upper\nbound is not imposed by <a href=\"https://www.rfc-editor.org/rfc/rfc5705\">RFC 5705</a>; it exists so that a caller cannot request\nan arbitrarily large allocation, and is far above what any defined exporter\nneeds (DTLS-SRTP uses 60 bytes).</p>\n<p>Under DTLS 1.3 the exporter is HKDF based and cannot produce more than 255\ntimes the cipher suite's hash length: 8160 bytes with a SHA-256 suite, 12240\nwith SHA-384. A larger <code>length</code> throws <code>ERR_OUT_OF_RANGE</code>.</p>"
             },
             {
               "textRaw": "`session[Symbol.asyncDispose]()`",
@@ -986,15 +1070,15 @@
               "desc": "True once the session has been destroyed, whether by `session.destroy()`, by a close, or by its endpoint going away."
             },
             {
-              "textRaw": "`session.endpoint`",
+              "textRaw": "{DTLSEndpoint} The endpoint carrying this session. For a session from `dtls.listen()` this is the listening endpoint, shared with every other session on it; for one from `dtls.connect()` it is the endpoint created to carry that session alone.",
               "name": "endpoint",
-              "type": "property",
-              "desc": "<ul>\n<li>{DTLSEndpoint} The endpoint carrying this session. For a session from <a href=\"#dtlslistencallback-options\"><code>dtls.listen()</code></a> this is the listening endpoint, shared with every other\nsession on it; for one from <a href=\"#dtlsconnecthost-port-options\"><code>dtls.connect()</code></a> it is the endpoint created\nto carry that session alone.</li>\n</ul>"
+              "type": "DTLSEndpoint",
+              "desc": "The endpoint carrying this session. For a session from `dtls.listen()` this is the listening endpoint, shared with every other session on it; for one from `dtls.connect()` it is the endpoint created to carry that session alone."
             },
             {
-              "textRaw": "{string|undefined} The server name for this session: the name the client sent in the SNI extension, read on either side of the connection. `undefined` when no name was sent. See Server name indication.",
+              "textRaw": "{string | undefined} The server name for this session: the name the client sent in the SNI extension, read on either side of the connection. `undefined` when no name was sent. See Server name indication.",
               "name": "servername",
-              "type": "string|undefined",
+              "type": "string | undefined",
               "desc": "The server name for this session: the name the client sent in the SNI extension, read on either side of the connection. `undefined` when no name was sent. See Server name indication."
             },
             {
@@ -1029,16 +1113,16 @@
               "desc": "`{ name, standardName, version }`"
             },
             {
-              "textRaw": "Returns: {string|undefined} The peer's certificate in PEM format, or `undefined` if the peer sent none.",
+              "textRaw": "Returns: {string | undefined} The peer's certificate in PEM format, or `undefined` if the peer sent none.",
               "name": "peerCertificate",
-              "type": "string|undefined",
+              "type": "string | undefined",
               "desc": "<p>This is the leaf certificate as PEM text and nothing else. For the issuer chain\nand the parsed fields, use <a href=\"#sessionpeerx509certificate\"><code>session.peerX509Certificate</code></a>, whose <code>toString()</code>\nreturns this same PEM. Use <a href=\"#sessionauthorized\"><code>session.authorized</code></a> and\n<a href=\"#sessionauthorizationerror\"><code>session.authorizationError</code></a> for the verification result rather than\nparsing either.</p>",
               "shortDesc": "The peer's certificate in PEM format, or `undefined` if the peer sent none."
             },
             {
-              "textRaw": "Returns: {X509Certificate|undefined} The peer's certificate, or `undefined` if the peer sent none.",
+              "textRaw": "Returns: {X509Certificate | undefined} The peer's certificate, or `undefined` if the peer sent none.",
               "name": "peerX509Certificate",
-              "type": "X509Certificate|undefined",
+              "type": "X509Certificate | undefined",
               "meta": {
                 "added": [
                   "v26.10.0"
@@ -1049,9 +1133,9 @@
               "shortDesc": "The peer's certificate, or `undefined` if the peer sent none."
             },
             {
-              "textRaw": "Returns: {Buffer|undefined} An opaque session for resuming this connection later, or `undefined` on a server session or before the handshake completes.",
+              "textRaw": "Returns: {Buffer | undefined} An opaque session for resuming this connection later, or `undefined` on a server session, before the handshake completes, or under DTLS 1.3 before the server's first ticket has arrived.",
               "name": "session",
-              "type": "Buffer|undefined",
+              "type": "Buffer | undefined",
               "meta": {
                 "added": [
                   "v26.10.0"
@@ -1059,7 +1143,7 @@
                 "changes": []
               },
               "desc": "<p>Pass it as the <code>session</code> option to a later <a href=\"#dtlsconnecthost-port-options\"><code>dtls.connect()</code></a>. It is bound to\nthe host this connection authenticated against and is refused elsewhere; see\n<a href=\"#session-resumption\">Session resumption</a>.</p>\n<p>Server sessions return <code>undefined</code>: a server has no identity to bind the value\nto, and it is the client that carries a session between connections.</p>",
-              "shortDesc": "An opaque session for resuming this connection later, or `undefined` on a server session or before the handshake completes."
+              "shortDesc": "An opaque session for resuming this connection later, or `undefined` on a server session, before the handshake completes, or under DTLS 1.3 before the server's first ticket has arrived."
             },
             {
               "textRaw": "Returns: {boolean} `true` if this connection resumed an earlier session rather than performing a full handshake.",
@@ -1087,9 +1171,9 @@
               "desc": "`true` if the peer presented a certificate chain that verified against the configured certificate authorities, and, for a client, matched the requested identity. `false` before the handshake completes."
             },
             {
-              "textRaw": "Returns: {string|undefined} The short X509 verification error code, for example `'CERT_HAS_EXPIRED'` or `'HOSTNAME_MISMATCH'`, or `undefined` if the peer's chain verified.",
+              "textRaw": "Returns: {string | undefined} The short X509 verification error code, for example `'CERT_HAS_EXPIRED'` or `'HOSTNAME_MISMATCH'`, or `undefined` if the peer's chain verified.",
               "name": "authorizationError",
-              "type": "string|undefined",
+              "type": "string | undefined",
               "meta": {
                 "added": [
                   "v26.10.0"
@@ -1100,16 +1184,16 @@
               "shortDesc": "The short X509 verification error code, for example `'CERT_HAS_EXPIRED'` or `'HOSTNAME_MISMATCH'`, or `undefined` if the peer's chain verified."
             },
             {
-              "textRaw": "Returns: {string|undefined} The negotiated ALPN protocol, or `undefined` if ALPN was not used.",
+              "textRaw": "Returns: {string | undefined} The negotiated ALPN protocol, or `undefined` if ALPN was not used.",
               "name": "alpnProtocol",
-              "type": "string|undefined",
+              "type": "string | undefined",
               "desc": "<p>If a server has <code>alpn</code> configured and a client offers only protocols the\nserver does not support, the server sends a fatal <code>no_application_protocol</code>\nalert and the handshake fails, as required by <a href=\"https://www.rfc-editor.org/rfc/rfc7301\">RFC 7301</a> section 3.2. A\nserver with no <code>alpn</code> configured declines the extension instead, and the\nhandshake completes with no protocol negotiated.</p>",
               "shortDesc": "The negotiated ALPN protocol, or `undefined` if ALPN was not used."
             },
             {
-              "textRaw": "Returns: {string|undefined} The negotiated SRTP protection profile name.",
+              "textRaw": "Returns: {string | undefined} The negotiated SRTP protection profile name.",
               "name": "srtpProfile",
-              "type": "string|undefined",
+              "type": "string | undefined",
               "desc": "The negotiated SRTP protection profile name."
             },
             {
@@ -1180,6 +1264,26 @@
                       "textRaw": "`line` {string}",
                       "name": "line",
                       "type": "string"
+                    }
+                  ]
+                },
+                {
+                  "textRaw": "{Function}",
+                  "name": "onsessionticket",
+                  "type": "Function",
+                  "meta": {
+                    "added": [
+                      "v27.0.0-alpha.0.3.0"
+                    ],
+                    "changes": []
+                  },
+                  "desc": "<p>Set on a client session to be told each time it has a session that a later\nconnection can resume. Under DTLS 1.2 that is once, as the handshake\ncompletes. Under DTLS 1.3 it is once for each ticket the server sends after\nthe handshake, which by default is two. Set it before awaiting\n<code>session.opened</code>. Never called on a server session.</p>",
+                  "options": [
+                    {
+                      "textRaw": "`ticket` {Buffer} The same value `session.session` returns.",
+                      "name": "ticket",
+                      "type": "Buffer",
+                      "desc": "The same value `session.session` returns."
                     }
                   ]
                 }

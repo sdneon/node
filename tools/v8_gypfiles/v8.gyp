@@ -18,9 +18,7 @@
     'torque_files_replaced': ['<!@pymod_do_main(ForEachReplace ".tq" "-tq" <@(torque_files_without_v8_root))'],
     'torque_outputs_csa_cc': ['<!@pymod_do_main(ForEachFormat "<(SHARED_INTERMEDIATE_DIR)/torque-generated/%s-csa.cc" <@(torque_files_replaced))'],
     'torque_outputs_csa_h': ['<!@pymod_do_main(ForEachFormat "<(SHARED_INTERMEDIATE_DIR)/torque-generated/%s-csa.h" <@(torque_files_replaced))'],
-    'torque_outputs_inl_inc': ['<!@pymod_do_main(ForEachFormat "<(SHARED_INTERMEDIATE_DIR)/torque-generated/%s-inl.inc" <@(torque_files_replaced))'],
     'torque_outputs_cc': ['<!@pymod_do_main(ForEachFormat "<(SHARED_INTERMEDIATE_DIR)/torque-generated/%s.cc" <@(torque_files_replaced))'],
-    'torque_outputs_inc': ['<!@pymod_do_main(ForEachFormat "<(SHARED_INTERMEDIATE_DIR)/torque-generated/%s.inc" <@(torque_files_replaced))'],
     'conditions': [
       ['v8_enable_i18n_support==1', {
         'torque_files': [
@@ -52,6 +50,12 @@
       }
     },
     'conditions': [
+      # In V8 zlib is included as "third_party/zlib/zlib.h", which
+      # resolves under <(V8_ROOT). When zlib is shared, the shim directory
+      # that forwards to the external header should come first.
+      ['node_shared_v8_zlib=="true"', {
+        'include_dirs+': ['shared_zlib'],
+      }],
       # Build with -fvisibility=hidden and -fvisibility-inlines-hidden to avoid
       # including unnecessary internal symbols, which may lead to run-time fixups.
       # This is not done on AIX where symbols are exported by tools/create_expfile.sh
@@ -77,6 +81,8 @@
       }, '(OS!="aix" and OS!="os400") and (OS!="win" or clang==1)', {
         'cflags': [
           '-fvisibility=hidden',
+        ],
+        'cflags_cc': [
           '-fvisibility-inlines-hidden'
         ],
       }],  # MSVC hides the non-public symbols by default so no need to configure it.
@@ -101,9 +107,11 @@
       ],
     },  # v8_pch
     {
+      # Shared generated sources have one producer for both toolsets. In cross
+      # builds, the executable used by this action still belongs to the host.
       'target_name': 'run_torque',
       'type': 'none',
-      'toolsets': ['host', 'target'],
+      'toolsets': ['target'],
       'conditions': [
         ['want_separate_host_toolset', {
           'dependencies': ['torque#host'],
@@ -120,36 +128,30 @@
       'actions': [
         {
           'action_name': 'run_torque_action',
+          'msvs_quote_cmd': 0,
           'inputs': [  # Order matters.
             '<(PRODUCT_DIR)/<(EXECUTABLE_PREFIX)torque<(EXECUTABLE_SUFFIX)',
             '<@(torque_files)',
           ],
           'outputs': [
-            "<(SHARED_INTERMEDIATE_DIR)/torque-generated/bit-fields.h",
+            "<(SHARED_INTERMEDIATE_DIR)/torque-generated/bit-field-asserts.cc",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/builtin-definitions.h",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/class-debug-readers.cc",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/class-debug-readers.h",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/class-forward-declarations.h",
-            "<(SHARED_INTERMEDIATE_DIR)/torque-generated/class-verifiers.cc",
-            "<(SHARED_INTERMEDIATE_DIR)/torque-generated/class-verifiers.h",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/csa-types.h",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/debug-macros.cc",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/debug-macros.h",
+            "<(SHARED_INTERMEDIATE_DIR)/torque-generated/debug-reader-classes-list.h",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/enum-verifiers.cc",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/exported-macros-assembler.cc",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/exported-macros-assembler.h",
-            "<(SHARED_INTERMEDIATE_DIR)/torque-generated/factory.cc",
-            "<(SHARED_INTERMEDIATE_DIR)/torque-generated/factory.inc",
+            "<(SHARED_INTERMEDIATE_DIR)/torque-generated/instance-type-checker-lists.h",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/instance-types.h",
             "<(SHARED_INTERMEDIATE_DIR)/torque-generated/interface-descriptors.inc",
-            "<(SHARED_INTERMEDIATE_DIR)/torque-generated/objects-body-descriptors-inl.inc",
-            "<(SHARED_INTERMEDIATE_DIR)/torque-generated/objects-printer.cc",
-            "<(SHARED_INTERMEDIATE_DIR)/torque-generated/visitor-lists.h",
             '<@(torque_outputs_csa_cc)',
             '<@(torque_outputs_csa_h)',
-            '<@(torque_outputs_inl_inc)',
             '<@(torque_outputs_cc)',
-            '<@(torque_outputs_inc)',
           ],
           'action': [
             '<@(emulator)',
@@ -195,14 +197,15 @@
       'toolsets': ['host', 'target'],
       'hard_dependency': 1,
       'dependencies': [
-        'generate_bytecode_builtins_list',
-        'run_torque',
+        'generate_bytecode_builtins_list#target',
+        'run_torque#target',
         'v8_base_without_compiler',
         'torque_runtime_support',
         'v8_maybe_icu',
       ],
       'direct_dependent_settings': {
         'sources': [
+          '<(SHARED_INTERMEDIATE_DIR)/torque-generated/bit-field-asserts.cc',
           '<(SHARED_INTERMEDIATE_DIR)/torque-generated/csa-types.h',
           '<(SHARED_INTERMEDIATE_DIR)/torque-generated/enum-verifiers.cc',
           '<(SHARED_INTERMEDIATE_DIR)/torque-generated/exported-macros-assembler.cc',
@@ -218,8 +221,8 @@
       'toolsets': ['host', 'target'],
       'hard_dependency': 1,
       'dependencies': [
-        'generate_bytecode_builtins_list',
-        'run_torque',
+        'generate_bytecode_builtins_list#target',
+        'run_torque#target',
         'v8_internal_headers',
         'v8_libbase',
         'v8_maybe_icu',
@@ -227,13 +230,7 @@
       'direct_dependent_settings': {
         'sources': [
           '<(SHARED_INTERMEDIATE_DIR)/torque-generated/class-forward-declarations.h',
-          '<(SHARED_INTERMEDIATE_DIR)/torque-generated/class-verifiers.cc',
-          '<(SHARED_INTERMEDIATE_DIR)/torque-generated/class-verifiers.h',
-          '<(SHARED_INTERMEDIATE_DIR)/torque-generated/factory.cc',
-          '<(SHARED_INTERMEDIATE_DIR)/torque-generated/objects-printer.cc',
-          '<@(torque_outputs_inl_inc)',
           '<@(torque_outputs_cc)',
-          '<@(torque_outputs_inc)',
         ],
         'include_dirs': [
           '<(SHARED_INTERMEDIATE_DIR)',
@@ -244,7 +241,7 @@
       'target_name': 'generate_bytecode_builtins_list',
       'type': 'none',
       'hard_dependency': 1,
-      'toolsets': ['host', 'target'],
+      'toolsets': ['target'],
       'conditions': [
         ['want_separate_host_toolset', {
           'dependencies': ['bytecode_builtins_list_generator#host'],
@@ -285,8 +282,8 @@
       'type': 'static_library',
       'toolsets': ['host', 'target'],
       'dependencies': [
-        'generate_bytecode_builtins_list',
-        'run_torque',
+        'generate_bytecode_builtins_list#target',
+        'run_torque#target',
         'v8_base_without_compiler',
         'v8_initializers',
         'v8_maybe_icu',
@@ -505,8 +502,8 @@
         }],
         ['want_separate_host_toolset', {
           'dependencies': [
-            'generate_bytecode_builtins_list',
-            'run_torque',
+            'generate_bytecode_builtins_list#target',
+            'run_torque#target',
             'mksnapshot#host',
             'v8_maybe_icu',
             # [GYP] added explicitly, instead of inheriting from the other deps
@@ -517,8 +514,8 @@
           ]
         }, {
           'dependencies': [
-            'generate_bytecode_builtins_list',
-            'run_torque',
+            'generate_bytecode_builtins_list#target',
+            'run_torque#target',
             'mksnapshot',
             'v8_maybe_icu',
             # [GYP] added explicitly, instead of inheriting from the other deps
@@ -639,8 +636,8 @@
         'v8_maybe_icu',
         'v8_shared_internal_headers',
         'v8_heap_base_headers',
-        'generate_bytecode_builtins_list',
-        'run_torque',
+        'generate_bytecode_builtins_list#target',
+        'run_torque#target',
         'v8_libbase',
         'fp16',
       ],
@@ -969,8 +966,8 @@
       'type': 'static_library',
       'toolsets': ['host', 'target'],
       'dependencies': [
-        'generate_bytecode_builtins_list',
-        'run_torque',
+        'generate_bytecode_builtins_list#target',
+        'run_torque#target',
         'v8_maybe_icu',
         'v8_base_without_compiler',
         'v8_internal_headers',
@@ -991,8 +988,8 @@
       'type': 'static_library',
       'toolsets': ['host', 'target'],
       'dependencies': [
-        'generate_bytecode_builtins_list',
-        'run_torque',
+        'generate_bytecode_builtins_list#target',
+        'run_torque#target',
         'v8_internal_headers',
         'v8_maybe_icu',
         'v8_base_without_compiler',
@@ -1027,8 +1024,8 @@
       'toolsets': ['host', 'target'],
       'hard_dependency': 1,
       'dependencies': [
-        'generate_bytecode_builtins_list',
-        'run_torque',
+        'generate_bytecode_builtins_list#target',
+        'run_torque#target',
         'v8_maybe_icu',
       ],
       'conditions': [
@@ -1052,7 +1049,7 @@
     {
       'target_name': 'v8_inspector_headers',
       'type': 'none',
-      'toolsets': ['host', 'target'],
+      'toolsets': ['target'],
       'hard_dependency': 1,
       'includes': ['inspector.gypi'],
       'direct_dependent_settings': {
@@ -1110,13 +1107,13 @@
         'v8_bigint',
         'v8_headers',
         'v8_heap_base',
-        'v8_inspector_headers',
+        'v8_inspector_headers#target',
         'v8_libbase',
         'v8_shared_internal_headers',
         'v8_version',
         'cppgc_base',
-        'generate_bytecode_builtins_list',
-        'run_torque',
+        'generate_bytecode_builtins_list#target',
+        'run_torque#target',
         'v8_internal_headers',
         'v8_maybe_icu',
         'v8_zlib',
@@ -1163,7 +1160,7 @@
             }],
             ['v8_enable_i18n_support==0', {
               'dependencies': [
-                '../../deps/crates/crates.gyp:temporal_zoneinfo64_data',
+                '../../deps/crates/crates.gyp:temporal_zoneinfo64_data#target',
               ],
             }],
           ],
@@ -1377,7 +1374,7 @@
         }],
         ['v8_enable_i18n_support==1', {
           'dependencies': [
-            'run_gen-regexp-special-case',
+            'run_gen-regexp-special-case#target',
           ],
           'sources': [
             '<(SHARED_INTERMEDIATE_DIR)/src/regexp/special-case.cc',
@@ -1386,13 +1383,7 @@
             ['icu_use_data_file_flag', {
               'defines': ['ICU_UTIL_DATA_IMPL=ICU_UTIL_DATA_FILE'],
             }, {
-               'conditions': [
-                 ['OS=="win"', {
-                   'defines': ['ICU_UTIL_DATA_IMPL=ICU_UTIL_DATA_SHARED'],
-                 }, {
-                    'defines': ['ICU_UTIL_DATA_IMPL=ICU_UTIL_DATA_STATIC'],
-                  }],
-               ],
+              'defines': ['ICU_UTIL_DATA_IMPL=ICU_UTIL_DATA_STATIC'],
              }],
             ['OS=="win"', {
               'dependencies': [
@@ -1507,9 +1498,45 @@
 
       'dependencies': [
         'v8_headers',
+        'llvm-libc-headers',
       ],
 
       'conditions': [
+        ['v8_target_arch=="ia32" or v8_target_arch=="x64"', {
+          'sources': [
+            '<(V8_ROOT)/src/base/cpu/cpu-x86.cc',
+          ],
+        }],
+        ['v8_target_arch=="arm" or v8_target_arch=="arm64"', {
+          'sources': [
+            '<(V8_ROOT)/src/base/cpu/cpu-arm.cc',
+          ],
+        }],
+        ['v8_target_arch=="riscv64"', {
+          'sources': [
+            '<(V8_ROOT)/src/base/cpu/cpu-riscv.cc',
+          ],
+        }],
+        ['v8_target_arch=="loong64"', {
+          'sources': [
+            '<(V8_ROOT)/src/base/cpu/cpu-loong64.cc',
+          ],
+        }],
+        ['v8_target_arch=="mips64" or v8_target_arch=="mips64el"', {
+          'sources': [
+            '<(V8_ROOT)/src/base/cpu/cpu-mips64.cc',
+          ],
+        }],
+        ['v8_target_arch=="ppc64"', {
+          'sources': [
+            '<(V8_ROOT)/src/base/cpu/cpu-ppc.cc',
+          ],
+        }],
+        ['v8_target_arch=="s390x"', {
+          'sources': [
+            '<(V8_ROOT)/src/base/cpu/cpu-s390.cc',
+          ],
+        }],
         ['is_component_build', {
           'defines': ["BUILDING_V8_BASE_SHARED"],
         }],
@@ -1760,7 +1787,7 @@
         'v8_libbase',
       ],
       'sources': [
-        '<!@pymod_do_main(GN-scraper "<(V8_ROOT)/BUILD.gn"  "\\"v8_libplatform.*?sources = ")',
+        '<!@pymod_do_main(GN-scraper "<(V8_ROOT)/BUILD.gn"  "v8_component.\\"v8_libplatform\\".*?sources = ")',
       ],
       'conditions': [
         ['component=="shared_library"', {
@@ -1771,10 +1798,10 @@
         }],
         ['v8_use_perfetto==1', {
           'sources!': [
-            '<!@pymod_do_main(GN-scraper "<(V8_ROOT)/BUILD.gn"  "\\"v8_libplatform.*?v8_use_perfetto.*?sources \\-= ")',
+            '<!@pymod_do_main(GN-scraper "<(V8_ROOT)/BUILD.gn"  "v8_component.\\"v8_libplatform\\".*?v8_use_perfetto.*?sources \\-= ")',
           ],
           'sources': [
-            '<!@pymod_do_main(GN-scraper "<(V8_ROOT)/BUILD.gn"  "\\"v8_libplatform.*?v8_use_perfetto.*?sources \\+= ")',
+            '<!@pymod_do_main(GN-scraper "<(V8_ROOT)/BUILD.gn"  "v8_component.\\"v8_libplatform\\".*?v8_use_perfetto.*?sources \\+= ")',
           ],
           'conditions': [
             ['node_shared_perfetto=="false"', {
@@ -1841,6 +1868,14 @@
         }],
         ['node_shared_abseil=="false"', {
           'dependencies': ['abseil.gyp:abseil'],
+        }],
+        # Platforms that don't have Compare-And-Swap (CAS) support need to link atomic library
+        # to implement atomic memory access.
+        # Clang needs it for some atomic operations (https://clang.llvm.org/docs/Toolchain.html#atomics-library).
+        ['(OS=="linux" and clang==1) or (v8_current_cpu in ["mips64", "mips64el", "arm", "riscv64", "loong64"])', {
+          'link_settings': {
+            'libraries': ['-latomic', ],
+          },
         }],
       ],
       'defines!': [
@@ -2058,7 +2093,7 @@
     {
       'target_name': 'run_gen-regexp-special-case',
       'type': 'none',
-      'toolsets': ['host', 'target'],
+      'toolsets': ['target'],
       'conditions': [
         ['want_separate_host_toolset', {
           'dependencies': ['gen-regexp-special-case#host'],
@@ -2115,12 +2150,12 @@
       'toolsets': ['host', 'target'],
       'direct_dependent_settings': {
         'sources': [
-          '<!@pymod_do_main(GN-scraper "<(V8_ROOT)/BUILD.gn"  "v8_source_set.\\"cppgc_base.*?sources = ")',
+          '<!@pymod_do_main(GN-scraper "<(V8_ROOT)/BUILD.gn"  "v8_cluster_source_set.\\"cppgc_base.*?sources = ")',
         ],
         'conditions': [
           ['v8_use_perfetto==1', {
             'sources': [
-              '<!@pymod_do_main(GN-scraper "<(V8_ROOT)/BUILD.gn"  "v8_source_set.\\"cppgc_base.*?if .v8_use_perfetto.*?sources \\+= ")',
+              '<!@pymod_do_main(GN-scraper "<(V8_ROOT)/BUILD.gn"  "v8_cluster_source_set.\\"cppgc_base.*?if .v8_use_perfetto.*?sources \\+= ")',
             ],
           }],
         ],
@@ -2298,8 +2333,8 @@
     {
       'target_name': 'postmortem-metadata',
       'type': 'none',
-      'toolsets': ['host', 'target'],
-      'dependencies': ['run_torque'],
+      'toolsets': ['target'],
+      'dependencies': ['run_torque#target'],
       'variables': {
         'heapobject_files': [
           '<(SHARED_INTERMEDIATE_DIR)/torque-generated/instance-types.h',
@@ -2319,6 +2354,9 @@
           '<(V8_ROOT)/src/objects/casting-inl.h',
           '<(V8_ROOT)/src/objects/code.h',
           '<(V8_ROOT)/src/objects/code-inl.h',
+          '<(V8_ROOT)/src/objects/cpp-heap-external-object.h',
+          '<(V8_ROOT)/src/objects/cpp-heap-object-wrapper.h',
+          '<(V8_ROOT)/src/objects/cpp-heap-object-wrapper-inl.h',
           '<(V8_ROOT)/src/objects/data-handler.h',
           '<(V8_ROOT)/src/objects/data-handler-inl.h',
           '<(V8_ROOT)/src/objects/deoptimization-data.h',
@@ -2370,9 +2408,9 @@
           '<(V8_ROOT)/src/objects/oddball.h',
           '<(V8_ROOT)/src/objects/oddball-inl.h',
           '<(V8_ROOT)/src/objects/primitive-heap-object.h',
-          '<(V8_ROOT)/src/objects/primitive-heap-object-inl.h',
           '<(V8_ROOT)/src/objects/scope-info.h',
           '<(V8_ROOT)/src/objects/scope-info-inl.h',
+          '<(V8_ROOT)/src/objects/script.cc',
           '<(V8_ROOT)/src/objects/script.h',
           '<(V8_ROOT)/src/objects/script-inl.h',
           '<(V8_ROOT)/src/objects/shared-function-info.cc',
@@ -2386,6 +2424,7 @@
           '<(V8_ROOT)/src/objects/struct.h',
           '<(V8_ROOT)/src/objects/struct-inl.h',
           '<(V8_ROOT)/src/objects/tagged.h',
+          '<(V8_ROOT)/src/objects/union.h',
         ],
       },
       'actions': [
@@ -2415,62 +2454,73 @@
       'target_name': 'v8_zlib',
       'type': 'static_library',
       'toolsets': ['host', 'target'],
-      'conditions': [
-        ['OS=="win"', {
-          'conditions': [
-            ['"<(target_arch)"=="arm64" and _toolset=="target"', {
-              'defines': ['CPU_NO_SIMD']
-            }, {
-              'defines': ['X86_WINDOWS']
-            }]
-          ]
-        }],
-      ],
-      'direct_dependent_settings': {
-        'include_dirs': [
-          '<(V8_ROOT)/third_party/zlib',
-          '<(V8_ROOT)/third_party/zlib/google',
-        ],
-      },
-      'defines': [ 'ZLIB_IMPLEMENTATION' ],
-      'include_dirs': [
-        '<(V8_ROOT)/third_party/zlib',
-        '<(V8_ROOT)/third_party/zlib/google',
-      ],
       'sources': [
-        '<(V8_ROOT)/third_party/zlib/adler32.c',
-        '<(V8_ROOT)/third_party/zlib/chromeconf.h',
-        '<(V8_ROOT)/third_party/zlib/compress.c',
-        '<(V8_ROOT)/third_party/zlib/contrib/optimizations/insert_string.h',
-        '<(V8_ROOT)/third_party/zlib/contrib/optimizations/insert_string.h',
-        '<(V8_ROOT)/third_party/zlib/cpu_features.c',
-        '<(V8_ROOT)/third_party/zlib/cpu_features.h',
-        '<(V8_ROOT)/third_party/zlib/crc32.c',
-        '<(V8_ROOT)/third_party/zlib/crc32.h',
-        '<(V8_ROOT)/third_party/zlib/deflate.c',
-        '<(V8_ROOT)/third_party/zlib/deflate.h',
-        '<(V8_ROOT)/third_party/zlib/gzclose.c',
-        '<(V8_ROOT)/third_party/zlib/gzguts.h',
-        '<(V8_ROOT)/third_party/zlib/gzlib.c',
-        '<(V8_ROOT)/third_party/zlib/gzread.c',
-        '<(V8_ROOT)/third_party/zlib/gzwrite.c',
-        '<(V8_ROOT)/third_party/zlib/infback.c',
-        '<(V8_ROOT)/third_party/zlib/inffast.c',
-        '<(V8_ROOT)/third_party/zlib/inffast.h',
-        '<(V8_ROOT)/third_party/zlib/inffixed.h',
-        '<(V8_ROOT)/third_party/zlib/inflate.c',
-        '<(V8_ROOT)/third_party/zlib/inflate.h',
-        '<(V8_ROOT)/third_party/zlib/inftrees.c',
-        '<(V8_ROOT)/third_party/zlib/inftrees.h',
-        '<(V8_ROOT)/third_party/zlib/trees.c',
-        '<(V8_ROOT)/third_party/zlib/trees.h',
-        '<(V8_ROOT)/third_party/zlib/uncompr.c',
-        '<(V8_ROOT)/third_party/zlib/zconf.h',
-        '<(V8_ROOT)/third_party/zlib/zlib.h',
-        '<(V8_ROOT)/third_party/zlib/zutil.c',
-        '<(V8_ROOT)/third_party/zlib/zutil.h',
         '<(V8_ROOT)/third_party/zlib/google/compression_utils_portable.cc',
         '<(V8_ROOT)/third_party/zlib/google/compression_utils_portable.h',
+      ],
+      'conditions': [
+        ['node_shared_v8_zlib=="false"', {
+          'conditions': [
+            ['OS=="win"', {
+              'conditions': [
+                ['"<(target_arch)"=="arm64" and _toolset=="target"', {
+                  'defines': ['CPU_NO_SIMD']
+                }, {
+                  'defines': ['X86_WINDOWS']
+                }]
+              ]
+            }],
+          ],
+          'direct_dependent_settings': {
+            'include_dirs': [
+              '<(V8_ROOT)/third_party/zlib',
+              '<(V8_ROOT)/third_party/zlib/google',
+            ],
+          },
+          'defines': [ 'ZLIB_IMPLEMENTATION' ],
+          'include_dirs': [
+            '<(V8_ROOT)/third_party/zlib',
+            '<(V8_ROOT)/third_party/zlib/google',
+          ],
+          'sources': [
+            '<(V8_ROOT)/third_party/zlib/adler32.c',
+            '<(V8_ROOT)/third_party/zlib/chromeconf.h',
+            '<(V8_ROOT)/third_party/zlib/compress.c',
+            '<(V8_ROOT)/third_party/zlib/contrib/optimizations/insert_string.h',
+            '<(V8_ROOT)/third_party/zlib/contrib/optimizations/insert_string.h',
+            '<(V8_ROOT)/third_party/zlib/cpu_features.c',
+            '<(V8_ROOT)/third_party/zlib/cpu_features.h',
+            '<(V8_ROOT)/third_party/zlib/crc32.c',
+            '<(V8_ROOT)/third_party/zlib/crc32.h',
+            '<(V8_ROOT)/third_party/zlib/deflate.c',
+            '<(V8_ROOT)/third_party/zlib/deflate.h',
+            '<(V8_ROOT)/third_party/zlib/gzclose.c',
+            '<(V8_ROOT)/third_party/zlib/gzguts.h',
+            '<(V8_ROOT)/third_party/zlib/gzlib.c',
+            '<(V8_ROOT)/third_party/zlib/gzread.c',
+            '<(V8_ROOT)/third_party/zlib/gzwrite.c',
+            '<(V8_ROOT)/third_party/zlib/infback.c',
+            '<(V8_ROOT)/third_party/zlib/inffast.c',
+            '<(V8_ROOT)/third_party/zlib/inffast.h',
+            '<(V8_ROOT)/third_party/zlib/inffixed.h',
+            '<(V8_ROOT)/third_party/zlib/inflate.c',
+            '<(V8_ROOT)/third_party/zlib/inflate.h',
+            '<(V8_ROOT)/third_party/zlib/inftrees.c',
+            '<(V8_ROOT)/third_party/zlib/inftrees.h',
+            '<(V8_ROOT)/third_party/zlib/trees.c',
+            '<(V8_ROOT)/third_party/zlib/trees.h',
+            '<(V8_ROOT)/third_party/zlib/uncompr.c',
+            '<(V8_ROOT)/third_party/zlib/zconf.h',
+            '<(V8_ROOT)/third_party/zlib/zlib.h',
+            '<(V8_ROOT)/third_party/zlib/zutil.c',
+            '<(V8_ROOT)/third_party/zlib/zutil.h',
+          ],
+        }, {
+          # Only build the Chromium glue for zlib, so when zlib is shared,
+          # the include shim added in target_defaults forwards
+          # V8's "third_party/zlib/zlib.h" includes to the external headers.
+          'defines': [ 'USE_SYSTEM_ZLIB' ],
+        }],
       ],
     },  # v8_zlib
     {
@@ -2486,5 +2536,18 @@
         ],
       },
     },  # fp16
+    {
+      'target_name': 'llvm-libc-headers',
+      'type': 'none',
+      'toolsets': ['host', 'target'],
+      'direct_dependent_settings': {
+        'include_dirs': [
+          '<(V8_ROOT)/third_party/llvm-libc/src',
+        ],
+        'defines': [
+          'LIBC_NAMESPACE=__llvm_libc_cr',
+        ],
+      },
+    }
   ],
 }

@@ -135,6 +135,9 @@ create it.
 the state file is a JSON file that contains an array of run attempts.
 Each run attempt is an object mapping successful tests to the attempt they have passed in.
 The key identifying a test in this map is the test file path, with the line and column where the test is defined.
+When tests run with process isolation and a test is defined outside of the test file being run,
+for example in a helper shared by several test files,
+the key is prefixed with the path of that test file.
 in a case where a test defined in a specific location is run multiple times,
 for example within a function or a loop,
 a counter will be appended to the key, to disambiguate the test runs.
@@ -355,6 +358,14 @@ it.todo('should do the thing', { expectFailure: true }, () => {
 
 ## `only` tests
 
+To prevent exclusive tests from accidentally excluding tests in CI, use
+[`--test-forbid-only`][] or the `forbidOnly` option of [`run()`][]. When enabled,
+declaring a test or suite with `only: true` or calling `testContext.runOnly(true)`
+fails the run. This includes the `.only()` shorthands and applies with either
+isolation mode, even when `--test-only` is also enabled. Name filtering, TODO
+markers, and expected failures cannot suppress detected violations. Declarations
+inside callbacks that are never executed are not checked.
+
 If Node.js is started with the [`--test-only`][] command-line option, or test
 isolation is disabled, it is possible to skip all tests except for a selected
 subset by passing the `only` option to the tests that should run. When a test
@@ -484,26 +495,27 @@ tests must satisfy **both** requirements in order to be executed.
 ## Test tags
 
 <!-- YAML
-added: v26.2.0
+added:
+ - v26.2.0
+ - v24.19.0
 -->
 
 > Stability: 1.0 - Early development
 
-Tags annotate tests and suites with arbitrary string labels. The
+Tags provide string labels for tests and suites. The
 [`--experimental-test-tag-filter`][] CLI flag (or the `testTagFilters`
-option on [`run()`][]) selects tests by a boolean expression over those
+option on [`run()`][]) selects tests using a filter expression over those
 labels.
 
-Tags are an alternative to encoding metadata into test names. They are
-useful for cross-cutting axes such as subsystem, speed bucket, flakiness,
-or environment, where a name pattern would be brittle.
+Tags avoid the need to encode metadata into test names (such as
+subsystem, speed, or environment).
 
 ### Authoring tagged tests
 
-Pass a `tags` array on any of `test()`, `it()`, `suite()`, or `describe()`.
-Tags inherit from a suite to its child tests by union—a test inside a
-suite tagged `['db']` that declares its own `tags: ['integration']`
-effectively has both tags.
+Pass a `tags` array to `test()`, `it()`, `suite()`, or `describe()`.
+Child tests inherit their suite's tags. For example, if a suite has
+`tags: ['db']` and a test inside it has `tags: ['integration']`, the
+test has both `db` and `integration` tags.
 
 ```mjs
 import { describe, it } from 'node:test';
@@ -525,23 +537,21 @@ describe('database', { tags: ['db'] }, () => {
 });
 ```
 
-Tag values must be non-empty strings that contain no whitespace, no
-operator characters (`& | ! ( ) *`), and are not the reserved words
-`'and'`, `'or'`, or `'not'` in any casing. Tags are matched
-case-insensitively; the canonical form is lowercase. Duplicates within a
-single `tags` array are collapsed on the lowercased form, preserving the
-first-seen declaration order.
+Tag values must be non-empty strings. They cannot contain whitespace or
+operator characters (`&`, `|`, `!`, `(`, `)`, `*`), and cannot use the
+reserved words `'and'`, `'or'`, or `'not'` (case-insensitive). Tags are
+matched case-insensitively and normalized to lowercase. Duplicate tags
+within the same array are removed, preserving their initial order.
 
-Hooks (`before`, `after`, `beforeEach`, `afterEach`) do not declare their
-own tags. They run as part of their owning suite, which carries the
-suite's tags.
+Hooks (`before`, `after`, `beforeEach`, `afterEach`) do not accept a
+`tags` option. They run with the tags of their enclosing suite.
 
 ### Filtering syntax
 
 The filter expression supports:
 
-* Identifiers—any non-whitespace, non-operator characters. A literal
-  identifier matches a tag of the same value (case-insensitive).
+* Identifiers: non-whitespace, non-operator characters that match a tag
+  name (case-insensitive).
 * `*` wildcards inside an identifier match any sequence of characters.
   A bare `*` matches any tagged test.
 * Boolean operators with two equivalent forms:
@@ -550,8 +560,8 @@ The filter expression supports:
   * `not` / `!`
 * Parentheses for grouping.
 
-The word forms (`and`, `or`, `not`) require whitespace separation; the
-punctuation forms do not.
+Word operators (`and`, `or`, `not`) must be separated by whitespace;
+symbol operators (`&&`, `||`, `!`) do not require whitespace.
 
 #### Operator precedence
 
@@ -565,49 +575,47 @@ The expression is evaluated with the standard precedence
 
 Use parentheses to override:
 
-| Expression                     | Selects                                    |
-| ------------------------------ | ------------------------------------------ |
-| `(unit or smoke) and not slow` | unit-or-smoke tests that are not also slow |
-| `db && !flaky`                 | db tests that are not flaky                |
-| `*`                            | every tagged test                          |
+| Expression                     | Selects                                  |
+| ------------------------------ | ---------------------------------------- |
+| `(unit or smoke) and not slow` | Tests tagged unit or smoke, but not slow |
+| `db && !flaky`                 | Tests tagged db, but not flaky           |
+| `*`                            | All tests with at least one tag          |
 
 #### Untagged tests
 
 Untagged tests behave as if they have an empty tag set. As a result:
 
-| Filter expression        | Untagged test | Why                                              |
-| ------------------------ | ------------- | ------------------------------------------------ |
-| `db`                     | excluded      | Positive match against an empty tag set is false |
-| `*`                      | excluded      | The bare wildcard requires at least one tag      |
-| `db or unit`             | excluded      | Both branches are false against an empty tag set |
-| `not flaky`              | included      | Negation against an empty tag set is true        |
-| `not flaky and not slow` | included      | Both negations are true against an empty tag set |
-| `db or not flaky`        | included      | The negated branch is true                       |
+| Filter expression        | Untagged test | Why                                 |
+| ------------------------ | ------------- | ----------------------------------- |
+| `db`                     | excluded      | Untagged tests have no matching tag |
+| `*`                      | excluded      | Wildcard requires at least one tag  |
+| `db or unit`             | excluded      | Neither tag matches                 |
+| `not flaky`              | included      | The test is not tagged flaky        |
+| `not flaky and not slow` | included      | The test is neither flaky nor slow  |
+| `db or not flaky`        | included      | The negated branch matches          |
 
 For example, `--experimental-test-tag-filter='not flaky'` runs every test
 that is not tagged `flaky`, including all untagged tests.
 
 #### Composing multiple filters
 
-[`--experimental-test-tag-filter`][] may be specified more than once on the
-command line. Multiple expressions compose by AND—a test must satisfy
-every expression to run. The same applies to passing an array to
-`testTagFilters` on [`run()`][]. The tag filter is also AND'd with
-[`--test-name-pattern`][], [`--test-skip-pattern`][], and `.only`
-filtering.
+When [`--experimental-test-tag-filter`][] is specified multiple times, or
+when an array is passed to `testTagFilters` in [`run()`][], expressions
+are combined with `AND`—a test must satisfy every expression to run.
+Tag filters also combine with [`--test-name-pattern`][],
+[`--test-skip-pattern`][], and `.only`.
 
 #### Reading tags from inside a test
 
 The [`TestContext`][] object exposes the test's tags as a frozen array
-through [`context.tags`][], so tests can branch on their own metadata.
+through [`context.tags`][].
 
 #### Errors
 
-A tag value that violates the validation rules above throws
-`ERR_INVALID_ARG_VALUE` at the registration site, before any test runs.
-A non-array `tags` value throws `ERR_INVALID_ARG_TYPE`. A malformed
-filter expression on the CLI causes the test runner to exit with a
-non-zero status before running any test files.
+Invalid tag values throw `ERR_INVALID_ARG_VALUE` when registered.
+A non-array `tags` value throws `ERR_INVALID_ARG_TYPE`. An invalid
+filter expression on the CLI causes the test runner to exit with an
+error before running tests.
 
 ## Extraneous asynchronous activity
 
@@ -650,9 +658,13 @@ test('a test that creates asynchronous activity', (t) => {
 added:
   - v19.2.0
   - v18.13.0
+changes:
+  - version: v27.0.0-alpha.0.0.0
+    pr-url: https://github.com/nodejs/node/pull/66708
+    description: Watch mode is now stable.
 -->
 
-> Stability: 1 - Experimental
+> Stability: 2 - Stable
 
 The Node.js test runner supports running in watch mode by passing the `--watch` flag:
 
@@ -760,7 +772,9 @@ node --test "**/*.test.js" "**/*.spec.js"
 ### Randomizing tests execution order
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.16.0
 -->
 
 > Stability: 1.0 - Early development
@@ -1702,7 +1716,12 @@ added:
   - v18.9.0
   - v16.19.0
 changes:
-  - version: v26.2.0
+  - version: v27.0.0-alpha.0.0.0
+    pr-url: https://github.com/nodejs/node/pull/66578
+    description: Added the `forbidOnly` option.
+  - version:
+     - v26.2.0
+     - v24.19.0
     pr-url: https://github.com/nodejs/node/pull/63221
     description: Added the `testTagFilters` option.
   - version:
@@ -1756,6 +1775,9 @@ changes:
   * `forceExit` {boolean} Configures the test runner to exit the process once
     all known tests have finished executing even if the event loop would
     otherwise remain active. **Default:** `false`.
+  * `forbidOnly` {boolean} Fail the run when a test or suite is declared with
+    `only: true` or `testContext.runOnly(true)` is called. See [`only` tests](#only-tests).
+    **Default:** the value of [`--test-forbid-only`][].
   * `globPatterns` {Array} An array containing the list of glob patterns to
     match test files. This option cannot be used together with `files`.
     **Default:** Same as [running tests from the command line][].
@@ -1948,7 +1970,9 @@ added:
   - v18.0.0
   - v16.17.0
 changes:
-  - version: v26.2.0
+  - version:
+     - v26.2.0
+     - v24.19.0
     pr-url: https://github.com/nodejs/node/pull/63221
     description: Added the `tags` option.
   - version:
@@ -2455,6 +2479,89 @@ test('changes a mock behavior once', (t) => {
   fn.mock.mockImplementationOnce(addTwo);
   assert.strictEqual(fn(), 3);
   assert.strictEqual(fn(), 4);
+});
+```
+
+### `ctx.mockRejectedValue(reason)`
+
+<!-- YAML
+added: v27.0.0-alpha.0.0.0
+-->
+
+* `reason` {any} The value the returned promise rejects with.
+
+Changes the mock's implementation to a function that returns a promise rejected
+with `reason`. This is shorthand for
+`ctx.mockImplementation(() => Promise.reject(reason))`.
+
+```js
+test('mocks a rejected value', async (t) => {
+  const fn = t.mock.fn();
+
+  fn.mock.mockRejectedValue(new Error('boom'));
+  await assert.rejects(fn(), { message: 'boom' });
+});
+```
+
+### `ctx.mockResolvedValue(value)`
+
+<!-- YAML
+added: v27.0.0-alpha.0.0.0
+-->
+
+* `value` {any} The value the returned promise resolves with.
+
+Changes the mock's implementation to a function that returns a promise resolved
+with `value`. This is shorthand for
+`ctx.mockImplementation(() => Promise.resolve(value))`.
+
+```js
+test('mocks a resolved value', async (t) => {
+  const fn = t.mock.fn();
+
+  fn.mock.mockResolvedValue(42);
+  assert.strictEqual(await fn(), 42);
+});
+```
+
+### `ctx.mockReturnValue(value)`
+
+<!-- YAML
+added: v27.0.0-alpha.0.0.0
+-->
+
+* `value` {any} The value returned by the mock.
+
+Changes the mock's implementation to a function that returns `value`. This is
+shorthand for `ctx.mockImplementation(() => value)`.
+
+```js
+test('mocks a return value', (t) => {
+  const fn = t.mock.fn();
+
+  fn.mock.mockReturnValue(42);
+  assert.strictEqual(fn(), 42);
+  assert.strictEqual(fn(), 42);
+});
+```
+
+### `ctx.mockThrownValue(value)`
+
+<!-- YAML
+added: v27.0.0-alpha.0.0.0
+-->
+
+* `value` {any} The value thrown by the mock.
+
+Changes the mock's implementation to a function that throws `value`. This is
+shorthand for `ctx.mockImplementation(() => { throw value; })`.
+
+```js
+test('mocks a thrown value', (t) => {
+  const fn = t.mock.fn();
+
+  fn.mock.mockThrownValue(new Error('boom'));
+  assert.throws(fn, { message: 'boom' });
 });
 ```
 
@@ -3502,11 +3609,15 @@ added:
   - v18.9.0
   - v16.19.0
 changes:
-  - version: v26.6.0
+  - version:
+     - v26.6.0
+     - v24.20.0
     pr-url: https://github.com/nodejs/node/pull/64309
     description: Added `entryFile` to events forwarded from child processes
                  when tests run with process isolation.
-  - version: v26.3.0
+  - version:
+     - v26.3.0
+     - v24.19.0
     pr-url: https://github.com/nodejs/node/pull/63435
     description: Added `parentId` to test events that carry a `testId`.
   - version:
@@ -3567,7 +3678,8 @@ Global events are emitted once per test run:
 | [`'test:watch:restarted'`][] | Watch mode only.                     |
 
 The root test also emits [`'test:plan'`][] and [`'test:diagnostic'`][] events
-at the end of the run to report run level totals.
+at the end of the run to report run level totals. These
+[`'test:diagnostic'`][] events have their `kind` property set to `'summary'`.
 
 ### Event lifecycle
 
@@ -3770,6 +3882,13 @@ defined. The corresponding declaration ordered event is `'test:start'`.
     `file` when the test is defined in a module imported by the entry file.
   * `file` {string|undefined} The path of the test file,
     `undefined` if test was run through the REPL.
+  * `kind` {string|undefined} The kind of diagnostic message. It is `undefined`
+    for regular messages, including the ones reported using
+    [`context.diagnostic`][]. Possible values are:
+    * `'summary'`: One of the run level totals (`tests`, `suites`, `pass`,
+      `fail`, `cancelled`, `skipped`, `todo` and `duration_ms`) reported by the
+      root test at the end of the run. The same information is available in a
+      structured form in the [`'test:summary'`][] event.
   * `line` {number|undefined} The line number where the test is defined, or
     `undefined` if the test was run through the REPL.
   * `message` {string} The diagnostic message.
@@ -3856,7 +3975,9 @@ The corresponding execution ordered event is `'test:complete'`.
 ### Event: `'test:interrupted'`
 
 <!-- YAML
-added: v25.7.0
+added:
+ - v25.7.0
+ - v24.15.0
 -->
 
 * `data` {Object}
@@ -3882,7 +4003,9 @@ since the parent runner only knows about file-level tests. When using
 ### Event: `'test:log'`
 
 <!-- YAML
-added: v26.6.0
+added:
+ - v26.6.0
+ - v24.20.0
 -->
 
 * `data` {Object}
@@ -4066,7 +4189,9 @@ Emitted when one or more tests are restarted due to a file change in watch mode.
 ## `getTestContext()`
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.19.0
 -->
 
 * Returns: {TestContext|SuiteContext|undefined}
@@ -4104,7 +4229,9 @@ with.
 ## Test instrumentation and OpenTelemetry
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.16.0
 -->
 
 The test runner publishes test execution events through the Node.js
@@ -4522,7 +4649,9 @@ test('top level test', (t) => {
 ### `context.log(message[, data])`
 
 <!-- YAML
-added: v26.6.0
+added:
+ - v26.6.0
+ - v24.20.0
 -->
 
 * `message` {string} Message to be reported.
@@ -4613,7 +4742,9 @@ the second attempt is `1`, and so on. This property is useful in conjunction wit
 ### `context.tags`
 
 <!-- YAML
-added: v26.2.0
+added:
+ - v26.2.0
+ - v24.19.0
 -->
 
 > Stability: 1.0 - Early development
@@ -4627,7 +4758,9 @@ test has no tags. See [Test tags][].
 ### `context.workerId`
 
 <!-- YAML
-added: v25.8.0
+added:
+ - v25.8.0
+ - v24.15.0
 -->
 
 * Type: {number|undefined}
@@ -4647,7 +4780,7 @@ server ports) across concurrent test files:
 
 ```mjs
 import { test } from 'node:test';
-import { process } from 'node:process';
+import process from 'node:process';
 
 test('database operations', async (t) => {
   // Worker ID is available via context
@@ -4841,7 +4974,9 @@ added:
   - v18.0.0
   - v16.17.0
 changes:
-  - version: v26.2.0
+  - version:
+     - v26.2.0
+     - v24.19.0
     pr-url: https://github.com/nodejs/node/pull/63221
     description: Added the `tags` option.
   - version:
@@ -4989,7 +5124,9 @@ Can be used to abort test subtasks when the test has been aborted.
 ### `context.passed`
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.16.0
 -->
 
 * Type: {boolean}
@@ -4999,7 +5136,9 @@ Indicates whether the suite and all of its subtests have passed.
 ### `context.attempt`
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.16.0
 -->
 
 * Type: {number}
@@ -5008,10 +5147,38 @@ The attempt number of the suite. This value is zero-based, so the first attempt 
 the second attempt is `1`, and so on. This property is useful in conjunction with the
 `--test-rerun-failures` option to determine the attempt number of the current run.
 
+### `context.tags`
+
+<!-- YAML
+added: v27.0.0-alpha.0.2.0
+-->
+
+> Stability: 1.0 - Early development
+
+* Type: {string\[]}
+
+A frozen array of the suite's flattened lowercased tags, in declaration
+order, including any tags inherited from ancestor suites. Empty when the
+suite has no tags. See [Test tags][].
+
+### `context.workerId`
+
+<!-- YAML
+added: v27.0.0-alpha.0.2.0
+-->
+
+* Type: {number|undefined}
+
+The unique identifier of the worker running the current test file. This value
+is derived from the `NODE_TEST_WORKER_ID` environment variable, and is
+`undefined` when not running in a test context.
+
 ### `context.diagnostic(message)`
 
 <!-- YAML
-added: v26.1.0
+added:
+ - v26.1.0
+ - v24.16.0
 -->
 
 * `message` {string} A diagnostic message to output.
@@ -5028,7 +5195,9 @@ test.describe('my suite', (suite) => {
 ### `context.log(message[, data])`
 
 <!-- YAML
-added: v26.6.0
+added:
+ - v26.6.0
+ - v24.20.0
 -->
 
 * `message` {string} Message to be reported.
@@ -5071,6 +5240,7 @@ test.describe('my suite', (suite) => {
 [`--test-concurrency`]: cli.md#--test-concurrency
 [`--test-coverage-exclude`]: cli.md#--test-coverage-exclude
 [`--test-coverage-include`]: cli.md#--test-coverage-include
+[`--test-forbid-only`]: cli.md#--test-forbid-only
 [`--test-name-pattern`]: cli.md#--test-name-pattern
 [`--test-only`]: cli.md#--test-only
 [`--test-reporter-destination`]: cli.md#--test-reporter-destination

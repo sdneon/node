@@ -35,6 +35,127 @@
             }
           ],
           "displayName": "IPC support"
+        },
+        {
+          "textRaw": "`net/promises` API",
+          "name": "`net/promises`_api",
+          "type": "module",
+          "meta": {
+            "added": [
+              "v27.0.0-alpha.0.0.0"
+            ],
+            "changes": []
+          },
+          "stability": 1,
+          "stabilityText": "Experimental",
+          "desc": "<p>The <code>net/promises</code> API provides a set of <code>net</code> functions that return <code>Promise</code>\nobjects rather than relying on events. The API is accessible via\n<code>require('node:net').promises</code> or <code>require('node:net/promises')</code>.</p>",
+          "methods": [
+            {
+              "textRaw": "`netPromises.connect(options)`",
+              "name": "connect",
+              "type": "method",
+              "signatures": [
+                {
+                  "params": [
+                    {
+                      "name": "options"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "textRaw": "`netPromises.connect(path)`",
+              "name": "connect",
+              "type": "method",
+              "signatures": [
+                {
+                  "params": [
+                    {
+                      "name": "path"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "textRaw": "`netPromises.connect(port[, host])`",
+              "name": "connect",
+              "type": "method",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.0.0"
+                ],
+                "changes": []
+              },
+              "signatures": [
+                {
+                  "params": [
+                    {
+                      "name": "port"
+                    },
+                    {
+                      "name": "host",
+                      "optional": true
+                    }
+                  ],
+                  "return": {
+                    "textRaw": "Returns: {Promise} Fulfills with a connected `net.Socket`.",
+                    "name": "return",
+                    "type": "Promise",
+                    "desc": "Fulfills with a connected `net.Socket`."
+                  }
+                }
+              ],
+              "desc": "<p>A promise-based alternative to <a href=\"#netconnect\"><code>net.connect()</code></a>. The returned promise is\nfulfilled with the socket once its <a href=\"#event-connect\"><code>'connect'</code></a> event fires, and is rejected\nif the connection fails or the <code>signal</code> is aborted. When the promise rejects,\nthe underlying socket is destroyed.</p>\n<p>This API is named for the action it performs and awaits — connecting — to\nparallel <a href=\"#netpromiseslistenoptions\"><code>netPromises.listen()</code></a>. It is not named <code>createConnection()</code>,\nbecause that name belongs to the socket-factory taxonomy of the callback API,\nwhich has no counterpart here.</p>\n<pre><code class=\"language-mjs\">import { connect } from 'node:net/promises';\n\nconst socket = await connect({ port: 8124 });\nsocket.write('hello world!');\nsocket.end();\n</code></pre>"
+            },
+            {
+              "textRaw": "`netPromises.listen([options])`",
+              "name": "listen",
+              "type": "method",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.0.0"
+                ],
+                "changes": []
+              },
+              "signatures": [
+                {
+                  "params": [
+                    {
+                      "textRaw": "`options` {Object} Accepts the same options as `net.createServer()` and `server.listen()`, plus:",
+                      "name": "options",
+                      "type": "Object",
+                      "desc": "Accepts the same options as `net.createServer()` and `server.listen()`, plus:",
+                      "options": [
+                        {
+                          "textRaw": "`connectionListener` {Function} Automatically set as a listener for the `'connection'` event.",
+                          "name": "connectionListener",
+                          "type": "Function",
+                          "desc": "Automatically set as a listener for the `'connection'` event."
+                        },
+                        {
+                          "textRaw": "`signal` {AbortSignal} An `AbortSignal` that may be used to abort the server. Aborting before the server is listening rejects the returned promise with an `AbortError`; aborting at any later point closes the server, matching the `signal` option of `server.listen()`.",
+                          "name": "signal",
+                          "type": "AbortSignal",
+                          "desc": "An `AbortSignal` that may be used to abort the server. Aborting before the server is listening rejects the returned promise with an `AbortError`; aborting at any later point closes the server, matching the `signal` option of `server.listen()`."
+                        }
+                      ],
+                      "optional": true
+                    }
+                  ],
+                  "return": {
+                    "textRaw": "Returns: {Promise} Fulfills with a listening `net.Server`.",
+                    "name": "return",
+                    "type": "Promise",
+                    "desc": "Fulfills with a listening `net.Server`."
+                  }
+                }
+              ],
+              "desc": "<p>Creates a <a href=\"#class-netserver\"><code>net.Server</code></a> and begins listening. The returned promise is\nfulfilled with the server once its <a href=\"#event-listening\"><code>'listening'</code></a> event fires, and is\nrejected if the server fails to bind or the <code>signal</code> is aborted before it is\nlistening. When the promise rejects, the server is closed.</p>\n<p>The resolved server is async iterable, so incoming connections can be consumed\nwith <code>for await...of</code> (see <code>server[Symbol.asyncIterator]()</code>).</p>\n<pre><code class=\"language-mjs\">import { listen } from 'node:net/promises';\n\nconst server = await listen({ port: 8124 });\nconsole.log('listening on', server.address().port);\n</code></pre>"
+            }
+          ],
+          "displayName": "`net/promises` API"
         }
       ],
       "classes": [
@@ -66,9 +187,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`address` {string|net.SocketAddress} An IPv4 or IPv6 address.",
+                      "textRaw": "`address` {string | net.SocketAddress} An IPv4 or IPv6 address.",
                       "name": "address",
-                      "type": "string|net.SocketAddress",
+                      "type": "string | net.SocketAddress",
                       "desc": "An IPv4 or IPv6 address."
                     },
                     {
@@ -90,7 +211,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.8.0"
+                  "v26.8.0",
+                  "v24.21.0"
                 ],
                 "changes": []
               },
@@ -98,10 +220,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`addresses` {string}[] | {net.SocketAddress}[] An array of IPv4 or IPv6 addresses.",
+                      "textRaw": "`addresses` {string[] | net.SocketAddress[]} An array of IPv4 or IPv6 addresses.",
                       "name": "addresses",
-                      "type": "string",
-                      "desc": "[] | {net.SocketAddress}[] An array of IPv4 or IPv6 addresses."
+                      "type": "string[] | net.SocketAddress[]",
+                      "desc": "An array of IPv4 or IPv6 addresses."
                     },
                     {
                       "textRaw": "`type` {string} Either `'ipv4'` or `'ipv6'`. **Default:** `'ipv4'`.",
@@ -122,7 +244,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.8.0"
+                  "v26.8.0",
+                  "v24.21.0"
                 ],
                 "changes": []
               },
@@ -146,7 +269,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.8.0"
+                  "v26.8.0",
+                  "v24.21.0"
                 ],
                 "changes": []
               },
@@ -154,10 +278,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`cidrs` {string}[] An array of IPv4 or IPv6 subnets in CIDR notation.",
+                      "textRaw": "`cidrs` {string[]} An array of IPv4 or IPv6 subnets in CIDR notation.",
                       "name": "cidrs",
-                      "type": "string",
-                      "desc": "[] An array of IPv4 or IPv6 subnets in CIDR notation."
+                      "type": "string[]",
+                      "desc": "An array of IPv4 or IPv6 subnets in CIDR notation."
                     }
                   ]
                 }
@@ -179,15 +303,15 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`start` {string|net.SocketAddress} The starting IPv4 or IPv6 address in the range.",
+                      "textRaw": "`start` {string | net.SocketAddress} The starting IPv4 or IPv6 address in the range.",
                       "name": "start",
-                      "type": "string|net.SocketAddress",
+                      "type": "string | net.SocketAddress",
                       "desc": "The starting IPv4 or IPv6 address in the range."
                     },
                     {
-                      "textRaw": "`end` {string|net.SocketAddress} The ending IPv4 or IPv6 address in the range.",
+                      "textRaw": "`end` {string | net.SocketAddress} The ending IPv4 or IPv6 address in the range.",
                       "name": "end",
-                      "type": "string|net.SocketAddress",
+                      "type": "string | net.SocketAddress",
                       "desc": "The ending IPv4 or IPv6 address in the range."
                     },
                     {
@@ -218,9 +342,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`net` {string|net.SocketAddress} The network IPv4 or IPv6 address.",
+                      "textRaw": "`net` {string | net.SocketAddress} The network IPv4 or IPv6 address.",
                       "name": "net",
-                      "type": "string|net.SocketAddress",
+                      "type": "string | net.SocketAddress",
                       "desc": "The network IPv4 or IPv6 address."
                     },
                     {
@@ -257,9 +381,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`address` {string|net.SocketAddress} The IP address to check",
+                      "textRaw": "`address` {string | net.SocketAddress} The IP address to check",
                       "name": "address",
-                      "type": "string|net.SocketAddress",
+                      "type": "string | net.SocketAddress",
                       "desc": "The IP address to check"
                     },
                     {
@@ -289,7 +413,7 @@
                   "params": []
                 }
               ],
-              "desc": "<!--\nadded: v26.8.0\n-->\n<p>Clears all rules from the <code>BlockList</code>.</p>"
+              "desc": "<!--\nadded:\n - v26.8.0\n - v24.21.0\n-->\n<p>Clears all rules from the <code>BlockList</code>.</p>"
             },
             {
               "textRaw": "`blockList.fromJSON(value)`",
@@ -344,7 +468,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.8.0"
+                  "v26.8.0",
+                  "v24.21.0"
                 ],
                 "changes": []
               },
@@ -352,9 +477,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`address` {string|net.SocketAddress} An IPv4 or IPv6 address.",
+                      "textRaw": "`address` {string | net.SocketAddress} An IPv4 or IPv6 address.",
                       "name": "address",
-                      "type": "string|net.SocketAddress",
+                      "type": "string | net.SocketAddress",
                       "desc": "An IPv4 or IPv6 address."
                     },
                     {
@@ -376,7 +501,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.8.0"
+                  "v26.8.0",
+                  "v24.21.0"
                 ],
                 "changes": []
               },
@@ -400,7 +526,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.8.0"
+                  "v26.8.0",
+                  "v24.21.0"
                 ],
                 "changes": []
               },
@@ -408,15 +535,15 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`start` {string|net.SocketAddress} The starting IPv4 or IPv6 address in the range.",
+                      "textRaw": "`start` {string | net.SocketAddress} The starting IPv4 or IPv6 address in the range.",
                       "name": "start",
-                      "type": "string|net.SocketAddress",
+                      "type": "string | net.SocketAddress",
                       "desc": "The starting IPv4 or IPv6 address in the range."
                     },
                     {
-                      "textRaw": "`end` {string|net.SocketAddress} The ending IPv4 or IPv6 address in the range.",
+                      "textRaw": "`end` {string | net.SocketAddress} The ending IPv4 or IPv6 address in the range.",
                       "name": "end",
-                      "type": "string|net.SocketAddress",
+                      "type": "string | net.SocketAddress",
                       "desc": "The ending IPv4 or IPv6 address in the range."
                     },
                     {
@@ -438,7 +565,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.8.0"
+                  "v26.8.0",
+                  "v24.21.0"
                 ],
                 "changes": []
               },
@@ -446,9 +574,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`net` {string|net.SocketAddress} The network IPv4 or IPv6 address.",
+                      "textRaw": "`net` {string | net.SocketAddress} The network IPv4 or IPv6 address.",
                       "name": "net",
-                      "type": "string|net.SocketAddress",
+                      "type": "string | net.SocketAddress",
                       "desc": "The network IPv4 or IPv6 address."
                     },
                     {
@@ -491,22 +619,22 @@
           ],
           "properties": [
             {
-              "textRaw": "Type: {string}[]",
+              "textRaw": "Type: {string[]}",
               "name": "PRIVATE_RANGES",
-              "type": "string",
+              "type": "string[]",
               "meta": {
                 "added": [
-                  "v26.8.0"
+                  "v26.8.0",
+                  "v24.21.0"
                 ],
                 "changes": []
               },
-              "desc": "<p>A frozen array of CIDR strings representing private, loopback, and link-local\nIP address ranges. This can be passed to <code>blockList.addCIDRs()</code> to quickly\npopulate a blocklist with all non-routable address ranges.</p>\n<p>The included ranges are:</p>\n<ul>\n<li><code>10.0.0.0/8</code> — RFC 1918 private IPv4</li>\n<li><code>172.16.0.0/12</code> — RFC 1918 private IPv4</li>\n<li><code>192.168.0.0/16</code> — RFC 1918 private IPv4</li>\n<li><code>127.0.0.0/8</code> — IPv4 loopback</li>\n<li><code>::1/128</code> — IPv6 loopback</li>\n<li><code>169.254.0.0/16</code> — IPv4 link-local</li>\n<li><code>fe80::/10</code> — IPv6 link-local</li>\n<li><code>fc00::/7</code> — IPv6 unique local (ULA)</li>\n</ul>\n<pre><code class=\"language-js\">const blockList = new net.BlockList();\nblockList.addCIDRs(net.BlockList.PRIVATE_RANGES);\n\nconsole.log(blockList.check('10.0.0.1'));      // Prints: true\nconsole.log(blockList.check('127.0.0.1'));     // Prints: true\nconsole.log(blockList.check('8.8.8.8'));       // Prints: false\n</code></pre>",
-              "shortDesc": "[]"
+              "desc": "<p>A frozen array of CIDR strings representing private, loopback, and link-local\nIP address ranges. This can be passed to <code>blockList.addCIDRs()</code> to quickly\npopulate a blocklist with all non-routable address ranges.</p>\n<p>The included ranges are:</p>\n<ul>\n<li><code>10.0.0.0/8</code> — RFC 1918 private IPv4</li>\n<li><code>172.16.0.0/12</code> — RFC 1918 private IPv4</li>\n<li><code>192.168.0.0/16</code> — RFC 1918 private IPv4</li>\n<li><code>0.0.0.0/8</code> — IPv4 \"this\" network / unspecified (common localhost alias)</li>\n<li><code>127.0.0.0/8</code> — IPv4 loopback</li>\n<li><code>::1/128</code> — IPv6 loopback</li>\n<li><code>::/128</code> — IPv6 unspecified</li>\n<li><code>169.254.0.0/16</code> — IPv4 link-local</li>\n<li><code>fe80::/10</code> — IPv6 link-local</li>\n<li><code>fc00::/7</code> — IPv6 unique local (ULA)</li>\n<li><code>100.64.0.0/10</code> — RFC 6598 shared address space (CGNAT)</li>\n<li><code>198.18.0.0/15</code> — RFC 2544 benchmarking methodology</li>\n</ul>\n<pre><code class=\"language-js\">const blockList = new net.BlockList();\nblockList.addCIDRs(net.BlockList.PRIVATE_RANGES);\n\nconsole.log(blockList.check('10.0.0.1'));      // Prints: true\nconsole.log(blockList.check('127.0.0.1'));     // Prints: true\nconsole.log(blockList.check('8.8.8.8'));       // Prints: false\n</code></pre>"
             },
             {
-              "textRaw": "Type: {string}[]",
+              "textRaw": "Type: {string[]}",
               "name": "rules",
-              "type": "string",
+              "type": "string[]",
               "meta": {
                 "added": [
                   "v15.0.0",
@@ -514,8 +642,7 @@
                 ],
                 "changes": []
               },
-              "desc": "<p>The list of rules added to the blocklist.</p>",
-              "shortDesc": "[]"
+              "desc": "<p>The list of rules added to the blocklist.</p>"
             },
             {
               "textRaw": "Type: {number}",
@@ -523,7 +650,8 @@
               "type": "number",
               "meta": {
                 "added": [
-                  "v26.8.0"
+                  "v26.8.0",
+                  "v24.21.0"
                 ],
                 "changes": []
               },
@@ -684,7 +812,7 @@
             ],
             "changes": []
           },
-          "desc": "<ul>\n<li>Extends: <a href=\"events.html#class-eventemitter\"><code>&#x3C;EventEmitter></code></a></li>\n</ul>\n<p>This class is used to create a TCP or <a href=\"#ipc-support\">IPC</a> server.</p>\n<p>A listening TCP <code>net.Server</code> can be transferred to a worker thread by listing it\nin the <code>transferList</code> of a <a href=\"worker_threads.html\"><code>worker_threads</code></a> <code>postMessage()</code> call. This moves\nthe underlying listening socket to the receiving thread, where it resumes\naccepting connections. See <a href=\"#transferring-tcp-handles-to-other-threads\">Transferring TCP handles to other threads</a>.</p>",
+          "desc": "<ul>\n<li>Extends: <code class=\"type\"><a href=\"events.html#class-eventemitter\" class=\"type-link\">EventEmitter</a></code></li>\n</ul>\n<p>This class is used to create a TCP or <a href=\"#ipc-support\">IPC</a> server.</p>\n<p>A listening TCP <code>net.Server</code> can be transferred to a worker thread by listing it\nin the <code>transferList</code> of a <a href=\"worker_threads.html\"><code>worker_threads</code></a> <code>postMessage()</code> call. This moves\nthe underlying listening socket to the receiving thread, where it resumes\naccepting connections. See <a href=\"#transferring-tcp-handles-to-other-threads\">Transferring TCP handles to other threads</a>.</p>",
           "signatures": [
             {
               "textRaw": "`new net.Server([options][, connectionListener])`",
@@ -866,9 +994,9 @@
                 {
                   "params": [],
                   "return": {
-                    "textRaw": "Returns: {Object|string|null}",
+                    "textRaw": "Returns: {Object | string | null}",
                     "name": "return",
-                    "type": "Object|string|null"
+                    "type": "Object | string | null"
                   }
                 }
               ],
@@ -927,6 +1055,31 @@
                 }
               ],
               "desc": "<p>Calls <a href=\"#serverclosecallback\"><code>server.close()</code></a> and returns a promise that fulfills when the\nserver has closed.</p>"
+            },
+            {
+              "textRaw": "`server[Symbol.asyncIterator]()`",
+              "name": "[Symbol.asyncIterator]",
+              "type": "method",
+              "meta": {
+                "added": [
+                  "v27.0.0-alpha.0.0.0"
+                ],
+                "changes": []
+              },
+              "stability": 1,
+              "stabilityText": "Experimental",
+              "signatures": [
+                {
+                  "params": [],
+                  "return": {
+                    "textRaw": "Returns: {AsyncIterator} An async iterator that yields each incoming `net.Socket`.",
+                    "name": "return",
+                    "type": "AsyncIterator",
+                    "desc": "An async iterator that yields each incoming `net.Socket`."
+                  }
+                }
+              ],
+              "desc": "<p>Returns an async iterator over the server's incoming connections, allowing them\nto be consumed with <code>for await...of</code> as an alternative to the <a href=\"#event-connection\"><code>'connection'</code></a>\nevent. Iteration ends when the server emits <a href=\"#event-close\"><code>'close'</code></a>, and rejects if the\nserver emits <a href=\"#event-error_1\"><code>'error'</code></a>.</p>\n<p>The loop only advances to the next connection once the current iteration's body\nhas finished awaiting, so connection handling should be dispatched to a separate\nasync task rather than awaited inline. Otherwise connections are serialized:\neach one waits for the previous to be fully handled.</p>\n<pre><code class=\"language-mjs\">import { createServer } from 'node:net';\n\nconst server = createServer().listen(8124);\n\nasync function handleConnection(socket) {\n  // ...handle the connection, awaiting as needed.\n  socket.end('hello world!');\n}\n\nfor await (const socket of server) {\n  // Dispatch handling to a separate task so the loop keeps accepting\n  // connections instead of serializing them.\n  handleConnection(socket);\n}\n</code></pre>\n<p>The server does not stop accepting connections while the loop body runs, so a\nconsumer slower than the connection rate can buffer them without bound. Use\n<a href=\"#servermaxconnections\"><code>server.maxConnections</code></a> to bound concurrency.</p>"
             },
             {
               "textRaw": "`server.getConnections(callback)`",
@@ -1328,7 +1481,7 @@
             ],
             "changes": []
           },
-          "desc": "<ul>\n<li>Extends: <a href=\"stream.html#class-streamduplex\"><code>&#x3C;stream.Duplex></code></a></li>\n</ul>\n<p>This class is an abstraction of a TCP socket or a streaming <a href=\"#ipc-support\">IPC</a> endpoint\n(uses named pipes on Windows, and Unix domain sockets otherwise). It is also\nan <a href=\"events.html#class-eventemitter\"><code>EventEmitter</code></a>.</p>\n<p>A <code>net.Socket</code> can be created by the user and used directly to interact with\na server. For example, it is returned by <a href=\"#netcreateconnection\"><code>net.createConnection()</code></a>,\nso the user can use it to talk to the server.</p>\n<p>It can also be created by Node.js and passed to the user when a connection\nis received. For example, it is passed to the listeners of a\n<a href=\"#event-connection\"><code>'connection'</code></a> event emitted on a <a href=\"#class-netserver\"><code>net.Server</code></a>, so the user can use\nit to interact with the client.</p>",
+          "desc": "<ul>\n<li>Extends: <code class=\"type\"><a href=\"stream.html#class-streamduplex\" class=\"type-link\">stream.Duplex</a></code></li>\n</ul>\n<p>This class is an abstraction of a TCP socket or a streaming <a href=\"#ipc-support\">IPC</a> endpoint\n(uses named pipes on Windows, and Unix domain sockets otherwise). It is also\nan <a href=\"events.html#class-eventemitter\"><code>EventEmitter</code></a>.</p>\n<p>A <code>net.Socket</code> can be created by the user and used directly to interact with\na server. For example, it is returned by <a href=\"#netcreateconnection\"><code>net.createConnection()</code></a>,\nso the user can use it to talk to the server.</p>\n<p>It can also be created by Node.js and passed to the user when a connection\nis received. For example, it is passed to the listeners of a\n<a href=\"#event-connection\"><code>'connection'</code></a> event emitted on a <a href=\"#class-netserver\"><code>net.Server</code></a>, so the user can use\nit to interact with the client.</p>",
           "modules": [
             {
               "textRaw": "Transferring TCP handles to other threads",
@@ -1349,7 +1502,10 @@
                 ],
                 "changes": [
                   {
-                    "version": "v25.6.0",
+                    "version": [
+                      "v25.6.0",
+                      "v24.15.0"
+                    ],
                     "pr-url": "https://github.com/nodejs/node/pull/61503",
                     "description": "Added `typeOfService` option."
                   },
@@ -1425,9 +1581,9 @@
                       "desc": "If specified, incoming data is stored in a single `buffer` and passed to the supplied `callback` when data arrives on the socket. This will cause the streaming functionality to not provide any data. The socket will emit events like `'error'`, `'end'`, and `'close'` as usual. Methods like `pause()` and `resume()` will also behave as expected.",
                       "options": [
                         {
-                          "textRaw": "`buffer` {Buffer|Uint8Array|Function} Either a reusable chunk of memory to use for storing incoming data or a function that returns such.",
+                          "textRaw": "`buffer` {Buffer | Uint8Array | Function} Either a reusable chunk of memory to use for storing incoming data or a function that returns such.",
                           "name": "buffer",
-                          "type": "Buffer|Uint8Array|Function",
+                          "type": "Buffer | Uint8Array | Function",
                           "desc": "Either a reusable chunk of memory to use for storing incoming data or a function that returns such."
                         },
                         {
@@ -1613,7 +1769,7 @@
                   "desc": "The family of the IP. It can be `6` for IPv6 or `4` for IPv4."
                 }
               ],
-              "desc": "<p>Emitted when a connection attempt timed out. This is only emitted (and may be\nemitted multiple times) if the family autoselection algorithm is enabled\nin <a href=\"#socketconnectoptions-connectlistener\"><code>socket.connect(options)</code></a>.</p>"
+              "desc": "<p>Emitted when a connection attempt is still pending after the configured\n<code>autoSelectFamilyAttemptTimeout</code>. If another attempt is about to start, the\npending attempt remains active and may still establish the connection, unless\n<code>localPort</code> requires sequential attempts. This is only emitted if the family\nautoselection algorithm is enabled in <a href=\"#socketconnectoptions-connectlistener\"><code>socket.connect(options)</code></a>.</p>"
             },
             {
               "textRaw": "Event: `'data'`",
@@ -1627,9 +1783,9 @@
               },
               "params": [
                 {
-                  "textRaw": "Type: {Buffer|string}",
+                  "textRaw": "Type: {Buffer | string}",
                   "name": "type",
-                  "type": "Buffer|string"
+                  "type": "Buffer | string"
                 }
               ],
               "desc": "<p>Emitted when data is received. The argument <code>data</code> will be a <code>Buffer</code> or\n<code>String</code>. Encoding of data is set by <a href=\"#socketsetencodingencoding\"><code>socket.setEncoding()</code></a>.</p>\n<p>The data will be lost if there is no listener when a <code>Socket</code>\nemits a <code>'data'</code> event.</p>"
@@ -1697,9 +1853,9 @@
               },
               "params": [
                 {
-                  "textRaw": "`err` {Error|null} The error object. See `dns.lookup()`.",
+                  "textRaw": "`err` {Error | null} The error object. See `dns.lookup()`.",
                   "name": "err",
-                  "type": "Error|null",
+                  "type": "Error | null",
                   "desc": "The error object. See `dns.lookup()`."
                 },
                 {
@@ -1709,9 +1865,9 @@
                   "desc": "The IP address."
                 },
                 {
-                  "textRaw": "`family` {number|null} The address type. See `dns.lookup()`.",
+                  "textRaw": "`family` {number | null} The address type. See `dns.lookup()`.",
                   "name": "family",
-                  "type": "number|null",
+                  "type": "number | null",
                   "desc": "The address type. See `dns.lookup()`."
                 },
                 {
@@ -1793,7 +1949,7 @@
                   "params": []
                 }
               ],
-              "desc": "<p>Initiate a connection on a given socket.</p>\n<p>Possible signatures:</p>\n<ul>\n<li><a href=\"#socketconnectoptions-connectlistener\"><code>socket.connect(options[, connectListener])</code></a></li>\n<li><a href=\"#socketconnectpath-connectlistener\"><code>socket.connect(path[, connectListener])</code></a>\nfor <a href=\"#ipc-support\">IPC</a> connections.</li>\n<li><a href=\"#socketconnectport-host-connectlistener\"><code>socket.connect(port[, host][, connectListener])</code></a>\nfor TCP connections.</li>\n<li>Returns: <a href=\"net.html#class-netsocket\"><code>&#x3C;net.Socket></code></a> The socket itself.</li>\n</ul>\n<p>This function is asynchronous. When the connection is established, the\n<a href=\"#event-connect\"><code>'connect'</code></a> event will be emitted. If there is a problem connecting,\ninstead of a <a href=\"#event-connect\"><code>'connect'</code></a> event, an <a href=\"#event-error_1\"><code>'error'</code></a> event will be emitted with\nthe error passed to the <a href=\"#event-error_1\"><code>'error'</code></a> listener.\nThe last parameter <code>connectListener</code>, if supplied, will be added as a listener\nfor the <a href=\"#event-connect\"><code>'connect'</code></a> event <strong>once</strong>.</p>\n<p>This function should only be used for reconnecting a socket after\n<code>'close'</code> has been emitted or otherwise it may lead to undefined\nbehavior.</p>",
+              "desc": "<p>Initiate a connection on a given socket.</p>\n<p>Possible signatures:</p>\n<ul>\n<li><a href=\"#socketconnectoptions-connectlistener\"><code>socket.connect(options[, connectListener])</code></a></li>\n<li><a href=\"#socketconnectpath-connectlistener\"><code>socket.connect(path[, connectListener])</code></a>\nfor <a href=\"#ipc-support\">IPC</a> connections.</li>\n<li><a href=\"#socketconnectport-host-connectlistener\"><code>socket.connect(port[, host][, connectListener])</code></a>\nfor TCP connections.</li>\n<li>Returns: <code class=\"type\"><a href=\"net.html#class-netsocket\" class=\"type-link\">net.Socket</a></code> The socket itself.</li>\n</ul>\n<p>This function is asynchronous. When the connection is established, the\n<a href=\"#event-connect\"><code>'connect'</code></a> event will be emitted. If there is a problem connecting,\ninstead of a <a href=\"#event-connect\"><code>'connect'</code></a> event, an <a href=\"#event-error_1\"><code>'error'</code></a> event will be emitted with\nthe error passed to the <a href=\"#event-error_1\"><code>'error'</code></a> listener.\nThe last parameter <code>connectListener</code>, if supplied, will be added as a listener\nfor the <a href=\"#event-connect\"><code>'connect'</code></a> event <strong>once</strong>.</p>\n<p>This function should only be used for reconnecting a socket after\n<code>'close'</code> has been emitted or otherwise it may lead to undefined\nbehavior.</p>",
               "methods": [
                 {
                   "textRaw": "`socket.connect(options[, connectListener])`",
@@ -1869,7 +2025,7 @@
                       }
                     }
                   ],
-                  "desc": "<p>Initiate a connection on a given socket. Normally this method is not needed,\nthe socket should be created and opened with <a href=\"#netcreateconnection\"><code>net.createConnection()</code></a>. Use\nthis only when implementing a custom Socket.</p>\n<p>For TCP connections, available <code>options</code> are:</p>\n<ul>\n<li><code>autoSelectFamily</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#boolean_type\"><code>&#x3C;boolean></code></a>: If set to <code>true</code>, it enables a family\nautodetection algorithm that loosely implements section 5 of <a href=\"https://www.rfc-editor.org/rfc/rfc8305.txt\">RFC 8305</a>. The\n<code>all</code> option passed to lookup is set to <code>true</code> and the sockets attempts to\nconnect to all obtained IPv6 and IPv4 addresses, in sequence, until a\nconnection is established. The first returned AAAA address is tried first,\nthen the first returned A address, then the second returned AAAA address and\nso on. Each connection attempt (but the last one) is given the amount of time\nspecified by the <code>autoSelectFamilyAttemptTimeout</code> option before timing out and\ntrying the next address. Ignored if the <code>family</code> option is not <code>0</code> or if\n<code>localAddress</code> is set. Connection errors are not emitted if at least one\nconnection succeeds. If all connections attempts fails, a single\n<code>AggregateError</code> with all failed attempts is emitted. <strong>Default:</strong>\n<a href=\"#netgetdefaultautoselectfamily\"><code>net.getDefaultAutoSelectFamily()</code></a>.</li>\n<li><code>autoSelectFamilyAttemptTimeout</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#number_type\"><code>&#x3C;number></code></a>: The amount of time in milliseconds\nto wait for a connection attempt to finish before trying the next address when\nusing the <code>autoSelectFamily</code> option. If set to a positive integer less than\n<code>10</code>, then the value <code>10</code> will be used instead. <strong>Default:</strong>\n<a href=\"#netgetdefaultautoselectfamilyattempttimeout\"><code>net.getDefaultAutoSelectFamilyAttemptTimeout()</code></a>.</li>\n<li><code>family</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#number_type\"><code>&#x3C;number></code></a>: Version of IP stack. Must be <code>4</code>, <code>6</code>, or <code>0</code>. The value\n<code>0</code> indicates that both IPv4 and IPv6 addresses are allowed. <strong>Default:</strong> <code>0</code>.</li>\n<li><code>hints</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#number_type\"><code>&#x3C;number></code></a> Optional <a href=\"dns.html#supported-getaddrinfo-flags\"><code>dns.lookup()</code> hints</a>.</li>\n<li><code>host</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> Host the socket should connect to. <strong>Default:</strong> <code>'localhost'</code>.</li>\n<li><code>localAddress</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> Local address the socket should connect from.</li>\n<li><code>localPort</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#number_type\"><code>&#x3C;number></code></a> Local port the socket should connect from.</li>\n<li><code>lookup</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Function\"><code>&#x3C;Function></code></a> Custom lookup function. <strong>Default:</strong> <a href=\"dns.html#dnslookuphostname-options-callback\"><code>dns.lookup()</code></a>.</li>\n<li><code>port</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#number_type\"><code>&#x3C;number></code></a> Required. Port the socket should connect to.</li>\n</ul>\n<p>For <a href=\"#ipc-support\">IPC</a> connections, available <code>options</code> are:</p>\n<ul>\n<li><code>path</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> Required. Path the client should connect to.\nSee <a href=\"#identifying-paths-for-ipc-connections\">Identifying paths for IPC connections</a>. If provided, the TCP-specific\noptions above are ignored.</li>\n</ul>"
+                  "desc": "<p>Initiate a connection on a given socket. Normally this method is not needed,\nthe socket should be created and opened with <a href=\"#netcreateconnection\"><code>net.createConnection()</code></a>. Use\nthis only when implementing a custom Socket.</p>\n<p>For TCP connections, available <code>options</code> are:</p>\n<ul>\n<li><code>autoSelectFamily</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#boolean_type\" class=\"type-link\">boolean</a></code>: If set to <code>true</code>, it enables a family\nautodetection algorithm that loosely implements section 5 of <a href=\"https://www.rfc-editor.org/rfc/rfc8305.txt\">RFC 8305</a>. The\n<code>all</code> option passed to lookup is set to <code>true</code> and the socket attempts to\nconnect to all obtained IPv6 and IPv4 addresses until a connection is\nestablished. The first valid address is tried first, followed by addresses\nfrom alternating families in their original order. After\n<code>autoSelectFamilyAttemptTimeout</code> milliseconds, or as soon as an attempt fails,\nthe next attempt starts without canceling any pending attempts. The first\nsuccessful TCP connection wins and the other attempts are canceled. If the\nlast attempt fails while others are still pending, they are given one more\n<code>autoSelectFamilyAttemptTimeout</code> before the connection fails. When <code>localPort</code>\nis set, attempts are made sequentially because multiple connections cannot\nportably bind the same local port. The option is ignored if <code>family</code> is not\n<code>0</code> or if <code>localAddress</code> is set. Connection errors are not emitted if at least\none connection succeeds. If all connection attempts fail, a single\n<code>AggregateError</code> with all failed attempts, in attempt order, is emitted.\n<strong>Default:</strong> <a href=\"#netgetdefaultautoselectfamily\"><code>net.getDefaultAutoSelectFamily()</code></a>.</li>\n<li><code>autoSelectFamilyAttemptTimeout</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#number_type\" class=\"type-link\">number</a></code>: The delay in milliseconds before\nstarting the next connection attempt while the previous one is pending when\nusing the <code>autoSelectFamily</code> option. A failed attempt starts the next one\nimmediately. A pending attempt is not canceled when this delay elapses, except\nwhen <code>localPort</code> requires sequential attempts. If set to a positive integer\nless than <code>10</code>, then the value <code>10</code> will be used instead.\n<strong>Default:</strong> <a href=\"#netgetdefaultautoselectfamilyattempttimeout\"><code>net.getDefaultAutoSelectFamilyAttemptTimeout()</code></a>.</li>\n<li><code>family</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#number_type\" class=\"type-link\">number</a></code>: Version of IP stack. Must be <code>4</code>, <code>6</code>, or <code>0</code>. The value\n<code>0</code> indicates that both IPv4 and IPv6 addresses are allowed. <strong>Default:</strong> <code>0</code>.</li>\n<li><code>hints</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#number_type\" class=\"type-link\">number</a></code> Optional <a href=\"dns.html#supported-getaddrinfo-flags\"><code>dns.lookup()</code> hints</a>.</li>\n<li><code>host</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> Host the socket should connect to. <strong>Default:</strong> <code>'localhost'</code>.</li>\n<li><code>localAddress</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> Local address the socket should connect from.</li>\n<li><code>localPort</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#number_type\" class=\"type-link\">number</a></code> Local port the socket should connect from.</li>\n<li><code>lookup</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Function\" class=\"type-link\">Function</a></code> Custom lookup function. <strong>Default:</strong> <a href=\"dns.html#dnslookuphostname-options-callback\"><code>dns.lookup()</code></a>.</li>\n<li><code>port</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#number_type\" class=\"type-link\">number</a></code> Required. Port the socket should connect to.</li>\n</ul>\n<p>For <a href=\"#ipc-support\">IPC</a> connections, available <code>options</code> are:</p>\n<ul>\n<li><code>path</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#string_type\" class=\"type-link\">string</a></code> Required. Path the client should connect to.\nSee <a href=\"#identifying-paths-for-ipc-connections\">Identifying paths for IPC connections</a>. If provided, the TCP-specific\noptions above are ignored.</li>\n</ul>"
                 },
                 {
                   "textRaw": "`socket.connect(path[, connectListener])`",
@@ -2008,9 +2164,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`data` {string|Buffer|Uint8Array}",
+                      "textRaw": "`data` {string | Buffer | Uint8Array}",
                       "name": "data",
-                      "type": "string|Buffer|Uint8Array",
+                      "type": "string | Buffer | Uint8Array",
                       "optional": true
                     },
                     {
@@ -2166,7 +2322,8 @@
                   "type": "method",
                   "meta": {
                     "added": [
-                      "v26.4.0"
+                      "v26.4.0",
+                      "v24.19.0"
                     ],
                     "changes": []
                   },
@@ -2226,7 +2383,10 @@
                     ],
                     "changes": [
                       {
-                        "version": "v26.4.0",
+                        "version": [
+                          "v26.4.0",
+                          "v24.19.0"
+                        ],
                         "pr-url": "https://github.com/nodejs/node/pull/63825",
                         "description": "Added the `interval` and `count` arguments to configure `TCP_KEEPINTVL` and `TCP_KEEPCNT`."
                       },
@@ -2362,7 +2522,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.6.0"
+                  "v25.6.0",
+                  "v24.15.0"
                 ],
                 "changes": []
               },
@@ -2385,7 +2546,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.6.0"
+                  "v25.6.0",
+                  "v24.15.0"
                 ],
                 "changes": []
               },
@@ -2446,9 +2608,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`data` {string|Buffer|Uint8Array}",
+                      "textRaw": "`data` {string | Buffer | Uint8Array}",
                       "name": "data",
-                      "type": "string|Buffer|Uint8Array"
+                      "type": "string | Buffer | Uint8Array"
                     },
                     {
                       "textRaw": "`encoding` {string} Only used when data is `string`. **Default:** `utf8`.",
@@ -2477,9 +2639,9 @@
           ],
           "properties": [
             {
-              "textRaw": "Type: {string}[]",
+              "textRaw": "Type: {string[]}",
               "name": "autoSelectFamilyAttemptedAddresses",
-              "type": "string",
+              "type": "string[]",
               "meta": {
                 "added": [
                   "v19.4.0",
@@ -2487,8 +2649,7 @@
                 ],
                 "changes": []
               },
-              "desc": "<p>This property is only present if the family autoselection algorithm is enabled in\n<a href=\"#socketconnectoptions-connectlistener\"><code>socket.connect(options)</code></a> and it is an array of the addresses that have been attempted.</p>\n<p>Each address is a string in the form of <code>$IP:$PORT</code>. If the connection was successful,\nthen the last address is the one that the socket is currently connected to.</p>",
-              "shortDesc": "[]"
+              "desc": "<p>This property is only present if the family autoselection algorithm is enabled in\n<a href=\"#socketconnectoptions-connectlistener\"><code>socket.connect(options)</code></a> and it is an array of the addresses that have been attempted.</p>\n<p>Each address is a string in the form of <code>$IP:$PORT</code>. If the connection was successful,\nthen the last address is the one that the socket is currently connected to.</p>"
             },
             {
               "textRaw": "Type: {integer}",
@@ -2608,9 +2769,15 @@
                 "added": [
                   "v0.5.10"
                 ],
-                "changes": []
+                "changes": [
+                  {
+                    "version": "v27.0.0-alpha.0.3.0",
+                    "pr-url": "https://github.com/nodejs/node/pull/67402",
+                    "description": "The peer path is now reported for Unix domain sockets."
+                  }
+                ]
               },
-              "desc": "<p>The string representation of the remote IP address. For example,\n<code>'74.125.127.100'</code> or <code>'2001:4860:a005::68'</code>. Value may be <code>undefined</code> if\nthe socket is destroyed (for example, if the client disconnected).</p>"
+              "desc": "<p>The string representation of the remote IP address. For example,\n<code>'74.125.127.100'</code> or <code>'2001:4860:a005::68'</code>. Value may be <code>undefined</code> if\nthe socket is destroyed (for example, if the client disconnected).</p>\n<p>For a <a href=\"#ipc-support\">Unix domain socket</a>, this is the path the peer is bound to: the\nlistening path on the connecting side, and on the accepting side the path of a\nclient that was bound before connecting (see <a href=\"#class-netboundsocket\"><code>BoundSocket</code></a>). It is\n<code>undefined</code> if the peer is not bound to a path, which is the case for most\nclients. <a href=\"#socketremotefamily\"><code>socket.remoteFamily</code></a> and <a href=\"#socketremoteport\"><code>socket.remotePort</code></a> are always\n<code>undefined</code> for these connections, as is <code>socket.remoteAddress</code> for a Windows\nnamed pipe.</p>"
             },
             {
               "textRaw": "Type: {string}",
@@ -2637,9 +2804,9 @@
               "desc": "<p>The numeric representation of the remote port. For example, <code>80</code> or <code>21</code>. Value may be <code>undefined</code> if\nthe socket is destroyed (for example, if the client disconnected).</p>"
             },
             {
-              "textRaw": "Type: {net.Server|null}",
+              "textRaw": "Type: {net.Server | null}",
               "name": "server",
-              "type": "net.Server|null",
+              "type": "net.Server | null",
               "meta": {
                 "added": [
                   "v0.3.4"
@@ -2649,9 +2816,9 @@
               "desc": "<p>Reference to the server that accepted the socket. This is <code>null</code> for sockets\nthat were not accepted by a server.</p>"
             },
             {
-              "textRaw": "Type: {number|undefined}",
+              "textRaw": "Type: {number | undefined}",
               "name": "timeout",
-              "type": "number|undefined",
+              "type": "number | undefined",
               "meta": {
                 "added": [
                   "v10.7.0"
@@ -2680,7 +2847,8 @@
           "type": "class",
           "meta": {
             "added": [
-              "v26.4.0"
+              "v26.4.0",
+              "v24.19.0"
             ],
             "changes": []
           },
@@ -2692,11 +2860,15 @@
               "type": "ctor",
               "meta": {
                 "added": [
-                  "v26.4.0"
+                  "v26.4.0",
+                  "v24.19.0"
                 ],
                 "changes": [
                   {
-                    "version": "v26.7.0",
+                    "version": [
+                      "v26.7.0",
+                      "v24.20.0"
+                    ],
                     "pr-url": "https://github.com/nodejs/node/pull/64399",
                     "description": "The `path` option is supported."
                   }
@@ -2755,11 +2927,15 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.4.0"
+                  "v26.4.0",
+                  "v24.19.0"
                 ],
                 "changes": [
                   {
-                    "version": "v26.7.0",
+                    "version": [
+                      "v26.7.0",
+                      "v24.20.0"
+                    ],
                     "pr-url": "https://github.com/nodejs/node/pull/64399",
                     "description": "The bound path is returned for a pipe bind."
                   }
@@ -2769,9 +2945,9 @@
                 {
                   "params": [],
                   "return": {
-                    "textRaw": "Returns: {Object|string} For a TCP bind, an object with `address`, `family`, and `port` properties, as `server.address()` returns. For a pipe bind, the bound path string, as `server.address()` returns for a pipe server.",
+                    "textRaw": "Returns: {Object | string} For a TCP bind, an object with `address`, `family`, and `port` properties, as `server.address()` returns. For a pipe bind, the bound path string, as `server.address()` returns for a pipe server.",
                     "name": "return",
-                    "type": "Object|string",
+                    "type": "Object | string",
                     "desc": "For a TCP bind, an object with `address`, `family`, and `port` properties, as `server.address()` returns. For a pipe bind, the bound path string, as `server.address()` returns for a pipe server."
                   }
                 }
@@ -2784,7 +2960,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.4.0"
+                  "v26.4.0",
+                  "v24.19.0"
                 ],
                 "changes": []
               },
@@ -2807,7 +2984,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.4.0"
+                  "v26.4.0",
+                  "v24.19.0"
                 ],
                 "changes": []
               },
@@ -2824,7 +3002,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.4.0"
+                  "v26.4.0",
+                  "v24.19.0"
                 ],
                 "changes": []
               },
@@ -2843,7 +3022,8 @@
               "type": "boolean",
               "meta": {
                 "added": [
-                  "v26.7.0"
+                  "v26.7.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -3020,7 +3200,7 @@
                   }
                 }
               ],
-              "desc": "<p>For available options, see\n<a href=\"#new-netsocketoptions\"><code>new net.Socket([options])</code></a>\nand <a href=\"#socketconnectoptions-connectlistener\"><code>socket.connect(options[, connectListener])</code></a>.</p>\n<p>Additional options:</p>\n<ul>\n<li><code>handle</code> <a href=\"net.html#class-netboundsocket\"><code>&#x3C;net.BoundSocket></code></a> A pre-bound <a href=\"#class-netboundsocket\"><code>BoundSocket</code></a> used as the\nconnection's source binding, honoring its local address and port. Adoption\nconsumes the bound socket (see <a href=\"#class-netboundsocket\">ownership transfer</a>).</li>\n<li><code>timeout</code> <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#number_type\"><code>&#x3C;number></code></a> If set, will be used to call <a href=\"#socketsettimeouttimeout-callback\"><code>socket.setTimeout(timeout)</code></a> after the socket is created, but before\nit starts the connection.</li>\n</ul>\n<p>Following is an example of a client of the echo server described\nin the <a href=\"#netcreateserveroptions-connectionlistener\"><code>net.createServer()</code></a> section:</p>\n<pre><code class=\"language-mjs\">import net from 'node:net';\nconst client = net.createConnection({ port: 8124 }, () => {\n  // 'connect' listener.\n  console.log('connected to server!');\n  client.write('world!\\r\\n');\n});\nclient.on('data', (data) => {\n  console.log(data.toString());\n  client.end();\n});\nclient.on('end', () => {\n  console.log('disconnected from server');\n});\n</code></pre>\n<pre><code class=\"language-cjs\">const net = require('node:net');\nconst client = net.createConnection({ port: 8124 }, () => {\n  // 'connect' listener.\n  console.log('connected to server!');\n  client.write('world!\\r\\n');\n});\nclient.on('data', (data) => {\n  console.log(data.toString());\n  client.end();\n});\nclient.on('end', () => {\n  console.log('disconnected from server');\n});\n</code></pre>\n<p>To connect on the socket <code>/tmp/echo.sock</code>:</p>\n<pre><code class=\"language-js\">const client = net.createConnection({ path: '/tmp/echo.sock' });\n</code></pre>\n<p>Following is an example of a client using the <code>port</code> and <code>onread</code>\noption. In this case, the <code>onread</code> option will be only used to call\n<code>new net.Socket([options])</code> and the <code>port</code> option will be used to\ncall <code>socket.connect(options[, connectListener])</code>.</p>\n<pre><code class=\"language-mjs\">import net from 'node:net';\nimport { Buffer } from 'node:buffer';\nnet.createConnection({\n  port: 8124,\n  onread: {\n    // Reuses a 4KiB Buffer for every read from the socket.\n    buffer: Buffer.alloc(4 * 1024),\n    callback: function(nread, buf) {\n      // Received data is available in `buf` from 0 to `nread`.\n      console.log(buf.toString('utf8', 0, nread));\n    },\n  },\n});\n</code></pre>\n<pre><code class=\"language-cjs\">const net = require('node:net');\nnet.createConnection({\n  port: 8124,\n  onread: {\n    // Reuses a 4KiB Buffer for every read from the socket.\n    buffer: Buffer.alloc(4 * 1024),\n    callback: function(nread, buf) {\n      // Received data is available in `buf` from 0 to `nread`.\n      console.log(buf.toString('utf8', 0, nread));\n    },\n  },\n});\n</code></pre>"
+              "desc": "<p>For available options, see\n<a href=\"#new-netsocketoptions\"><code>new net.Socket([options])</code></a>\nand <a href=\"#socketconnectoptions-connectlistener\"><code>socket.connect(options[, connectListener])</code></a>.</p>\n<p>Additional options:</p>\n<ul>\n<li><code>handle</code> <code class=\"type\"><a href=\"net.html#class-netboundsocket\" class=\"type-link\">net.BoundSocket</a></code> A pre-bound <a href=\"#class-netboundsocket\"><code>BoundSocket</code></a> used as the\nconnection's source binding, honoring its local address and port. Adoption\nconsumes the bound socket (see <a href=\"#class-netboundsocket\">ownership transfer</a>).</li>\n<li><code>timeout</code> <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#number_type\" class=\"type-link\">number</a></code> If set, will be used to call\n<a href=\"#socketsettimeouttimeout-callback\"><code>socket.setTimeout(timeout)</code></a> after the socket is created, but before\nit starts the connection.</li>\n</ul>\n<p>Following is an example of a client of the echo server described\nin the <a href=\"#netcreateserveroptions-connectionlistener\"><code>net.createServer()</code></a> section:</p>\n<pre><code class=\"language-mjs\">import net from 'node:net';\nconst client = net.createConnection({ port: 8124 }, () => {\n  // 'connect' listener.\n  console.log('connected to server!');\n  client.write('world!\\r\\n');\n});\nclient.on('data', (data) => {\n  console.log(data.toString());\n  client.end();\n});\nclient.on('end', () => {\n  console.log('disconnected from server');\n});\n</code></pre>\n<pre><code class=\"language-cjs\">const net = require('node:net');\nconst client = net.createConnection({ port: 8124 }, () => {\n  // 'connect' listener.\n  console.log('connected to server!');\n  client.write('world!\\r\\n');\n});\nclient.on('data', (data) => {\n  console.log(data.toString());\n  client.end();\n});\nclient.on('end', () => {\n  console.log('disconnected from server');\n});\n</code></pre>\n<p>To connect on the socket <code>/tmp/echo.sock</code>:</p>\n<pre><code class=\"language-js\">const client = net.createConnection({ path: '/tmp/echo.sock' });\n</code></pre>\n<p>Following is an example of a client using the <code>port</code> and <code>onread</code>\noption. In this case, the <code>onread</code> option will be only used to call\n<code>new net.Socket([options])</code> and the <code>port</code> option will be used to\ncall <code>socket.connect(options[, connectListener])</code>.</p>\n<pre><code class=\"language-mjs\">import net from 'node:net';\nimport { Buffer } from 'node:buffer';\nnet.createConnection({\n  port: 8124,\n  onread: {\n    // Reuses a 4KiB Buffer for every read from the socket.\n    buffer: Buffer.alloc(4 * 1024),\n    callback: function(nread, buf) {\n      // Received data is available in `buf` from 0 to `nread`.\n      console.log(buf.toString('utf8', 0, nread));\n    },\n  },\n});\n</code></pre>\n<pre><code class=\"language-cjs\">const net = require('node:net');\nnet.createConnection({\n  port: 8124,\n  onread: {\n    // Reuses a 4KiB Buffer for every read from the socket.\n    buffer: Buffer.alloc(4 * 1024),\n    callback: function(nread, buf) {\n      // Received data is available in `buf` from 0 to `nread`.\n      console.log(buf.toString('utf8', 0, nread));\n    },\n  },\n});\n</code></pre>"
             },
             {
               "textRaw": "`net.createConnection(path[, connectListener])`",

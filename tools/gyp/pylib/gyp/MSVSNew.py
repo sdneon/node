@@ -45,9 +45,7 @@ def MakeGuid(name, seed="msvs_new"):
     not change when the project for a target is rebuilt.
     """
     # Calculate a SHA-256 signature for the seed and name.
-	# SD: leave as md5 to retain same GUID as before v26.6.0!
-    # d = hashlib.sha256((str(seed) + str(name)).encode("utf-8")).hexdigest().upper()
-    d = hashlib.md5((str(seed) + str(name)).encode("utf-8")).hexdigest().upper()
+    d = hashlib.sha256((str(seed) + str(name)).encode("utf-8")).hexdigest().upper()
     # Convert most of the signature to GUID form (discard the rest)
     guid = (
         "{"

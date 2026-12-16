@@ -5,11 +5,11 @@
     {
       "textRaw": "Iterable Streams",
       "name": "iterable_streams",
-      "introduced_in": "v25.9.0",
+      "introduced_in": "v24.20.0",
       "type": "module",
       "stability": 1,
       "stabilityText": "Experimental – Enable this API with the `--experimental-stream-iter` CLI flag.",
-      "desc": "<p>The <code>node:stream/iter</code> module provides a streaming API built on iterables\nrather than the event-driven <code>Readable</code>/<code>Writable</code>/<code>Transform</code> class hierarchy,\nor the Web Streams <code>ReadableStream</code>/<code>WritableStream</code>/<code>TransformStream</code> interfaces.</p>\n<p>Streams are represented as <a href=\"https://tc39.github.io/ecma262/#sec-asynciterable-interface\"><code>&#x3C;AsyncIterable></code></a> (async) or <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Iteration_protocols#the_iterable_protocol\"><code>&#x3C;Iterable></code></a> (sync). There\nare no base classes to extend -- any\nobject implementing the iterable protocol can participate. Transforms are plain\nfunctions or objects with a <code>transform</code> method.</p>\n<p>Data flows in <strong>batches</strong> (<a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array\"><code>&#x3C;Uint8Array></code></a>[] per iteration) to amortize the cost\nof async operations.</p>\n<p>The module implements the WinterTC <a href=\"https://iter-streams.proposal.wintertc.org/\">Iterable Streams API</a> draft. The\nclassic stream interop functions (<a href=\"#fromreadablereadable\"><code>fromReadable()</code></a>, <a href=\"#fromwritablewritable-options\"><code>fromWritable()</code></a>,\n<a href=\"#toreadablesource-options\"><code>toReadable()</code></a>, <a href=\"#toreadablesyncsource-options\"><code>toReadableSync()</code></a> and <a href=\"#towritablewriter\"><code>toWritable()</code></a>),\n<a href=\"#broadcastfrominput-options\"><code>Broadcast.from()</code></a>, <a href=\"#static-method-sharefrominput-options\"><code>Share.from()</code></a>, <a href=\"#static-method-syncsharefromsyncinput-options\"><code>SyncShare.fromSync()</code></a> and the\nprotocol symbols exported by <code>Stream</code> are Node.js extensions that are not part\nof the draft.</p>\n<pre><code class=\"language-mjs\">import { from, pull, text } from 'node:stream/iter';\nimport { compressGzip, decompressGzip } from 'node:zlib/iter';\n\n// Compress and decompress a string\nconst compressed = pull(from('Hello, world!'), compressGzip());\nconst result = await text(pull(compressed, decompressGzip()));\nconsole.log(result); // 'Hello, world!'\n</code></pre>\n<pre><code class=\"language-cjs\">const { from, pull, text } = require('node:stream/iter');\nconst { compressGzip, decompressGzip } = require('node:zlib/iter');\n\nasync function run() {\n  // Compress and decompress a string\n  const compressed = pull(from('Hello, world!'), compressGzip());\n  const result = await text(pull(compressed, decompressGzip()));\n  console.log(result); // 'Hello, world!'\n}\n\nrun().catch(console.error);\n</code></pre>\n<pre><code class=\"language-mjs\">import { open } from 'node:fs/promises';\nimport { text, pipeTo } from 'node:stream/iter';\nimport { compressGzip, decompressGzip } from 'node:zlib/iter';\n\n// Read a file, compress, write to another file\nconst src = await open('input.txt', 'r');\nconst dst = await open('output.gz', 'w');\nawait pipeTo(src.pull(), compressGzip(), dst.writer({ autoClose: true }));\nawait src.close();\n\n// Read it back\nconst gz = await open('output.gz', 'r');\nconsole.log(await text(gz.pull(decompressGzip(), { autoClose: true })));\n</code></pre>\n<pre><code class=\"language-cjs\">const { open } = require('node:fs/promises');\nconst { text, pipeTo } = require('node:stream/iter');\nconst { compressGzip, decompressGzip } = require('node:zlib/iter');\n\nasync function run() {\n  // Read a file, compress, write to another file\n  const src = await open('input.txt', 'r');\n  const dst = await open('output.gz', 'w');\n  await pipeTo(src.pull(), compressGzip(), dst.writer({ autoClose: true }));\n  await src.close();\n\n  // Read it back\n  const gz = await open('output.gz', 'r');\n  console.log(await text(gz.pull(decompressGzip(), { autoClose: true })));\n}\n\nrun().catch(console.error);\n</code></pre>",
+      "desc": "<p>The <code>node:stream/iter</code> module provides a streaming API built on iterables\nrather than the event-driven <code>Readable</code>/<code>Writable</code>/<code>Transform</code> class hierarchy,\nor the Web Streams <code>ReadableStream</code>/<code>WritableStream</code>/<code>TransformStream</code> interfaces.</p>\n<p>Streams are represented as <code class=\"type\"><a href=\"https://tc39.github.io/ecma262/#sec-asynciterable-interface\" class=\"type-link\">AsyncIterable</a></code> (async) or <code class=\"type\"><a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Iteration_protocols#the_iterable_protocol\" class=\"type-link\">Iterable</a></code> (sync). There\nare no base classes to extend -- any\nobject implementing the iterable protocol can participate. Transforms are plain\nfunctions or objects with a <code>transform</code> method.</p>\n<p>Data flows in <strong>batches</strong> (<code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array\" class=\"type-link\">Uint8Array</a>[]</code> per iteration) to amortize the cost\nof async operations.</p>\n<p>The module implements the WinterTC <a href=\"https://iter-streams.proposal.wintertc.org/\">Iterable Streams API</a> draft. The\nclassic stream interop functions (<a href=\"#fromreadablereadable\"><code>fromReadable()</code></a>, <a href=\"#fromwritablewritable-options\"><code>fromWritable()</code></a>,\n<a href=\"#toreadablesource-options\"><code>toReadable()</code></a>, <a href=\"#toreadablesyncsource-options\"><code>toReadableSync()</code></a> and <a href=\"#towritablewriter\"><code>toWritable()</code></a>),\n<a href=\"#broadcastfrominput-options\"><code>Broadcast.from()</code></a>, <a href=\"#static-method-sharefrominput-options\"><code>Share.from()</code></a>, <a href=\"#static-method-syncsharefromsyncinput-options\"><code>SyncShare.fromSync()</code></a> and the\nprotocol symbols exported by <code>Stream</code> are Node.js extensions that are not part\nof the draft.</p>\n<pre><code class=\"language-mjs\">import { from, pull, text } from 'node:stream/iter';\nimport { compressGzip, decompressGzip } from 'node:zlib/iter';\n\n// Compress and decompress a string\nconst compressed = pull(from('Hello, world!'), compressGzip());\nconst result = await text(pull(compressed, decompressGzip()));\nconsole.log(result); // 'Hello, world!'\n</code></pre>\n<pre><code class=\"language-cjs\">const { from, pull, text } = require('node:stream/iter');\nconst { compressGzip, decompressGzip } = require('node:zlib/iter');\n\nasync function run() {\n  // Compress and decompress a string\n  const compressed = pull(from('Hello, world!'), compressGzip());\n  const result = await text(pull(compressed, decompressGzip()));\n  console.log(result); // 'Hello, world!'\n}\n\nrun().catch(console.error);\n</code></pre>\n<pre><code class=\"language-mjs\">import { open } from 'node:fs/promises';\nimport { text, pipeTo } from 'node:stream/iter';\nimport { compressGzip, decompressGzip } from 'node:zlib/iter';\n\n// Read a file, compress, write to another file\nconst src = await open('input.txt', 'r');\nconst dst = await open('output.gz', 'w');\nawait pipeTo(src.pull(), compressGzip(), dst.writer({ autoClose: true }));\nawait src.close();\n\n// Read it back\nconst gz = await open('output.gz', 'r');\nconsole.log(await text(gz.pull(decompressGzip(), { autoClose: true })));\n</code></pre>\n<pre><code class=\"language-cjs\">const { open } = require('node:fs/promises');\nconst { text, pipeTo } = require('node:stream/iter');\nconst { compressGzip, decompressGzip } = require('node:zlib/iter');\n\nasync function run() {\n  // Read a file, compress, write to another file\n  const src = await open('input.txt', 'r');\n  const dst = await open('output.gz', 'w');\n  await pipeTo(src.pull(), compressGzip(), dst.writer({ autoClose: true }));\n  await src.close();\n\n  // Read it back\n  const gz = await open('output.gz', 'r');\n  console.log(await text(gz.pull(decompressGzip(), { autoClose: true })));\n}\n\nrun().catch(console.error);\n</code></pre>",
       "modules": [
         {
           "textRaw": "Concepts",
@@ -20,21 +20,21 @@
               "textRaw": "Byte streams",
               "name": "byte_streams",
               "type": "module",
-              "desc": "<p>All data in this API is represented as <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array\"><code>&#x3C;Uint8Array></code></a> bytes. Strings\nare automatically UTF-8 encoded when passed to <code>from()</code>, <code>push()</code>, or\n<code>pipeTo()</code>. This removes ambiguity around encodings and enables zero-copy\ntransfers between streams and native code.</p>",
+              "desc": "<p>All data in this API is represented as <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array\" class=\"type-link\">Uint8Array</a></code> bytes. Strings\nare automatically UTF-8 encoded when passed to <code>from()</code>, <code>push()</code>, or\n<code>pipeTo()</code>. This removes ambiguity around encodings and enables zero-copy\ntransfers between streams and native code.</p>\n<p>Like <a href=\"buffer.html#static-method-bufferfromstring-encoding\"><code>Buffer.from()</code></a> for strings, small strings are encoded into a shared\npool: the resulting <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array\" class=\"type-link\">Uint8Array</a></code> is a view of a larger <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/ArrayBuffer\" class=\"type-link\">ArrayBuffer</a></code>, which\ncannot be transferred.</p>",
               "displayName": "Byte streams"
             },
             {
               "textRaw": "Batching",
               "name": "batching",
               "type": "module",
-              "desc": "<p>Each iteration yields a <strong>batch</strong> -- an <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Array\"><code>&#x3C;Array></code></a> of <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array\"><code>&#x3C;Uint8Array></code></a> chunks\n(<a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array\"><code>&#x3C;Uint8Array></code></a>[]). Batching amortizes the cost of <code>await</code> and <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Promise\"><code>&#x3C;Promise></code></a> creation\nacross multiple chunks. A consumer that processes one chunk at a time can\nsimply iterate the inner array:</p>\n<pre><code class=\"language-mjs\">for await (const batch of source) {\n  for (const chunk of batch) {\n    handle(chunk);\n  }\n}\n</code></pre>\n<pre><code class=\"language-cjs\">async function run() {\n  for await (const batch of source) {\n    for (const chunk of batch) {\n      handle(chunk);\n    }\n  }\n}\n</code></pre>",
+              "desc": "<p>Each iteration yields a <strong>batch</strong> -- an <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Array\" class=\"type-link\">Array</a></code> of <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array\" class=\"type-link\">Uint8Array</a></code> chunks\n(<code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array\" class=\"type-link\">Uint8Array</a>[]</code>). Batching amortizes the cost of <code>await</code> and <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Promise\" class=\"type-link\">Promise</a></code> creation\nacross multiple chunks. A consumer that processes one chunk at a time can\nsimply iterate the inner array:</p>\n<pre><code class=\"language-mjs\">for await (const batch of source) {\n  for (const chunk of batch) {\n    handle(chunk);\n  }\n}\n</code></pre>\n<pre><code class=\"language-cjs\">async function run() {\n  for await (const batch of source) {\n    for (const chunk of batch) {\n      handle(chunk);\n    }\n  }\n}\n</code></pre>\n<p>Some iterators of this module return iterator results (<code>{ done, value }</code>\nobjects) that do not inherit from <code>Object.prototype</code>. Code should only rely on\ntheir <code>done</code> and <code>value</code> properties, as <code>for await...of</code> does.</p>",
               "displayName": "Batching"
             },
             {
               "textRaw": "Transforms",
               "name": "transforms",
               "type": "module",
-              "desc": "<p>Transforms come in two forms:</p>\n<ul>\n<li>\n<p><strong>Stateless</strong> -- a function <code>(chunks, options) => result</code> called once per\nbatch. Receives <code>Uint8Array[]</code> (or <code>null</code> as the flush signal) and an\n<code>options</code> object. Returns <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array\"><code>&#x3C;Uint8Array></code></a>[] | <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#null_type\"><code>&#x3C;null></code></a> | <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Iteration_protocols#the_iterable_protocol\"><code>&#x3C;Iterable></code></a>.</p>\n</li>\n<li>\n<p><strong>Stateful</strong> -- an object <code>{ transform(source, options) }</code> where <code>transform</code>\nis a generator (sync or async) that receives the entire upstream iterable\nand an <code>options</code> object, and yields output. This form is used for\ncompression, encryption, and any transform that needs to buffer across\nbatches.</p>\n</li>\n</ul>\n<p>Both forms receive an <code>options</code> parameter with the following property:</p>\n<ul>\n<li><code>options.signal</code> <a href=\"globals.html#class-abortsignal\"><code>&#x3C;AbortSignal></code></a> An AbortSignal that fires when the pipeline\nis cancelled, encounters an error, or the consumer stops reading. Transforms\ncan check <code>signal.aborted</code> or listen for the <code>'abort'</code> event to perform\nearly cleanup.</li>\n</ul>\n<p>The flush signal (<code>null</code>) is sent after the source ends, giving transforms\na chance to emit trailing data (e.g., compression footers).</p>\n<pre><code class=\"language-js\">// Stateless: uppercase transform\nconst upper = (chunks) => {\n  if (chunks === null) return null; // flush\n  return chunks.map((c) => new TextEncoder().encode(\n    new TextDecoder().decode(c).toUpperCase(),\n  ));\n};\n\n// Stateful: line splitter\nconst lines = {\n  transform: async function*(source) {\n    let partial = '';\n    for await (const chunks of source) {\n      if (chunks === null) {\n        if (partial) yield [new TextEncoder().encode(partial)];\n        continue;\n      }\n      for (const chunk of chunks) {\n        const str = partial + new TextDecoder().decode(chunk);\n        const parts = str.split('\\n');\n        partial = parts.pop();\n        for (const line of parts) {\n          yield [new TextEncoder().encode(`${line}\\n`)];\n        }\n      }\n    }\n  },\n};\n</code></pre>",
+              "desc": "<p>Transforms come in two forms:</p>\n<ul>\n<li>\n<p><strong>Stateless</strong> -- a function <code>(chunks, options) => result</code> called once per\nbatch. Receives <code>Uint8Array[]</code> (or <code>null</code> as the flush signal) and an\n<code>options</code> object. Returns <code class=\"type\"><a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array\" class=\"type-link\">Uint8Array</a>[] | <a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#null_type\" class=\"type-link\">null</a> | <a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Iteration_protocols#the_iterable_protocol\" class=\"type-link\">Iterable</a></code>.</p>\n</li>\n<li>\n<p><strong>Stateful</strong> -- an object <code>{ transform(source, options) }</code> where <code>transform</code>\nis a generator (sync or async) that receives the entire upstream iterable\nand an <code>options</code> object, and yields output. This form is used for\ncompression, encryption, and any transform that needs to buffer across\nbatches.</p>\n</li>\n</ul>\n<p>Both forms receive an <code>options</code> parameter with the following property:</p>\n<ul>\n<li><code>options.signal</code> <code class=\"type\"><a href=\"globals.html#class-abortsignal\" class=\"type-link\">AbortSignal</a></code> An AbortSignal that fires when the pipeline\nis cancelled, encounters an error, or the consumer stops reading. Transforms\ncan check <code>signal.aborted</code> or listen for the <code>'abort'</code> event to perform\nearly cleanup.</li>\n</ul>\n<p>Each transform of a pipeline receives its own <code>options</code> object, the same one\nfor every call of a stateless transform, so a transform can modify its\n<code>options</code> without affecting other transforms. The object does not inherit\nfrom <code>Object.prototype</code>. The signal is created when <code>options.signal</code> is\nfirst read, so a pipeline whose transforms never read it does not create one;\nuntil then, <code>signal</code> is an accessor property. It is the same signal for every\ntransform of the pipeline. Transforms passed to <a href=\"#pullsyncsource-transforms\"><code>pullSync()</code></a> receive no\n<code>options</code>.</p>\n<p>The flush signal (<code>null</code>) is sent after the source ends, giving transforms\na chance to emit trailing data (e.g., compression footers).</p>\n<pre><code class=\"language-js\">// Stateless: uppercase transform\nconst upper = (chunks) => {\n  if (chunks === null) return null; // flush\n  return chunks.map((c) => new TextEncoder().encode(\n    new TextDecoder().decode(c).toUpperCase(),\n  ));\n};\n\n// Stateful: line splitter\nconst lines = {\n  transform: async function*(source) {\n    let partial = '';\n    for await (const chunks of source) {\n      if (chunks === null) {\n        if (partial) yield [new TextEncoder().encode(partial)];\n        continue;\n      }\n      for (const chunk of chunks) {\n        const str = partial + new TextDecoder().decode(chunk);\n        const parts = str.split('\\n');\n        partial = parts.pop();\n        for (const line of parts) {\n          yield [new TextEncoder().encode(`${line}\\n`)];\n        }\n      }\n    }\n  },\n};\n</code></pre>",
               "displayName": "Transforms"
             },
             {
@@ -95,9 +95,9 @@
               "desc": "<p>A writer is any object conforming to the Writer interface. Only <code>write()</code> is\nrequired; all other methods are optional.</p>\n<p>Writer arguments use Web IDL conversion semantics. A non-<code>Uint8Array</code> chunk is\nconverted to a <code>USVString</code> and then UTF-8 encoded. <code>writev()</code> and\n<code>writevSync()</code> accept any iterable object whose values can be converted to\nchunks. Writer option dictionaries treat <code>null</code> as an empty dictionary and\nignore unknown members.</p>\n<p>Arguments are converted before the write itself starts. If the conversion runs\nuser code (for example a <code>toString()</code> method, or the iterator of a <code>writev()</code>\nargument) that writes to the same writer, those writes are ordered before the\nwrite whose argument is being converted, and they count against the same\nbackpressure limits.</p>\n<p>After <code>end()</code> or <code>endSync()</code> has been called, and until all buffered data has\nbeen consumed, the writer is <em>closing</em>. While closing, <code>canWrite</code> is <code>null</code>,\n<code>write()</code> and <code>writev()</code> reject with a <code>TypeError</code>, <code>writeSync()</code> and\n<code>writevSync()</code> return <code>false</code>, <code>endSync()</code> returns <code>-1</code>, and calling <code>end()</code>\nagain returns the same promise as the first call.</p>\n<p>Each async method has a synchronous <code>*Sync</code> counterpart designed for a\ntry-fallback pattern: attempt the fast synchronous path first, and fall back\nto the async version only when the synchronous call indicates it could not\ncomplete:</p>\n<pre><code class=\"language-mjs\">if (!writer.writeSync(chunk)) await writer.write(chunk);\nif (!writer.writevSync(chunks)) await writer.writev(chunks);\nif (writer.endSync() &#x3C; 0) await writer.end();\nwriter.fail(err);  // Always synchronous, no fallback needed\n</code></pre>",
               "properties": [
                 {
-                  "textRaw": "{boolean|null}",
+                  "textRaw": "{boolean | null}",
                   "name": "canWrite",
-                  "type": "boolean|null",
+                  "type": "boolean | null",
                   "desc": "<p>Returns <code>true</code> if the slots buffer has physical capacity (buffered data is\nbelow the configured byte budget), <code>false</code> if the budget is exhausted, or\n<code>null</code> if the writer is closed or the consumer has disconnected.</p>\n<p>This reports physical capacity independently of the backpressure policy. With\n<code>'drop-oldest'</code> or <code>'drop-newest'</code>, writes still complete when this is <code>false</code>\nby evicting buffered data or discarding the incoming data, respectively.</p>\n<p>This is a hint, not a guarantee: the state can change between the check and\nthe write. Use <a href=\"#ondraindrainable\"><code>ondrain()</code></a> to wait for capacity rather than polling.</p>"
                 }
               ],
@@ -188,9 +188,9 @@
                     {
                       "params": [
                         {
-                          "textRaw": "`chunk` {Uint8Array|string}",
+                          "textRaw": "`chunk` {Uint8Array | string}",
                           "name": "chunk",
-                          "type": "Uint8Array|string"
+                          "type": "Uint8Array | string"
                         },
                         {
                           "textRaw": "`options` {Object}",
@@ -225,9 +225,9 @@
                     {
                       "params": [
                         {
-                          "textRaw": "`chunk` {Uint8Array|string}",
+                          "textRaw": "`chunk` {Uint8Array | string}",
                           "name": "chunk",
-                          "type": "Uint8Array|string"
+                          "type": "Uint8Array | string"
                         }
                       ],
                       "return": {
@@ -248,10 +248,10 @@
                     {
                       "params": [
                         {
-                          "textRaw": "`chunks` {Iterable} of {Uint8Array|string} values",
+                          "textRaw": "`chunks` {Iterable} of {Uint8Array | string} values",
                           "name": "chunks",
                           "type": "Iterable",
-                          "desc": "of {Uint8Array|string} values"
+                          "desc": "of {Uint8Array | string} values"
                         },
                         {
                           "textRaw": "`options` {Object}",
@@ -285,10 +285,10 @@
                     {
                       "params": [
                         {
-                          "textRaw": "`chunks` {Iterable} of {Uint8Array|string} values",
+                          "textRaw": "`chunks` {Iterable} of {Uint8Array | string} values",
                           "name": "chunks",
                           "type": "Iterable",
-                          "desc": "of {Uint8Array|string} values"
+                          "desc": "of {Uint8Array | string} values"
                         }
                       ],
                       "return": {
@@ -325,7 +325,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -333,21 +334,21 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`input` {string|ArrayBuffer|ArrayBufferView|Iterable|AsyncIterable|Object} Must not be `null` or `undefined`.",
+                      "textRaw": "`input` {string | ArrayBuffer | ArrayBufferView | Iterable | AsyncIterable | Object} Must not be `null` or `undefined`.",
                       "name": "input",
-                      "type": "string|ArrayBuffer|ArrayBufferView|Iterable|AsyncIterable|Object",
+                      "type": "string | ArrayBuffer | ArrayBufferView | Iterable | AsyncIterable | Object",
                       "desc": "Must not be `null` or `undefined`."
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array}[].",
+                    "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array[]}.",
                     "name": "return",
                     "type": "AsyncIterable",
-                    "desc": "whose chunks fulfill with {Uint8Array}[]."
+                    "desc": "whose chunks fulfill with {Uint8Array[]}."
                   }
                 }
               ],
-              "desc": "<p>Create an async byte stream from the given input. Strings are UTF-8 encoded.\n<code>ArrayBuffer</code> and <code>ArrayBufferView</code> values are wrapped as <code>Uint8Array</code>. Arrays\nand iterables in <code>input</code> are recursively flattened and normalized. Flattened\nvalues may be split across implementation-defined bounded batches.</p>\n<p>Objects implementing <code>Symbol.for('Stream.toAsyncStreamable')</code> or\n<code>Symbol.for('Stream.toStreamable')</code> are converted via those protocols. The\n<code>toAsyncStreamable</code> protocol takes precedence over <code>toStreamable</code>, which takes\nprecedence over the iteration protocols (<code>Symbol.asyncIterator</code>,\n<code>Symbol.iterator</code>).</p>\n<pre><code class=\"language-mjs\">import { Buffer } from 'node:buffer';\nimport { from, text } from 'node:stream/iter';\n\nconsole.log(await text(from('hello')));       // 'hello'\nconsole.log(await text(from(Buffer.from('hello')))); // 'hello'\n</code></pre>\n<pre><code class=\"language-cjs\">const { Buffer } = require('node:buffer');\nconst { from, text } = require('node:stream/iter');\n\nasync function run() {\n  console.log(await text(from('hello')));       // 'hello'\n  console.log(await text(from(Buffer.from('hello')))); // 'hello'\n}\n\nrun().catch(console.error);\n</code></pre>"
+              "desc": "<p>Create an async byte stream from the given input. Strings are UTF-8 encoded.\n<code>ArrayBuffer</code> and <code>ArrayBufferView</code> values are wrapped as <code>Uint8Array</code>. Arrays\nand iterables in <code>input</code> are recursively flattened and normalized. Flattened\nvalues may be split across implementation-defined bounded batches.</p>\n<p>Objects implementing <code>Symbol.for('Stream.toAsyncStreamable')</code> or\n<code>Symbol.for('Stream.toStreamable')</code> are converted via those protocols. The\n<code>toAsyncStreamable</code> protocol takes precedence over <code>toStreamable</code>, which takes\nprecedence over the iteration protocols (<code>Symbol.asyncIterator</code>,\n<code>Symbol.iterator</code>).</p>\n<p>The readable of a <a href=\"#pushtransforms-options\"><code>push()</code></a> stream without transforms, the iterables\nreturned by <a href=\"#fromreadablereadable\"><code>fromReadable()</code></a>, and the results of <code>from()</code> itself already\nyield normalized batches, so <code>from()</code> returns them unchanged.</p>\n<pre><code class=\"language-mjs\">import { Buffer } from 'node:buffer';\nimport { from, text } from 'node:stream/iter';\n\nconsole.log(await text(from('hello')));       // 'hello'\nconsole.log(await text(from(Buffer.from('hello')))); // 'hello'\n</code></pre>\n<pre><code class=\"language-cjs\">const { Buffer } = require('node:buffer');\nconst { from, text } = require('node:stream/iter');\n\nasync function run() {\n  console.log(await text(from('hello')));       // 'hello'\n  console.log(await text(from(Buffer.from('hello')))); // 'hello'\n}\n\nrun().catch(console.error);\n</code></pre>"
             },
             {
               "textRaw": "`fromSync(input)`",
@@ -355,7 +356,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -363,17 +365,17 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`input` {string|ArrayBuffer|ArrayBufferView|Iterable|Object} Must not be `null` or `undefined`.",
+                      "textRaw": "`input` {string | ArrayBuffer | ArrayBufferView | Iterable | Object} Must not be `null` or `undefined`.",
                       "name": "input",
-                      "type": "string|ArrayBuffer|ArrayBufferView|Iterable|Object",
+                      "type": "string | ArrayBuffer | ArrayBufferView | Iterable | Object",
                       "desc": "Must not be `null` or `undefined`."
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {Iterable} whose chunks return {Uint8Array}[]",
+                    "textRaw": "Returns: {Iterable} whose chunks return {Uint8Array[]}",
                     "name": "return",
                     "type": "Iterable",
-                    "desc": "whose chunks return {Uint8Array}[]"
+                    "desc": "whose chunks return {Uint8Array[]}"
                   }
                 }
               ],
@@ -393,7 +395,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -401,15 +404,15 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {AsyncIterable|Iterable} The data source.",
+                      "textRaw": "`source` {AsyncIterable | Iterable} The data source.",
                       "name": "source",
-                      "type": "AsyncIterable|Iterable",
+                      "type": "AsyncIterable | Iterable",
                       "desc": "The data source."
                     },
                     {
-                      "textRaw": "`...transforms` {Function|Object} Zero or more transforms to apply.",
+                      "textRaw": "`...transforms` {Function | Object} Zero or more transforms to apply.",
                       "name": "...transforms",
-                      "type": "Function|Object",
+                      "type": "Function | Object",
                       "desc": "Zero or more transforms to apply.",
                       "optional": true
                     },
@@ -425,10 +428,10 @@
                       "type": "Object",
                       "options": [
                         {
-                          "textRaw": "`signal` {AbortSignal} Abort the pipeline. Aborting fails the destination writer unless `preventFail` is `true`.",
+                          "textRaw": "`signal` {AbortSignal} Abort the pipeline. Aborting fails the destination writer unless `preventFail` is `true`. The signal is passed to the writer's `write()`, `writev()` and `end()` in an options object, the same object for every call.",
                           "name": "signal",
                           "type": "AbortSignal",
-                          "desc": "Abort the pipeline. Aborting fails the destination writer unless `preventFail` is `true`."
+                          "desc": "Abort the pipeline. Aborting fails the destination writer unless `preventFail` is `true`. The signal is passed to the writer's `write()`, `writev()` and `end()` in an options object, the same object for every call."
                         },
                         {
                           "textRaw": "`preventClose` {boolean} If `true`, do not call `writer.end()` when the source ends. **Default:** `false`.",
@@ -464,7 +467,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -478,17 +482,17 @@
                       "desc": "The sync data source."
                     },
                     {
-                      "textRaw": "`...transforms` {Function|Object} Zero or more sync transforms.",
+                      "textRaw": "`...transforms` {Function | Object} Zero or more sync transforms.",
                       "name": "...transforms",
-                      "type": "Function|Object",
+                      "type": "Function | Object",
                       "desc": "Zero or more sync transforms.",
                       "optional": true
                     },
                     {
-                      "textRaw": "`writer` {Object} Destination with `write(chunk)` method.",
+                      "textRaw": "`writer` {Object} Destination with a `writeSync(chunk)` method.",
                       "name": "writer",
                       "type": "Object",
-                      "desc": "Destination with `write(chunk)` method."
+                      "desc": "Destination with a `writeSync(chunk)` method."
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -526,7 +530,7 @@
                   }
                 }
               ],
-              "desc": "<p>Synchronous version of <a href=\"#pipetosource-transforms-writer-options\"><code>pipeTo()</code></a>. The <code>source</code>, all transforms, and the\n<code>writer</code> must be synchronous. Cannot accept async iterables or promises.</p>\n<p>The <code>writer</code> must have the <code>*Sync</code> methods (<code>writeSync</code>, <code>writevSync</code>,\n<code>endSync</code>) and <code>fail()</code> for this to work.</p>\n<p><code>pipeToSync()</code> never falls back to the asynchronous writer methods. If\n<code>writer.endSync()</code> returns <code>-1</code> because the writer cannot close synchronously\n(for example, a <code>push()</code> writer whose consumer has not read all of the data\nyet), <code>pipeToSync()</code> throws <code>ERR_INVALID_STATE</code>. All of the data was accepted\nby then, so by default the writer is not failed: it can still be closed, for\nexample with <code>await writer.end()</code>. If the writer cannot be closed any other\nway (for example, it has no <code>end()</code> method), or the caller will not close it,\nset <code>failOnIncompleteClose</code> to fail it with the thrown error instead.</p>"
+              "desc": "<p>Synchronous version of <a href=\"#pipetosource-transforms-writer-options\"><code>pipeTo()</code></a>. The <code>source</code>, all transforms, and the\n<code>writer</code> must be synchronous. Cannot accept async iterables or promises.</p>\n<p>The <code>writer</code> must have a <code>writeSync()</code> method. The other methods are\noptional: <code>writevSync()</code> is used for batches of more than one chunk if it is\npresent, <code>endSync()</code> is called to close the writer (unless <code>preventClose</code> is\n<code>true</code>), and <code>fail()</code> is called if the pipe fails (unless <code>preventFail</code> is\n<code>true</code>). A writer without <code>endSync()</code> is not closed.</p>\n<p><code>pipeToSync()</code> never falls back to the asynchronous writer methods. If\n<code>writer.endSync()</code> returns <code>-1</code> because the writer cannot close synchronously\n(for example, a <code>push()</code> writer whose consumer has not read all of the data\nyet), <code>pipeToSync()</code> throws <code>ERR_INVALID_STATE</code>. All of the data was accepted\nby then, so by default the writer is not failed: it can still be closed, for\nexample with <code>await writer.end()</code>. If the writer cannot be closed any other\nway (for example, it has no <code>end()</code> method), or the caller will not close it,\nset <code>failOnIncompleteClose</code> to fail it with the thrown error instead.</p>"
             },
             {
               "textRaw": "`pull(source[, ...transforms][, options])`",
@@ -534,7 +538,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -542,15 +547,15 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {AsyncIterable|Iterable} The data source.",
+                      "textRaw": "`source` {AsyncIterable | Iterable} The data source.",
                       "name": "source",
-                      "type": "AsyncIterable|Iterable",
+                      "type": "AsyncIterable | Iterable",
                       "desc": "The data source."
                     },
                     {
-                      "textRaw": "`...transforms` {Function|Object} Zero or more transforms to apply.",
+                      "textRaw": "`...transforms` {Function | Object} Zero or more transforms to apply.",
                       "name": "...transforms",
-                      "type": "Function|Object",
+                      "type": "Function | Object",
                       "desc": "Zero or more transforms to apply.",
                       "optional": true
                     },
@@ -570,10 +575,10 @@
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array}[]",
+                    "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array[]}",
                     "name": "return",
                     "type": "AsyncIterable",
-                    "desc": "whose chunks fulfill with {Uint8Array}[]"
+                    "desc": "whose chunks fulfill with {Uint8Array[]}"
                   }
                 }
               ],
@@ -585,7 +590,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -599,18 +605,18 @@
                       "desc": "The sync data source."
                     },
                     {
-                      "textRaw": "`...transforms` {Function|Object} Zero or more sync transforms.",
+                      "textRaw": "`...transforms` {Function | Object} Zero or more sync transforms.",
                       "name": "...transforms",
-                      "type": "Function|Object",
+                      "type": "Function | Object",
                       "desc": "Zero or more sync transforms.",
                       "optional": true
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {Iterable} whose chunks return {Uint8Array}[]",
+                    "textRaw": "Returns: {Iterable} whose chunks return {Uint8Array[]}",
                     "name": "return",
                     "type": "Iterable",
-                    "desc": "whose chunks return {Uint8Array}[]"
+                    "desc": "whose chunks return {Uint8Array[]}"
                   }
                 }
               ],
@@ -630,7 +636,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -638,9 +645,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`...transforms` {Function|Object} Optional transforms applied to the readable side.",
+                      "textRaw": "`...transforms` {Function | Object} Optional transforms applied to the readable side.",
                       "name": "...transforms",
-                      "type": "Function|Object",
+                      "type": "Function | Object",
                       "desc": "Optional transforms applied to the readable side.",
                       "optional": true
                     },
@@ -685,10 +692,10 @@
                         "desc": "The writer side."
                       },
                       {
-                        "textRaw": "`readable` {AsyncIterable} whose chunks fulfill with {Uint8Array}[]",
+                        "textRaw": "`readable` {AsyncIterable} whose chunks fulfill with {Uint8Array[]}",
                         "name": "readable",
                         "type": "AsyncIterable",
-                        "desc": "whose chunks fulfill with {Uint8Array}[]"
+                        "desc": "whose chunks fulfill with {Uint8Array[]}"
                       }
                     ]
                   }
@@ -710,7 +717,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -790,7 +798,7 @@
                   }
                 }
               ],
-              "desc": "<p>Create a pair of connected duplex channels for bidirectional communication,\nsimilar to <code>socketpair()</code>. Data written to one channel's writer appears in\nthe other channel's readable.</p>\n<p>Each channel has:</p>\n<ul>\n<li><code>writer</code> — a [Writer interface][] object for sending data to the peer.</li>\n<li><code>readable</code> — an <a href=\"https://tc39.github.io/ecma262/#sec-asynciterable-interface\"><code>&#x3C;AsyncIterable></code></a> for reading data from the peer.</li>\n<li><code>close()</code> — close this end of the channel (idempotent).</li>\n<li><code>[Symbol.asyncDispose]()</code> — async dispose support for <code>await using</code>.</li>\n</ul>\n<pre><code class=\"language-mjs\">import { duplex, text } from 'node:stream/iter';\n\nconst [client, server] = duplex();\n\n// Server echoes back\nconst serving = (async () => {\n  for await (const chunks of server.readable) {\n    await server.writer.writev(chunks);\n  }\n  await server.writer.end();\n})();\n\nawait client.writer.write('hello');\nawait client.writer.end();\n\nconsole.log(await text(client.readable)); // 'hello'\nawait serving;\n</code></pre>\n<pre><code class=\"language-cjs\">const { duplex, text } = require('node:stream/iter');\n\nasync function run() {\n  const [client, server] = duplex();\n\n  // Server echoes back\n  const serving = (async () => {\n    for await (const chunks of server.readable) {\n      await server.writer.writev(chunks);\n    }\n    await server.writer.end();\n  })();\n\n  await client.writer.write('hello');\n  await client.writer.end();\n\n  console.log(await text(client.readable)); // 'hello'\n  await serving;\n}\n\nrun().catch(console.error);\n</code></pre>"
+              "desc": "<p>Create a pair of connected duplex channels for bidirectional communication,\nsimilar to <code>socketpair()</code>. Data written to one channel's writer appears in\nthe other channel's readable.</p>\n<p>Each channel has:</p>\n<ul>\n<li><code>writer</code> — a [Writer interface][] object for sending data to the peer.</li>\n<li><code>readable</code> — an <code class=\"type\"><a href=\"https://tc39.github.io/ecma262/#sec-asynciterable-interface\" class=\"type-link\">AsyncIterable</a></code> for reading data from the peer.</li>\n<li><code>close()</code> — close this end of the channel (idempotent).</li>\n<li><code>[Symbol.asyncDispose]()</code> — async dispose support for <code>await using</code>.</li>\n</ul>\n<pre><code class=\"language-mjs\">import { duplex, text } from 'node:stream/iter';\n\nconst [client, server] = duplex();\n\n// Server echoes back\nconst serving = (async () => {\n  for await (const chunks of server.readable) {\n    await server.writer.writev(chunks);\n  }\n  await server.writer.end();\n})();\n\nawait client.writer.write('hello');\nawait client.writer.end();\n\nconsole.log(await text(client.readable)); // 'hello'\nawait serving;\n</code></pre>\n<pre><code class=\"language-cjs\">const { duplex, text } = require('node:stream/iter');\n\nasync function run() {\n  const [client, server] = duplex();\n\n  // Server echoes back\n  const serving = (async () => {\n    for await (const chunks of server.readable) {\n      await server.writer.writev(chunks);\n    }\n    await server.writer.end();\n  })();\n\n  await client.writer.write('hello');\n  await client.writer.end();\n\n  console.log(await text(client.readable)); // 'hello'\n  await serving;\n}\n\nrun().catch(console.error);\n</code></pre>"
             }
           ],
           "displayName": "Duplex channels"
@@ -806,7 +814,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -814,10 +823,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {AsyncIterable|Iterable} whose chunks must be {Uint8Array}[]",
+                      "textRaw": "`source` {AsyncIterable | Iterable} whose chunks must be {Uint8Array[]}",
                       "name": "source",
-                      "type": "AsyncIterable|Iterable",
-                      "desc": "whose chunks must be {Uint8Array}[]"
+                      "type": "AsyncIterable | Iterable",
+                      "desc": "whose chunks must be {Uint8Array[]}"
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -855,7 +864,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -863,10 +873,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {AsyncIterable|Iterable} whose chunks must be {Uint8Array}[]",
+                      "textRaw": "`source` {AsyncIterable | Iterable} whose chunks must be {Uint8Array[]}",
                       "name": "source",
-                      "type": "AsyncIterable|Iterable",
-                      "desc": "whose chunks must be {Uint8Array}[]"
+                      "type": "AsyncIterable | Iterable",
+                      "desc": "whose chunks must be {Uint8Array[]}"
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -904,7 +914,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -912,10 +923,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {Iterable} whose chunks must be {Uint8Array}[]",
+                      "textRaw": "`source` {Iterable} whose chunks must be {Uint8Array[]}",
                       "name": "source",
                       "type": "Iterable",
-                      "desc": "whose chunks must be {Uint8Array}[]"
+                      "desc": "whose chunks must be {Uint8Array[]}"
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -947,7 +958,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -955,10 +967,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {Iterable} whose chunks must be {Uint8Array}[]",
+                      "textRaw": "`source` {Iterable} whose chunks must be {Uint8Array[]}",
                       "name": "source",
                       "type": "Iterable",
-                      "desc": "whose chunks must be {Uint8Array}[]"
+                      "desc": "whose chunks must be {Uint8Array[]}"
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -976,10 +988,9 @@
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {Uint8Array}[]",
+                    "textRaw": "Returns: {Uint8Array[]}",
                     "name": "return",
-                    "type": "Uint8Array",
-                    "desc": "[]"
+                    "type": "Uint8Array[]"
                   }
                 }
               ],
@@ -991,7 +1002,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -999,10 +1011,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {AsyncIterable|Iterable} whose chunks must be {Uint8Array}[]",
+                      "textRaw": "`source` {AsyncIterable | Iterable} whose chunks must be {Uint8Array[]}",
                       "name": "source",
-                      "type": "AsyncIterable|Iterable",
-                      "desc": "whose chunks must be {Uint8Array}[]"
+                      "type": "AsyncIterable | Iterable",
+                      "desc": "whose chunks must be {Uint8Array[]}"
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -1040,7 +1052,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1048,10 +1061,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {Iterable} whose chunks must be {Uint8Array}[]",
+                      "textRaw": "`source` {Iterable} whose chunks must be {Uint8Array[]}",
                       "name": "source",
                       "type": "Iterable",
-                      "desc": "whose chunks must be {Uint8Array}[]"
+                      "desc": "whose chunks must be {Uint8Array[]}"
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -1091,10 +1104,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {AsyncIterable|Iterable} whose chunks must be {Uint8Array}[]",
+                      "textRaw": "`source` {AsyncIterable | Iterable} whose chunks must be {Uint8Array[]}",
                       "name": "source",
-                      "type": "AsyncIterable|Iterable",
-                      "desc": "whose chunks must be {Uint8Array}[]"
+                      "type": "AsyncIterable | Iterable",
+                      "desc": "whose chunks must be {Uint8Array[]}"
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -1140,10 +1153,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {Iterable} whose chunks must be {Uint8Array}[]",
+                      "textRaw": "`source` {Iterable} whose chunks must be {Uint8Array[]}",
                       "name": "source",
                       "type": "Iterable",
-                      "desc": "whose chunks must be {Uint8Array}[]"
+                      "desc": "whose chunks must be {Uint8Array[]}"
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -1175,7 +1188,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1183,10 +1197,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {AsyncIterable|Iterable} whose chunks must be {Uint8Array}[]",
+                      "textRaw": "`source` {AsyncIterable | Iterable} whose chunks must be {Uint8Array[]}",
                       "name": "source",
-                      "type": "AsyncIterable|Iterable",
-                      "desc": "whose chunks must be {Uint8Array}[]"
+                      "type": "AsyncIterable | Iterable",
+                      "desc": "whose chunks must be {Uint8Array[]}"
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -1231,7 +1245,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1239,10 +1254,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {Iterable} whose chunks must be {Uint8Array}[]",
+                      "textRaw": "`source` {Iterable} whose chunks must be {Uint8Array[]}",
                       "name": "source",
                       "type": "Iterable",
-                      "desc": "whose chunks must be {Uint8Array}[]"
+                      "desc": "whose chunks must be {Uint8Array[]}"
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -1288,7 +1303,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1303,9 +1319,9 @@
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {Promise|null}",
+                    "textRaw": "Returns: {Promise | null}",
                     "name": "return",
-                    "type": "Promise|null"
+                    "type": "Promise | null"
                   }
                 }
               ],
@@ -1317,7 +1333,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1325,10 +1342,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`...sources` {AsyncIterable|Iterable} whose chunks must be {Uint8Array}[]",
+                      "textRaw": "`...sources` {AsyncIterable | Iterable} whose chunks must be {Uint8Array[]}",
                       "name": "...sources",
-                      "type": "AsyncIterable|Iterable",
-                      "desc": "whose chunks must be {Uint8Array}[]"
+                      "type": "AsyncIterable | Iterable",
+                      "desc": "whose chunks must be {Uint8Array[]}"
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -1345,10 +1362,10 @@
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array}[]",
+                    "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array[]}",
                     "name": "return",
                     "type": "AsyncIterable",
-                    "desc": "whose chunks fulfill with {Uint8Array}[]"
+                    "desc": "whose chunks fulfill with {Uint8Array[]}"
                   }
                 }
               ],
@@ -1360,7 +1377,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1390,7 +1408,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1426,7 +1445,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1508,9 +1528,9 @@
                     {
                       "params": [
                         {
-                          "textRaw": "`...transforms` {Function|Object}",
+                          "textRaw": "`...transforms` {Function | Object}",
                           "name": "...transforms",
-                          "type": "Function|Object",
+                          "type": "Function | Object",
                           "optional": true
                         },
                         {
@@ -1528,10 +1548,10 @@
                         }
                       ],
                       "return": {
-                        "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array}[]",
+                        "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array[]}",
                         "name": "return",
                         "type": "AsyncIterable",
-                        "desc": "whose chunks fulfill with {Uint8Array}[]"
+                        "desc": "whose chunks fulfill with {Uint8Array[]}"
                       }
                     }
                   ],
@@ -1564,7 +1584,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1572,9 +1593,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`input` {AsyncIterable|Iterable|BroadcastChannel}",
+                      "textRaw": "`input` {AsyncIterable | Iterable | BroadcastChannel}",
                       "name": "input",
-                      "type": "AsyncIterable|Iterable|BroadcastChannel"
+                      "type": "AsyncIterable | Iterable | BroadcastChannel"
                     },
                     {
                       "textRaw": "`options` {Object} Same as `broadcast()`.",
@@ -1585,14 +1606,14 @@
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {BroadcastChannel|Object} A `broadcastProtocol` input returns its {BroadcastChannel} directly. Other inputs return `{ writer, broadcast }`.",
+                    "textRaw": "Returns: {BroadcastChannel | Object} A `broadcastProtocol` input returns its {BroadcastChannel} directly. Other inputs return `{ writer, broadcast }`.",
                     "name": "return",
-                    "type": "BroadcastChannel|Object",
+                    "type": "BroadcastChannel | Object",
                     "desc": "A `broadcastProtocol` input returns its {BroadcastChannel} directly. Other inputs return `{ writer, broadcast }`."
                   }
                 }
               ],
-              "desc": "<p>Create a <a href=\"worker_threads.html#class-broadcastchannel-extends-eventtarget\"><code>&#x3C;BroadcastChannel></code></a> from an existing source. The source is consumed\nautomatically and pushed to all subscribers.</p>"
+              "desc": "<p>Create a <code class=\"type\"><a href=\"worker_threads.html#class-broadcastchannel-extends-eventtarget\" class=\"type-link\">BroadcastChannel</a></code> from an existing source. The source is consumed\nautomatically and pushed to all subscribers.</p>"
             },
             {
               "textRaw": "`share(source[, options])`",
@@ -1600,7 +1621,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1656,7 +1678,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v25.9.0"
+                  "v25.9.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1722,9 +1745,9 @@
                     {
                       "params": [
                         {
-                          "textRaw": "`input` {AsyncIterable|Shareable}",
+                          "textRaw": "`input` {AsyncIterable | Shareable}",
                           "name": "input",
-                          "type": "AsyncIterable|Shareable"
+                          "type": "AsyncIterable | Shareable"
                         },
                         {
                           "textRaw": "`options` {Object} Same as `share()`.",
@@ -1741,7 +1764,7 @@
                       }
                     }
                   ],
-                  "desc": "<p>Create a <a href=\"stream_iter.html#class-share\"><code>&#x3C;Share></code></a> from an existing source.</p>"
+                  "desc": "<p>Create a <code class=\"type\"><a href=\"stream_iter.html#class-share\" class=\"type-link\">Share</a></code> from an existing source.</p>"
                 }
               ],
               "methods": [
@@ -1771,9 +1794,9 @@
                     {
                       "params": [
                         {
-                          "textRaw": "`...transforms` {Function|Object}",
+                          "textRaw": "`...transforms` {Function | Object}",
                           "name": "...transforms",
-                          "type": "Function|Object",
+                          "type": "Function | Object",
                           "optional": true
                         },
                         {
@@ -1791,10 +1814,10 @@
                         }
                       ],
                       "return": {
-                        "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array}[]",
+                        "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array[]}",
                         "name": "return",
                         "type": "AsyncIterable",
-                        "desc": "whose chunks fulfill with {Uint8Array}[]"
+                        "desc": "whose chunks fulfill with {Uint8Array[]}"
                       }
                     }
                   ],
@@ -1832,7 +1855,8 @@
                   "type": "classMethod",
                   "meta": {
                     "added": [
-                      "v25.9.0"
+                      "v25.9.0",
+                      "v24.20.0"
                     ],
                     "changes": []
                   },
@@ -1840,9 +1864,9 @@
                     {
                       "params": [
                         {
-                          "textRaw": "`input` {Iterable|SyncShareable}",
+                          "textRaw": "`input` {Iterable | SyncShareable}",
                           "name": "input",
-                          "type": "Iterable|SyncShareable"
+                          "type": "Iterable | SyncShareable"
                         },
                         {
                           "textRaw": "`options` {Object}",
@@ -1887,17 +1911,17 @@
                     {
                       "params": [
                         {
-                          "textRaw": "`...transforms` {Function|Object}",
+                          "textRaw": "`...transforms` {Function | Object}",
                           "name": "...transforms",
-                          "type": "Function|Object",
+                          "type": "Function | Object",
                           "optional": true
                         }
                       ],
                       "return": {
-                        "textRaw": "Returns: {Iterable} whose chunks return {Uint8Array}[]",
+                        "textRaw": "Returns: {Iterable} whose chunks return {Uint8Array[]}",
                         "name": "return",
                         "type": "Iterable",
-                        "desc": "whose chunks return {Uint8Array}[]"
+                        "desc": "whose chunks return {Uint8Array[]}"
                       }
                     }
                   ],
@@ -1976,7 +2000,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.1.0"
+                  "v26.1.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -1986,17 +2011,17 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`readable` {stream.Readable|Object} A classic Readable stream or a compatible object with `read()`, `pipe()`, `destroy()`, `on()`, and `removeListener()` methods.",
+                      "textRaw": "`readable` {stream.Readable | Object} A classic Readable stream or a compatible object with `read()`, `pipe()`, `destroy()`, `on()`, and `removeListener()` methods.",
                       "name": "readable",
-                      "type": "stream.Readable|Object",
+                      "type": "stream.Readable | Object",
                       "desc": "A classic Readable stream or a compatible object with `read()`, `pipe()`, `destroy()`, `on()`, and `removeListener()` methods."
                     }
                   ],
                   "return": {
-                    "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array}[]",
+                    "textRaw": "Returns: {AsyncIterable} whose chunks fulfill with {Uint8Array[]}",
                     "name": "return",
                     "type": "AsyncIterable",
-                    "desc": "whose chunks fulfill with {Uint8Array}[]"
+                    "desc": "whose chunks fulfill with {Uint8Array[]}"
                   }
                 }
               ],
@@ -2008,7 +2033,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.1.0"
+                  "v26.1.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -2018,9 +2044,9 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`writable` {stream.Writable|Object} A classic Writable stream or a compatible object with `write()`, `end()`, `destroy()`, `on()`, and `removeListener()` methods.",
+                      "textRaw": "`writable` {stream.Writable | Object} A classic Writable stream or a compatible object with `write()`, `end()`, `destroy()`, `on()`, and `removeListener()` methods.",
                       "name": "writable",
-                      "type": "stream.Writable|Object",
+                      "type": "stream.Writable | Object",
                       "desc": "A classic Writable stream or a compatible object with `write()`, `end()`, `destroy()`, `on()`, and `removeListener()` methods."
                     },
                     {
@@ -2073,7 +2099,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.1.0"
+                  "v26.1.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -2083,10 +2110,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {AsyncIterable} whose chunks must fulfill with {Uint8Array}[] the return value of `pull()` or `from()`.",
+                      "textRaw": "`source` {AsyncIterable} whose chunks must fulfill with {Uint8Array[]} the return value of `pull()` or `from()`.",
                       "name": "source",
                       "type": "AsyncIterable",
-                      "desc": "whose chunks must fulfill with {Uint8Array}[] the return value of `pull()` or `from()`."
+                      "desc": "whose chunks must fulfill with {Uint8Array[]} the return value of `pull()` or `from()`."
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -2125,7 +2152,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.1.0"
+                  "v26.1.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -2135,10 +2163,10 @@
                 {
                   "params": [
                     {
-                      "textRaw": "`source` {Iterable} whose chunks must return {Uint8Array}[], such as the return value of `pullSync()` or `fromSync()`.",
+                      "textRaw": "`source` {Iterable} whose chunks must return {Uint8Array[]}, such as the return value of `pullSync()` or `fromSync()`.",
                       "name": "source",
                       "type": "Iterable",
-                      "desc": "whose chunks must return {Uint8Array}[], such as the return value of `pullSync()` or `fromSync()`."
+                      "desc": "whose chunks must return {Uint8Array[]}, such as the return value of `pullSync()` or `fromSync()`."
                     },
                     {
                       "textRaw": "`options` {Object}",
@@ -2171,7 +2199,8 @@
               "type": "method",
               "meta": {
                 "added": [
-                  "v26.1.0"
+                  "v26.1.0",
+                  "v24.20.0"
                 ],
                 "changes": []
               },
@@ -2209,7 +2238,7 @@
               "textRaw": "`Stream.broadcastProtocol`",
               "name": "broadcastProtocol",
               "type": "property",
-              "desc": "<ul>\n<li>Value: <code>Symbol.for('Stream.broadcastProtocol')</code></li>\n</ul>\n<p>The value must be a function. When called by <code>Broadcast.from()</code>, it receives\nthe options passed to <code>Broadcast.from()</code> and must return an object conforming\nto the <a href=\"worker_threads.html#class-broadcastchannel-extends-eventtarget\"><code>&#x3C;BroadcastChannel></code></a> interface. The implementation is fully custom -- it can\nmanage consumers, buffering, and backpressure however it wants.</p>\n<pre><code class=\"language-mjs\">import {\n  broadcast as createBroadcast,\n  Broadcast,\n  text,\n} from 'node:stream/iter';\n\n// This example defers to the built-in Broadcast, but a custom\n// implementation could use any mechanism.\nclass MessageBus {\n  #broadcast;\n  #writer;\n\n  constructor() {\n    const { writer, broadcast } = createBroadcast();\n    this.#writer = writer;\n    this.#broadcast = broadcast;\n  }\n\n  [Symbol.for('Stream.broadcastProtocol')](options) {\n    return this.#broadcast;\n  }\n\n  send(data) {\n    this.#writer.write(new TextEncoder().encode(data));\n  }\n\n  close() {\n    this.#writer.end();\n  }\n}\n\nconst bus = new MessageBus();\nconst broadcast = Broadcast.from(bus);\nconst consumer = broadcast.push();\nbus.send('hello');\nbus.close();\nconsole.log(await text(consumer)); // 'hello'\n</code></pre>\n<pre><code class=\"language-cjs\">const {\n  broadcast: createBroadcast,\n  Broadcast,\n  text,\n} = require('node:stream/iter');\n\n// This example defers to the built-in Broadcast, but a custom\n// implementation could use any mechanism.\nclass MessageBus {\n  #broadcast;\n  #writer;\n\n  constructor() {\n    const { writer, broadcast } = createBroadcast();\n    this.#writer = writer;\n    this.#broadcast = broadcast;\n  }\n\n  [Symbol.for('Stream.broadcastProtocol')](options) {\n    return this.#broadcast;\n  }\n\n  send(data) {\n    this.#writer.write(new TextEncoder().encode(data));\n  }\n\n  close() {\n    this.#writer.end();\n  }\n}\n\nconst bus = new MessageBus();\nconst broadcast = Broadcast.from(bus);\nconst consumer = broadcast.push();\nbus.send('hello');\nbus.close();\ntext(consumer).then(console.log); // 'hello'\n</code></pre>"
+              "desc": "<ul>\n<li>Value: <code>Symbol.for('Stream.broadcastProtocol')</code></li>\n</ul>\n<p>The value must be a function. When called by <code>Broadcast.from()</code>, it receives\nthe options passed to <code>Broadcast.from()</code> and must return an object conforming\nto the <code class=\"type\"><a href=\"worker_threads.html#class-broadcastchannel-extends-eventtarget\" class=\"type-link\">BroadcastChannel</a></code> interface. The implementation is fully custom -- it can\nmanage consumers, buffering, and backpressure however it wants.</p>\n<pre><code class=\"language-mjs\">import {\n  broadcast as createBroadcast,\n  Broadcast,\n  text,\n} from 'node:stream/iter';\n\n// This example defers to the built-in Broadcast, but a custom\n// implementation could use any mechanism.\nclass MessageBus {\n  #broadcast;\n  #writer;\n\n  constructor() {\n    const { writer, broadcast } = createBroadcast();\n    this.#writer = writer;\n    this.#broadcast = broadcast;\n  }\n\n  [Symbol.for('Stream.broadcastProtocol')](options) {\n    return this.#broadcast;\n  }\n\n  send(data) {\n    this.#writer.write(new TextEncoder().encode(data));\n  }\n\n  close() {\n    this.#writer.end();\n  }\n}\n\nconst bus = new MessageBus();\nconst broadcast = Broadcast.from(bus);\nconst consumer = broadcast.push();\nbus.send('hello');\nbus.close();\nconsole.log(await text(consumer)); // 'hello'\n</code></pre>\n<pre><code class=\"language-cjs\">const {\n  broadcast: createBroadcast,\n  Broadcast,\n  text,\n} = require('node:stream/iter');\n\n// This example defers to the built-in Broadcast, but a custom\n// implementation could use any mechanism.\nclass MessageBus {\n  #broadcast;\n  #writer;\n\n  constructor() {\n    const { writer, broadcast } = createBroadcast();\n    this.#writer = writer;\n    this.#broadcast = broadcast;\n  }\n\n  [Symbol.for('Stream.broadcastProtocol')](options) {\n    return this.#broadcast;\n  }\n\n  send(data) {\n    this.#writer.write(new TextEncoder().encode(data));\n  }\n\n  close() {\n    this.#writer.end();\n  }\n}\n\nconst bus = new MessageBus();\nconst broadcast = Broadcast.from(bus);\nconst consumer = broadcast.push();\nbus.send('hello');\nbus.close();\ntext(consumer).then(console.log); // 'hello'\n</code></pre>"
             },
             {
               "textRaw": "`Stream.drainableProtocol`",
@@ -2221,13 +2250,13 @@
               "textRaw": "`Stream.shareProtocol`",
               "name": "shareProtocol",
               "type": "property",
-              "desc": "<ul>\n<li>Value: <code>Symbol.for('Stream.shareProtocol')</code></li>\n</ul>\n<p>The value must be a function. When called by <code>Share.from()</code>, it receives the\noptions passed to <code>Share.from()</code> and must return an object conforming to the\n<a href=\"stream_iter.html#class-share\"><code>&#x3C;Share></code></a> interface. The implementation is fully custom -- it can manage the shared\nsource, consumers, buffering, and backpressure however it wants.</p>\n<pre><code class=\"language-mjs\">import { share, Share, text } from 'node:stream/iter';\n\n// This example defers to the built-in share(), but a custom\n// implementation could use any mechanism.\nclass DataPool {\n  #share;\n\n  constructor(source) {\n    this.#share = share(source);\n  }\n\n  [Symbol.for('Stream.shareProtocol')](options) {\n    return this.#share;\n  }\n}\n\nconst pool = new DataPool(\n  (async function* () {\n    yield 'hello';\n  })(),\n);\n\nconst shared = Share.from(pool);\nconst consumer = shared.pull();\nconsole.log(await text(consumer)); // 'hello'\n</code></pre>\n<pre><code class=\"language-cjs\">const { share, Share, text } = require('node:stream/iter');\n\n// This example defers to the built-in share(), but a custom\n// implementation could use any mechanism.\nclass DataPool {\n  #share;\n\n  constructor(source) {\n    this.#share = share(source);\n  }\n\n  [Symbol.for('Stream.shareProtocol')](options) {\n    return this.#share;\n  }\n}\n\nconst pool = new DataPool(\n  (async function* () {\n    yield 'hello';\n  })(),\n);\n\nconst shared = Share.from(pool);\nconst consumer = shared.pull();\ntext(consumer).then(console.log); // 'hello'\n</code></pre>"
+              "desc": "<ul>\n<li>Value: <code>Symbol.for('Stream.shareProtocol')</code></li>\n</ul>\n<p>The value must be a function. When called by <code>Share.from()</code>, it receives the\noptions passed to <code>Share.from()</code> and must return an object conforming to the\n<code class=\"type\"><a href=\"stream_iter.html#class-share\" class=\"type-link\">Share</a></code> interface. The implementation is fully custom -- it can manage the shared\nsource, consumers, buffering, and backpressure however it wants.</p>\n<pre><code class=\"language-mjs\">import { share, Share, text } from 'node:stream/iter';\n\n// This example defers to the built-in share(), but a custom\n// implementation could use any mechanism.\nclass DataPool {\n  #share;\n\n  constructor(source) {\n    this.#share = share(source);\n  }\n\n  [Symbol.for('Stream.shareProtocol')](options) {\n    return this.#share;\n  }\n}\n\nconst pool = new DataPool(\n  (async function* () {\n    yield 'hello';\n  })(),\n);\n\nconst shared = Share.from(pool);\nconst consumer = shared.pull();\nconsole.log(await text(consumer)); // 'hello'\n</code></pre>\n<pre><code class=\"language-cjs\">const { share, Share, text } = require('node:stream/iter');\n\n// This example defers to the built-in share(), but a custom\n// implementation could use any mechanism.\nclass DataPool {\n  #share;\n\n  constructor(source) {\n    this.#share = share(source);\n  }\n\n  [Symbol.for('Stream.shareProtocol')](options) {\n    return this.#share;\n  }\n}\n\nconst pool = new DataPool(\n  (async function* () {\n    yield 'hello';\n  })(),\n);\n\nconst shared = Share.from(pool);\nconst consumer = shared.pull();\ntext(consumer).then(console.log); // 'hello'\n</code></pre>"
             },
             {
               "textRaw": "`Stream.shareSyncProtocol`",
               "name": "shareSyncProtocol",
               "type": "property",
-              "desc": "<ul>\n<li>Value: <code>Symbol.for('Stream.shareSyncProtocol')</code></li>\n</ul>\n<p>The value must be a function. When called by <code>SyncShare.fromSync()</code>, it receives\nthe options passed to <code>SyncShare.fromSync()</code> and must return an object conforming\nto the <a href=\"stream_iter.html#class-syncshare\"><code>&#x3C;SyncShare></code></a> interface. The implementation is fully custom -- it can manage\nthe shared source, consumers, and buffering however it wants.</p>\n<pre><code class=\"language-mjs\">import { shareSync, SyncShare, textSync } from 'node:stream/iter';\n\n// This example defers to the built-in shareSync(), but a custom\n// implementation could use any mechanism.\nclass SyncDataPool {\n  #share;\n\n  constructor(source) {\n    this.#share = shareSync(source);\n  }\n\n  [Symbol.for('Stream.shareSyncProtocol')](options) {\n    return this.#share;\n  }\n}\n\nconst encoder = new TextEncoder();\nconst pool = new SyncDataPool(\n  function* () {\n    yield [encoder.encode('hello')];\n  }(),\n);\n\nconst shared = SyncShare.fromSync(pool);\nconst consumer = shared.pull();\nconsole.log(textSync(consumer)); // 'hello'\n</code></pre>\n<pre><code class=\"language-cjs\">const { shareSync, SyncShare, textSync } = require('node:stream/iter');\n\n// This example defers to the built-in shareSync(), but a custom\n// implementation could use any mechanism.\nclass SyncDataPool {\n  #share;\n\n  constructor(source) {\n    this.#share = shareSync(source);\n  }\n\n  [Symbol.for('Stream.shareSyncProtocol')](options) {\n    return this.#share;\n  }\n}\n\nconst encoder = new TextEncoder();\nconst pool = new SyncDataPool(\n  function* () {\n    yield [encoder.encode('hello')];\n  }(),\n);\n\nconst shared = SyncShare.fromSync(pool);\nconst consumer = shared.pull();\nconsole.log(textSync(consumer)); // 'hello'\n</code></pre>"
+              "desc": "<ul>\n<li>Value: <code>Symbol.for('Stream.shareSyncProtocol')</code></li>\n</ul>\n<p>The value must be a function. When called by <code>SyncShare.fromSync()</code>, it receives\nthe options passed to <code>SyncShare.fromSync()</code> and must return an object conforming\nto the <code class=\"type\"><a href=\"stream_iter.html#class-syncshare\" class=\"type-link\">SyncShare</a></code> interface. The implementation is fully custom -- it can manage\nthe shared source, consumers, and buffering however it wants.</p>\n<pre><code class=\"language-mjs\">import { shareSync, SyncShare, textSync } from 'node:stream/iter';\n\n// This example defers to the built-in shareSync(), but a custom\n// implementation could use any mechanism.\nclass SyncDataPool {\n  #share;\n\n  constructor(source) {\n    this.#share = shareSync(source);\n  }\n\n  [Symbol.for('Stream.shareSyncProtocol')](options) {\n    return this.#share;\n  }\n}\n\nconst encoder = new TextEncoder();\nconst pool = new SyncDataPool(\n  function* () {\n    yield [encoder.encode('hello')];\n  }(),\n);\n\nconst shared = SyncShare.fromSync(pool);\nconst consumer = shared.pull();\nconsole.log(textSync(consumer)); // 'hello'\n</code></pre>\n<pre><code class=\"language-cjs\">const { shareSync, SyncShare, textSync } = require('node:stream/iter');\n\n// This example defers to the built-in shareSync(), but a custom\n// implementation could use any mechanism.\nclass SyncDataPool {\n  #share;\n\n  constructor(source) {\n    this.#share = shareSync(source);\n  }\n\n  [Symbol.for('Stream.shareSyncProtocol')](options) {\n    return this.#share;\n  }\n}\n\nconst encoder = new TextEncoder();\nconst pool = new SyncDataPool(\n  function* () {\n    yield [encoder.encode('hello')];\n  }(),\n);\n\nconst shared = SyncShare.fromSync(pool);\nconst consumer = shared.pull();\nconsole.log(textSync(consumer)); // 'hello'\n</code></pre>"
             },
             {
               "textRaw": "`Stream.toAsyncStreamable`",

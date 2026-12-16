@@ -47,15 +47,6 @@ using v8::String;
 using v8::Uint32;
 using v8::Value;
 
-// If a UTF-16 character is a low/trailing surrogate.
-CHAR_TEST(16, IsUnicodeTrail, (ch & 0xFC00) == 0xDC00)
-
-// If a UTF-16 character is a surrogate.
-CHAR_TEST(16, IsUnicodeSurrogate, (ch & 0xF800) == 0xD800)
-
-// If a UTF-16 surrogate is a low/trailing one.
-CHAR_TEST(16, IsUnicodeSurrogateTrail, (ch & 0x400) != 0)
-
 static void GetOwnNonIndexProperties(
     const FunctionCallbackInfo<Value>& args) {
   Isolate* isolate = args.GetIsolate();
@@ -218,7 +209,9 @@ static uint32_t GetUVHandleTypeCode(const uv_handle_type type) {
     case UV_UNKNOWN_HANDLE:
       return 5;
     default:
-      ABORT();
+      // The type is known by libuv, just not exposed to JS land, so report it
+      // as `UNKNOWN`.
+      return 5;
   }
 }
 
@@ -361,6 +354,7 @@ static void IsInsideNodeModules(const FunctionCallbackInfo<Value>& args) {
   args.GetReturnValue().Set(result);
 }
 
+template <bool return_module>
 static void DefineLazyPropertiesGetter(
     Local<v8::Name> name, const v8::PropertyCallbackInfo<Value>& info) {
   Isolate* isolate = info.GetIsolate();
@@ -369,7 +363,7 @@ static void DefineLazyPropertiesGetter(
   // When this getter is invoked in a vm context, the `Realm::GetCurrent(info)`
   // returns a nullptr and retrieve the creation context via `this` object and
   // get the creation Realm.
-  Local<Value> receiver_val = info.HolderV2();
+  Local<Value> receiver_val = info.Holder();
   if (!receiver_val->IsObject()) {
     THROW_ERR_INVALID_INVOCATION(isolate);
     return;
@@ -390,6 +384,10 @@ static void DefineLazyPropertiesGetter(
     // V8 will have scheduled an error to be thrown.
     return;
   }
+  if constexpr (return_module) {
+    info.GetReturnValue().Set(require_result);
+    return;
+  }
   Local<Value> ret;
   if (!require_result.As<v8::Object>()->Get(context, name).ToLocal(&ret)) {
     // V8 will have scheduled an error to be thrown.
@@ -399,13 +397,15 @@ static void DefineLazyPropertiesGetter(
 }
 
 static void DefineLazyProperties(const FunctionCallbackInfo<Value>& args) {
-  // target: object, id: string, keys: string[][, enumerable = true]
+  // target: object, source: string | object, keys: string[],
+  // enumerable: boolean = true
   CHECK_GE(args.Length(), 3);
   // target: Object where to define the lazy properties.
   CHECK(args[0]->IsObject());
-  // id: Internal module to lazy-load where the API to expose are implemented.
-  CHECK(args[1]->IsString());
-  // keys: Keys to map from `require(id)` and `target`.
+  // source: Internal module ID for named exports, or a map from property names
+  // to module IDs for modules whose entire exports object is the lazy value.
+  CHECK(args[1]->IsString() || args[1]->IsObject());
+  // keys: Property names to expose on `target`.
   CHECK(args[2]->IsArray());
   // enumerable: Whether the property should be enumerable.
   CHECK(args.Length() == 3 || args[3]->IsBoolean());
@@ -413,7 +413,7 @@ static void DefineLazyProperties(const FunctionCallbackInfo<Value>& args) {
   auto context = args.GetIsolate()->GetCurrentContext();
 
   auto target = args[0].As<Object>();
-  Local<Value> id = args[1];
+  Local<Value> source = args[1];
   v8::PropertyAttribute attribute =
       args.Length() == 3 || args[3]->IsTrue() ? v8::None : v8::DontEnum;
 
@@ -426,12 +426,19 @@ static void DefineLazyProperties(const FunctionCallbackInfo<Value>& args) {
       return;
     }
     CHECK(key->IsString());
+    Local<Value> id = source;
+    auto getter = DefineLazyPropertiesGetter<false>;
+    if (source->IsObject()) {
+      if (!source.As<Object>()->Get(context, key).ToLocal(&id)) {
+        // V8 will have scheduled an error to be thrown.
+        return;
+      }
+      CHECK(id->IsString());
+      getter = DefineLazyPropertiesGetter<true>;
+    }
     if (target
-            ->SetLazyDataProperty(context,
-                                  key.As<String>(),
-                                  DefineLazyPropertiesGetter,
-                                  id,
-                                  attribute)
+            ->SetLazyDataProperty(
+                context, key.As<String>(), getter, id, attribute)
             .IsNothing()) {
       // V8 will have scheduled an error to be thrown.
       return;
@@ -508,7 +515,8 @@ void RegisterExternalReferences(ExternalReferenceRegistry* registry) {
   registry->Register(ParseEnv);
   registry->Register(IsInsideNodeModules);
   registry->Register(DefineLazyProperties);
-  registry->Register(DefineLazyPropertiesGetter);
+  registry->Register(DefineLazyPropertiesGetter<false>);
+  registry->Register(DefineLazyPropertiesGetter<true>);
   registry->Register(ConstructSharedArrayBuffer);
   registry->Register(MarkPromiseAsHandled);
 }
@@ -522,7 +530,7 @@ void Initialize(Local<Object> target,
 
   {
     const Local<Object> prototype =
-        SharedArrayBuffer::New(isolate, 0)->GetPrototypeV2().As<Object>();
+        SharedArrayBuffer::New(isolate, 0)->GetPrototype().As<Object>();
     const Local<Object> descriptor =
         prototype
             ->GetOwnPropertyDescriptor(

@@ -6,25 +6,26 @@ const { stripVTControlCharacters } = require('util');
 
 const input = ['const foo = {', '};', 'foo'];
 
-function run({ useColors }) {
-  const { replServer, output } = startNewREPLServer({ useColors });
+async function run({ useColors }) {
+  const { replServer, output, run: write } = startNewREPLServer({ useColors });
 
-  replServer.on('exit', common.mustCall(() => {
-    // The output contains various escape codes, including
-    // screen clears and others, so we trim them all to
-    // simplify this test.
-    const actual = stripVTControlCharacters(output.accumulator);
+  await write(input);
 
-    const firstStatementIdx = actual.indexOf(input.slice(0, 1).join('\n| '));
-    assert(firstStatementIdx > -1);
+  // The output contains various escape codes, including
+  // screen clears and others, so we trim them all to
+  // simplify this test.
+  const actual = stripVTControlCharacters(output.accumulator);
 
-    assert(actual.slice(firstStatementIdx).includes('undefined'));
-    assert(actual.slice(firstStatementIdx).includes('foo'));
-  }));
+  const firstStatementIdx = actual.indexOf(input.slice(0, 1).join('\n| '));
+  assert(firstStatementIdx > -1);
 
-  input.forEach((line) => replServer.write(`${line}\n`));
+  assert(actual.slice(firstStatementIdx).includes('undefined'));
+  assert(actual.slice(firstStatementIdx).includes('foo'));
+
+  replServer.on('exit', common.mustCall());
   replServer.close();
 }
 
-run({ useColors: true });
-run({ useColors: false });
+run({ useColors: true })
+  .then(() => run({ useColors: false }))
+  .then(common.mustCall());

@@ -19,13 +19,11 @@ const isBoringSSL = commonIsBoringSSL;
 let keyTypeMismatchCode;
 if (hasOpenSSL(4, 0)) {
   keyTypeMismatchCode =
-    /^ERR_(CRYPTO_INCOMPATIBLE_KEY|OSSL_EVP_(OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE|INTERNAL_ERROR))$/;
-} else if (hasOpenSSL(3)) {
-  keyTypeMismatchCode =
-    /^ERR_(CRYPTO_INCOMPATIBLE_KEY|OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE)$/;
+    /^ERR_OSSL_EVP_(OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE|INTERNAL_ERROR)$/;
+} else if (!isBoringSSL) {
+  keyTypeMismatchCode = 'ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE';
 } else {
-  keyTypeMismatchCode =
-    /^ERR_(CRYPTO_INCOMPATIBLE_KEY|OSSL_EVP_DIFFERENT_KEY_TYPES)$/;
+  keyTypeMismatchCode = 'ERR_OSSL_EVP_DIFFERENT_KEY_TYPES';
 }
 
 assert.throws(() => crypto.diffieHellman(), {
@@ -206,7 +204,7 @@ function testDH(options, expected) {
 // Verifies diffieHellman fails with expected error, both sync and async.
 function testDHError(options, expected) {
   assert.throws(() => crypto.diffieHellman(options), expected);
-  const callback = common.mustCall((err) => {
+  crypto.diffieHellman(options, common.mustCall((err) => {
     assert.ok(err);
     for (const [key, value] of Object.entries(expected)) {
       if (value instanceof RegExp) {
@@ -215,12 +213,7 @@ function testDHError(options, expected) {
         assert.strictEqual(err[key], value);
       }
     }
-  });
-  try {
-    crypto.diffieHellman(options, callback);
-  } catch (err) {
-    callback(err);
-  }
+  }));
 }
 
 {
@@ -230,12 +223,12 @@ function testDHError(options, expected) {
 
   assert.throws(() => crypto.diffieHellman({ privateKey }), {
     name: 'TypeError',
-    code: 'ERR_INVALID_ARG_VALUE',
+    code: 'ERR_INVALID_ARG_TYPE',
   });
 
   assert.throws(() => crypto.diffieHellman({ publicKey }), {
     name: 'TypeError',
-    code: 'ERR_INVALID_ARG_VALUE',
+    code: 'ERR_INVALID_ARG_TYPE',
   });
 }
 
@@ -304,12 +297,12 @@ if (isBoringSSL) {
 
   assert.throws(() => crypto.diffieHellman({ privateKey: alicePrivateKey }), {
     name: 'TypeError',
-    code: 'ERR_INVALID_ARG_VALUE',
+    code: 'ERR_INVALID_ARG_TYPE',
   });
 
   assert.throws(() => crypto.diffieHellman({ publicKey: alicePublicKey }), {
     name: 'TypeError',
-    code: 'ERR_INVALID_ARG_VALUE',
+    code: 'ERR_INVALID_ARG_TYPE',
   });
 
   const privateKey = Buffer.from(
@@ -348,15 +341,6 @@ if (isBoringSSL) {
     // Same generator, but different primes.
       [{ group: 'modp5' }, { group: 'modp18' }]];
 
-    // TODO(danbev): Take a closer look if there should be a check in OpenSSL3
-    // when the dh parameters differ.
-    if (!hasOpenSSL(3)) {
-    // Same primes, but different generator.
-      list.push([{ group: 'modp5' }, { prime: group.getPrime(), generator: 5 }]);
-      // Same generator, but different primes.
-      list.push([{ primeLength: 1024 }, { primeLength: 1024 }]);
-    }
-
     for (const [params1, params2] of list) {
       const options = {
         privateKey: crypto.generateKeyPairSync('dh', params1).privateKey,
@@ -364,9 +348,7 @@ if (isBoringSSL) {
       };
       testDHError(options, {
         name: 'Error',
-        code: hasOpenSSL(3) ?
-          'ERR_OSSL_MISMATCHING_DOMAIN_PARAMETERS' :
-          'ERR_OSSL_EVP_DIFFERENT_PARAMETERS'
+        code: 'ERR_OSSL_MISMATCHING_DOMAIN_PARAMETERS'
       });
     }
   }
@@ -427,9 +409,9 @@ test(crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }),
   };
   testDHError(options, {
     name: 'Error',
-    code: hasOpenSSL(3) ?
-      'ERR_OSSL_MISMATCHING_DOMAIN_PARAMETERS' :
-      'ERR_OSSL_EVP_DIFFERENT_PARAMETERS'
+    code: isBoringSSL ?
+      'ERR_OSSL_EVP_DIFFERENT_PARAMETERS' :
+      'ERR_OSSL_MISMATCHING_DOMAIN_PARAMETERS'
   });
 }
 
@@ -583,9 +565,9 @@ for (const { privateKey: alicePriv, publicKey: bobPub } of [
     testDHError({
       privateKey: privKey(ec256.privateKey),
       publicKey: pubKey(ec384.publicKey),
-    }, { code: hasOpenSSL(3) ?
-      'ERR_OSSL_MISMATCHING_DOMAIN_PARAMETERS' :
-      'ERR_OSSL_EVP_DIFFERENT_PARAMETERS' });
+    }, { code: isBoringSSL ?
+      'ERR_OSSL_EVP_DIFFERENT_PARAMETERS' :
+      'ERR_OSSL_MISMATCHING_DOMAIN_PARAMETERS' });
 
     // Incompatible key types (ec + x25519)
     testDHError({
@@ -598,8 +580,8 @@ for (const { privateKey: alicePriv, publicKey: bobPub } of [
       privateKey: privKey(ed25519.privateKey),
       publicKey: pubKey(ed25519.publicKey),
     }, { code: hasOpenSSL(4, 0) ?
-      /^ERR_(CRYPTO_INCOMPATIBLE_KEY|OSSL_EVP_(OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE|INTERNAL_ERROR))$/ :
-      /^ERR_(CRYPTO_INCOMPATIBLE_KEY|OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE)$/ });
+      /^ERR_OSSL_EVP_(OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE|INTERNAL_ERROR)$/ :
+      'ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE' });
 
     if (!isBoringSSL) {
       // Incompatible key types (x448 + x25519)
@@ -614,8 +596,6 @@ for (const { privateKey: alicePriv, publicKey: bobPub } of [
       privateKey: privKey(x25519.privateKey),
       publicKey: pubKey(zeroX25519PublicKey),
     }, isBoringSSL ? { code: 'ERR_OSSL_EVP_INVALID_PEER_KEY' } :
-      hasOpenSSL(3) ?
-        { code: 'ERR_OSSL_FAILED_DURING_DERIVATION' } :
-        { message: /Deriving bits failed/ });
+      { code: 'ERR_OSSL_FAILED_DURING_DERIVATION' });
   }
 }

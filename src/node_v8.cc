@@ -166,20 +166,12 @@ void BindingData::Deserialize(Local<Context> context,
                               int index,
                               InternalFieldInfoBase* info) {
   DCHECK_IS_SNAPSHOT_SLOT(index);
-  HandleScope scope(Isolate::GetCurrent());
-  Realm* realm = Realm::GetCurrent(context);
-  // Recreate the buffer in the constructor.
-  InternalFieldInfo* casted_info = static_cast<InternalFieldInfo*>(info);
-  BindingData* binding =
-      realm->AddBindingData<BindingData>(holder, casted_info);
-  CHECK_NOT_NULL(binding);
+  Realm::DeserializeBindingData<BindingData>(
+      context, holder, static_cast<InternalFieldInfo*>(info));
 }
 
 InternalFieldInfoBase* BindingData::Serialize(int index) {
-  DCHECK_IS_SNAPSHOT_SLOT(index);
-  InternalFieldInfo* info = internal_field_info_;
-  internal_field_info_ = nullptr;
-  return info;
+  return TakeInternalFieldInfo(index, &internal_field_info_);
 }
 
 void BindingData::MemoryInfo(MemoryTracker* tracker) const {
@@ -228,6 +220,22 @@ void SetHeapProfileNearHeapLimit(const FunctionCallbackInfo<Value>& args) {
 
   env->AddHeapProfileNearHeapLimitCallback();
   env->set_heap_profile_near_heap_limit(limit);
+}
+
+// Only used by tests, so that the pointer compression heap warning can be
+// exercised without allocating a large heap. Takes the "likely" and the
+// "certain" thresholds in bytes.
+void SetPointerCompressionHeapWarningThresholds(
+    const FunctionCallbackInfo<Value>& args) {
+  CHECK(args[0]->IsNumber());
+  CHECK(args[1]->IsNumber());
+  Environment* env = Environment::GetCurrent(args);
+  double likely = args[0].As<v8::Number>()->Value();
+  double certain = args[1].As<v8::Number>()->Value();
+  CHECK_GE(likely, 0);
+  CHECK_GE(certain, 0);
+  env->set_pointer_compression_heap_warning_thresholds(
+      static_cast<uint64_t>(likely), static_cast<uint64_t>(certain));
 }
 
 void UpdateHeapStatisticsBuffer(const FunctionCallbackInfo<Value>& args) {
@@ -323,16 +331,37 @@ void StartHeapProfile(const FunctionCallbackInfo<Value>& args) {
 void StopHeapProfile(const FunctionCallbackInfo<Value>& args) {
   Environment* env = Environment::GetCurrent(args);
   Isolate* isolate = env->isolate();
-  std::ostringstream out_stream;
-  bool success = node::SerializeHeapProfile(isolate, out_stream);
+  std::string profile;
+  bool success = node::SerializeHeapProfile(isolate, profile);
   if (success) {
     isolate->GetHeapProfiler()->StopSamplingHeapProfiler();
     Local<Value> result;
-    if (ToV8Value(env->context(), out_stream.str(), isolate).ToLocal(&result)) {
+    if (ToV8Value(env->context(), profile, isolate).ToLocal(&result)) {
       args.GetReturnValue().Set(result);
     }
   } else {
     THROW_ERR_HEAP_PROFILE_NOT_STARTED(isolate, "heap profile not started");
+  }
+}
+
+void SetHeapProfileSampleInterval(const FunctionCallbackInfo<Value>& args) {
+  CHECK_EQ(args.Length(), 1);
+  CHECK(args[0]->IsNumber());
+  double sample_interval = args[0].As<Number>()->Value();
+  CHECK_GE(sample_interval, 1);
+  CHECK_LE(sample_interval, kMaxSafeJsInteger);
+  args.GetIsolate()->GetHeapProfiler()->SetSamplingHeapProfilerInterval(
+      static_cast<uint64_t>(sample_interval));
+}
+
+void GetHeapProfileSamples(const FunctionCallbackInfo<Value>& args) {
+  Environment* env = Environment::GetCurrent(args);
+  auto samples =
+      env->isolate()->GetHeapProfiler()->GetSamplingHeapProfilerSamples();
+  Local<Array> result;
+  if (HeapProfileSamplesToV8Value(env->isolate(), env->context(), samples)
+          .ToLocal(&result)) {
+    args.GetReturnValue().Set(result);
   }
 }
 
@@ -752,6 +781,10 @@ void Initialize(Local<Object> target,
             SetHeapProfileNearHeapLimit);
   SetMethod(context,
             target,
+            "setPointerCompressionHeapWarningThresholds",
+            SetPointerCompressionHeapWarningThresholds);
+  SetMethod(context,
+            target,
             "updateHeapStatisticsBuffer",
             UpdateHeapStatisticsBuffer);
 
@@ -804,6 +837,11 @@ void Initialize(Local<Object> target,
   SetMethod(context, target, "stopCpuProfile", StopCpuProfile);
   SetMethod(context, target, "startHeapProfile", StartHeapProfile);
   SetMethod(context, target, "stopHeapProfile", StopHeapProfile);
+  SetMethod(context,
+            target,
+            "setHeapProfileSampleInterval",
+            SetHeapProfileSampleInterval);
+  SetMethod(context, target, "getHeapProfileSamples", GetHeapProfileSamples);
 
   {
     constexpr uint32_t kSamplingNoFlags = static_cast<uint32_t>(
@@ -862,6 +900,7 @@ void RegisterExternalReferences(ExternalReferenceRegistry* registry) {
   registry->Register(GetHashSeed);
   registry->Register(SetHeapSnapshotNearHeapLimit);
   registry->Register(SetHeapProfileNearHeapLimit);
+  registry->Register(SetPointerCompressionHeapWarningThresholds);
   registry->Register(GCProfiler::New);
   registry->Register(GCProfiler::Start);
   registry->Register(GCProfiler::Stop);
@@ -872,6 +911,8 @@ void RegisterExternalReferences(ExternalReferenceRegistry* registry) {
   registry->Register(StopCpuProfile);
   registry->Register(StartHeapProfile);
   registry->Register(StopHeapProfile);
+  registry->Register(SetHeapProfileSampleInterval);
+  registry->Register(GetHeapProfileSamples);
 }
 
 }  // namespace v8_utils
