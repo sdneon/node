@@ -7,6 +7,10 @@ Thanks to the inspiration from dcodeIO et al =D
 
 ## Version 26.15.1
 * Update to Node.JS 26.15.1 baseline.
+* Added _optional_ build tools to embed/bundle other flavours of TypeScript 7.x.
+  * `optional/tsrs`: Produce `node-tsrs.exe`, a variant of node.exe with [tsrs](https://github.com/oxc-project/tsrs) 7.1.0 (performant, ~2.3MB) embedded as default for TS.
+     * Also has the tools to regenerate the corresponding source pack, `src_packs/ts/7.1.0`.
+  * `optional/ts-ms-wasm`: Produce source pack for TS WASM from [MS TS](https://github.com/microsoft/TypeScript). 'Non-performant', ~13.4MB.
 
 It embeds:
 * DS v1.2.3.
@@ -226,9 +230,35 @@ Usually when Node.JS launches, it gets locked into one of many modes, such as SE
 From Node.JS 22.x, VS2022 is needed; as VS2019 fails to compile some template syntax in V8 codes.
 CoffeeScript, TypeScript and Glob are now packed using [Webpack](https://webpack.js.org/).
 
+### Flavours of TypeScript 7.x
+* [`optional/tsrs`](optional/tsrs/README.md): Produce `node-tsrs.exe`, a variant of node.exe with [tsrs](https://github.com/oxc-project/tsrs) 7.1.0 (performant, ~2.3MB) embedded as default for TS.
+  * Run `optional\tsrs\build-tsrs.cmd` after a normal build: it outputs `out\Release\node-tsrs.exe` and leaves the plain `node.exe` as is.
+  * Set env var `TS_ENGINE=ts6` to switch back to the bundled TS 6.0.3 (checked on every call).
+* [`optional/ts-ms-wasm`](optional/ts-ms-wasm/README.md): Produce source pack for TS WASM from [MS TS](https://github.com/microsoft/TypeScript). 'Non-performant', ~13.4MB.
+* Source packs need no rebuild: `node -r src_packs/ts/7.1.0/TypeScript.packed.js app.ds` (or `7.1.2-ms-wasm`).
+
+Comparison (TS 7 runs as WebAssembly in both cases; tested on 741 TS/JS files from the Node.js source tree and tsrs test data):
+
+| | TS 6.0.3 (bundled) | tsrs 7.1.0 | MS TS 7.1.2 WASM |
+|---|---|---|---|
+| Compiler | JS (Microsoft) | Rust port of TS 7 (oxc) | Go TS 7 built for WASI (Microsoft) |
+| Pack size | in node.exe | ~2.3MB (6.3MB wasm) | ~13.4MB (51MB wasm) |
+| First use | none | ~0.1s | ~1s, +250MB RAM |
+| Per call | ~1ms | ~3ms | slower than tsrs |
+| 741 files | 7.6s | 4.4s | 10.0s |
+| Output | reference | same as TS6 except 2 files (TS 7 changes) | same as tsrs on all files |
+
+Notes:
+* TS 7 drops ES3/ES5 output: `target: "es5"` gives ES2015.
+* The MS WASM entry point is marked experimental by Microsoft and may change without notice.
+* Both TS 7 flavours do only single-file transpile (no type checking), same as the TS 6 transpile used for `#ts` blocks and `.ts` files.
+
 ### Backward Compatibility for Win 7
-If building for Windows 7, you'll need the `deps\uv\src\win\util.c` patch for uv_clock_gettime() to replace use of GetSystemTimePreciseAsFileTime() which is only available from Win8 onwards.
-If building for newer versions (>= 8.1), you may omit this patch.
+If building for Windows 7, you'll need:
+* the `deps\uv\src\win\util.c` patch for uv_clock_gettime() to replace use of GetSystemTimePreciseAsFileTime() which is only available from Win8 onwards.
+* `DelayLoadDLLs` setting for `api-ms-win-core-synch-l1-2-0.dll`.
+
+If building for newer versions (>= 8.1), you may omit these.
 
 ## Debugging Node.JS Internals
 It appears that `chrome://inspect` & `--inspect-brk` no longer respects breakpoints in Node.JS internals upon startup; i.e. will skip right to beginning of user code.
