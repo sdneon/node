@@ -299,10 +299,10 @@
                               "default": "`Infinity`"
                             },
                             {
-                              "textRaw": "`highWaterMark` {integer} **Default:** `64 * 1024`",
+                              "textRaw": "`highWaterMark` {integer} **Default:** `64 * 1024`, or the value set with `stream.setDefaultHighWaterMark()`",
                               "name": "highWaterMark",
                               "type": "integer",
-                              "default": "`64 * 1024`"
+                              "default": "`64 * 1024`, or the value set with `stream.setDefaultHighWaterMark()`"
                             },
                             {
                               "textRaw": "`signal` {AbortSignal|undefined} **Default:** `undefined`",
@@ -968,10 +968,10 @@
                               "default": "`Infinity`"
                             },
                             {
-                              "textRaw": "`highWaterMark` {integer} **Default:** `64 * 1024`",
+                              "textRaw": "`highWaterMark` {integer} **Default:** `64 * 1024`, or the value set with `stream.setDefaultHighWaterMark()`",
                               "name": "highWaterMark",
                               "type": "integer",
-                              "default": "`64 * 1024`"
+                              "default": "`64 * 1024`, or the value set with `stream.setDefaultHighWaterMark()`"
                             }
                           ],
                           "optional": true
@@ -2460,6 +2460,65 @@
                 }
               ],
               "desc": "<p>The resulting Promise holds an async-disposable object whose <code>path</code> property\nholds the created directory path. If <code>encoding</code> is <code>'buffer'</code>, the <code>path</code> will\nalso be a <a href=\"buffer.html#class-buffer\"><code>&#x3C;Buffer></code></a>, otherwise a <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a>. When the object is disposed, the\ndirectory and its contents will be removed asynchronously if it still exists. If\nthe directory cannot be deleted, disposal will throw an error. The object has an\nasync <code>remove()</code> method which will perform the same task.</p>\n<p>Both this function and the disposal function on the resulting object are\nasync, so it should be used with <code>await</code> + <a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/await_using\"><code>await using</code></a> as in\n<code>await using dir = await fsPromises.mkdtempDisposable('prefix')</code>.</p>\n<p>See the <a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/using\">MDN documentation on <code>using</code> statements</a> for more information about\nexplicit resource management.</p>\n<p>For detailed information, see the documentation of <a href=\"#fspromisesmkdtempprefix-options\"><code>fsPromises.mkdtemp()</code></a>.</p>\n<p>The optional <code>options</code> argument can be a string specifying an encoding, or an\nobject with an <code>encoding</code> property specifying the character encoding to use.</p>"
+            },
+            {
+              "textRaw": "`fsPromises.mkstemp(prefix[, options])`",
+              "name": "mkstemp",
+              "type": "method",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "stability": 1,
+              "stabilityText": "Experimental",
+              "signatures": [
+                {
+                  "params": [
+                    {
+                      "textRaw": "`prefix` {string|Buffer|URL}",
+                      "name": "prefix",
+                      "type": "string|Buffer|URL"
+                    },
+                    {
+                      "textRaw": "`options` {string|Object}",
+                      "name": "options",
+                      "type": "string|Object",
+                      "options": [
+                        {
+                          "textRaw": "`encoding` {string} **Default:** `'utf8'` (or `'buffer'` if `prefix` is a `Buffer`)",
+                          "name": "encoding",
+                          "type": "string",
+                          "default": "`'utf8'` (or `'buffer'` if `prefix` is a `Buffer`)"
+                        }
+                      ],
+                      "optional": true
+                    }
+                  ],
+                  "return": {
+                    "textRaw": "Returns: {Promise} Fulfills with an {Object}:",
+                    "name": "return",
+                    "type": "Promise",
+                    "desc": "Fulfills with an {Object}:",
+                    "options": [
+                      {
+                        "textRaw": "`path` {string|Buffer} The path of the created file.",
+                        "name": "path",
+                        "type": "string|Buffer",
+                        "desc": "The path of the created file."
+                      },
+                      {
+                        "textRaw": "`handle` {FileHandle} The created file, opened for reading and writing.",
+                        "name": "handle",
+                        "type": "FileHandle",
+                        "desc": "The created file, opened for reading and writing."
+                      }
+                    ]
+                  }
+                }
+              ],
+              "desc": "<p>Creates and opens a unique temporary file. A unique file name is generated by\nappending six random characters to the end of the provided <code>prefix</code>. Due to\nplatform inconsistencies, avoid trailing <code>X</code> characters in <code>prefix</code>. Some\nplatforms, notably the BSDs, can return more than six random characters, and\nreplace trailing <code>X</code> characters in <code>prefix</code> with random characters.</p>\n<p>The file is created and opened in a single operation, so another process cannot\ncreate a file with the same name in between. On POSIX systems, the file is only\nreadable and writable by its owner.</p>\n<p>The optional <code>options</code> argument can be a string specifying an encoding, or an\nobject with an <code>encoding</code> property specifying the character encoding to use for\nthe returned <code>path</code>.</p>\n<pre><code class=\"language-mjs\">import { mkstemp } from 'node:fs/promises';\nimport { join } from 'node:path';\nimport { tmpdir } from 'node:os';\n\nconst { path, handle } = await mkstemp(join(tmpdir(), 'foo-'));\ntry {\n  await handle.writeFile('some data');\n  console.log(path);\n  // Prints: /tmp/foo-itXde2 or C:\\Users\\...\\AppData\\Local\\Temp\\foo-itXde2\n} finally {\n  await handle.close();\n}\n</code></pre>\n<p>The file is not removed automatically. It is the caller's responsibility to\nclose the <a href=\"fs.html#class-filehandle\"><code>&#x3C;FileHandle></code></a> and to remove the file when it is no longer needed.</p>\n<p>As with <a href=\"#fspromisesmkdtempprefix-options\"><code>fsPromises.mkdtemp()</code></a>, the random characters are appended directly\nto <code>prefix</code>. To create a file <em>within</em> a directory, <code>prefix</code> must end with a\ntrailing platform-specific path separator (<code>require('node:path').sep</code>) or\ninclude the beginning of the file name.</p>"
             },
             {
               "textRaw": "`fsPromises.open(path, flags[, mode])`",
@@ -4214,10 +4273,10 @@
                           "default": "`Infinity`"
                         },
                         {
-                          "textRaw": "`highWaterMark` {integer} **Default:** `64 * 1024`",
+                          "textRaw": "`highWaterMark` {integer} **Default:** `64 * 1024`, or the value set with `stream.setDefaultHighWaterMark()`",
                           "name": "highWaterMark",
                           "type": "integer",
-                          "default": "`64 * 1024`"
+                          "default": "`64 * 1024`, or the value set with `stream.setDefaultHighWaterMark()`"
                         },
                         {
                           "textRaw": "`fs` {Object|null} **Default:** `null`",
@@ -5566,6 +5625,76 @@
                 }
               ],
               "desc": "<p>Creates a unique temporary directory.</p>\n<p>Generates six random characters to be appended behind a required\n<code>prefix</code> to create a unique temporary directory. Due to platform\ninconsistencies, avoid trailing <code>X</code> characters in <code>prefix</code>. Some platforms,\nnotably the BSDs, can return more than six random characters, and replace\ntrailing <code>X</code> characters in <code>prefix</code> with random characters.</p>\n<p>The optional <code>options</code> argument can be a string specifying an encoding, or an\nobject with an <code>encoding</code> property specifying the character encoding to use.</p>\n<p>The created directory path is passed to the callback's second parameter. If\n<code>encoding</code> is <code>'buffer'</code>, then the resulting directory path is passed as a\n<a href=\"buffer.html#class-buffer\"><code>&#x3C;Buffer></code></a>. Otherwise, the path is passed as a <a href=\"https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#string_type\"><code>&#x3C;string></code></a> using the specified\nencoding.</p>\n<pre><code class=\"language-mjs\">import { mkdtemp } from 'node:fs';\nimport { join } from 'node:path';\nimport { tmpdir } from 'node:os';\n\nmkdtemp(join(tmpdir(), 'foo-'), (err, directory) => {\n  if (err) throw err;\n  console.log(directory);\n  // Prints: /tmp/foo-itXde2 or C:\\Users\\...\\AppData\\Local\\Temp\\foo-itXde2\n});\n</code></pre>\n<p>The <code>fs.mkdtemp()</code> method will append the six randomly selected characters\ndirectly to the <code>prefix</code> string. For instance, given a directory <code>/tmp</code>, if the\nintention is to create a temporary directory <em>within</em> <code>/tmp</code>, the <code>prefix</code>\nmust end with a trailing platform-specific path separator\n(<code>require('node:path').sep</code>).</p>\n<pre><code class=\"language-mjs\">import { tmpdir } from 'node:os';\nimport { mkdtemp } from 'node:fs';\n\n// The parent directory for the new temporary directory\nconst tmpDir = tmpdir();\n\n// This method is *INCORRECT*:\nmkdtemp(tmpDir, (err, directory) => {\n  if (err) throw err;\n  console.log(directory);\n  // Will print something similar to `/tmpabc123`.\n  // A new temporary directory is created at the file system root\n  // rather than *within* the /tmp directory.\n});\n\n// This method is *CORRECT*:\nimport { sep } from 'node:path';\nmkdtemp(`${tmpDir}${sep}`, (err, directory) => {\n  if (err) throw err;\n  console.log(directory);\n  // Will print something similar to `/tmp/abc123`.\n  // A new temporary directory is created within\n  // the /tmp directory.\n});\n</code></pre>"
+            },
+            {
+              "textRaw": "`fs.mkstemp(prefix[, options], callback)`",
+              "name": "mkstemp",
+              "type": "method",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "stability": 1,
+              "stabilityText": "Experimental",
+              "signatures": [
+                {
+                  "params": [
+                    {
+                      "textRaw": "`prefix` {string|Buffer|URL}",
+                      "name": "prefix",
+                      "type": "string|Buffer|URL"
+                    },
+                    {
+                      "textRaw": "`options` {string|Object}",
+                      "name": "options",
+                      "type": "string|Object",
+                      "options": [
+                        {
+                          "textRaw": "`encoding` {string} **Default:** `'utf8'` (or `'buffer'` if `prefix` is a `Buffer`)",
+                          "name": "encoding",
+                          "type": "string",
+                          "default": "`'utf8'` (or `'buffer'` if `prefix` is a `Buffer`)"
+                        }
+                      ],
+                      "optional": true
+                    },
+                    {
+                      "textRaw": "`callback` {Function}",
+                      "name": "callback",
+                      "type": "Function",
+                      "options": [
+                        {
+                          "textRaw": "`err` {Error}",
+                          "name": "err",
+                          "type": "Error"
+                        },
+                        {
+                          "textRaw": "`file` {Object}",
+                          "name": "file",
+                          "type": "Object",
+                          "options": [
+                            {
+                              "textRaw": "`path` {string|Buffer} The path of the created file.",
+                              "name": "path",
+                              "type": "string|Buffer",
+                              "desc": "The path of the created file."
+                            },
+                            {
+                              "textRaw": "`fd` {integer} A file descriptor for the created file, opened for reading and writing.",
+                              "name": "fd",
+                              "type": "integer",
+                              "desc": "A file descriptor for the created file, opened for reading and writing."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "desc": "<p>Creates and opens a unique temporary file.</p>\n<p>Generates six random characters to be appended behind a required <code>prefix</code> to\ncreate a unique temporary file. Due to platform inconsistencies, avoid trailing\n<code>X</code> characters in <code>prefix</code>. Some platforms, notably the BSDs, can return more\nthan six random characters, and replace trailing <code>X</code> characters in <code>prefix</code>\nwith random characters.</p>\n<p>The file is created and opened in a single operation, so another process cannot\ncreate a file with the same name in between. On POSIX systems, the file is only\nreadable and writable by its owner.</p>\n<p>The optional <code>options</code> argument can be a string specifying an encoding, or an\nobject with an <code>encoding</code> property specifying the character encoding to use for\nthe <code>path</code> passed to the callback.</p>\n<pre><code class=\"language-mjs\">import { mkstemp, write, close } from 'node:fs';\nimport { join } from 'node:path';\nimport { tmpdir } from 'node:os';\n\nmkstemp(join(tmpdir(), 'foo-'), (err, file) => {\n  if (err) throw err;\n  console.log(file.path);\n  // Prints: /tmp/foo-itXde2 or C:\\Users\\...\\AppData\\Local\\Temp\\foo-itXde2\n  write(file.fd, 'some data', (err) => {\n    if (err) throw err;\n    close(file.fd, (err) => {\n      if (err) throw err;\n    });\n  });\n});\n</code></pre>\n<p>The file is not removed automatically. It is the caller's responsibility to\nclose the file descriptor and to remove the file when it is no longer needed.</p>\n<p>As with <a href=\"#fsmkdtempprefix-options-callback\"><code>fs.mkdtemp()</code></a>, the random characters are appended directly to\n<code>prefix</code>. To create a file <em>within</em> a directory, <code>prefix</code> must end with a\ntrailing platform-specific path separator (<code>require('node:path').sep</code>) or\ninclude the beginning of the file name.</p>"
             },
             {
               "textRaw": "`fs.open(path[, flags[, mode]], callback)`",
@@ -9178,6 +9307,64 @@
                 }
               ],
               "desc": "<p>Returns a disposable object whose <code>path</code> property holds the created directory\npath. If <code>encoding</code> is <code>'buffer'</code>, the <code>path</code> will be a <a href=\"buffer.html#class-buffer\"><code>&#x3C;Buffer></code></a>. When the\nobject is disposed, the directory and its contents will be removed if it still\nexists. If the directory cannot be deleted, disposal will throw an error. The\nobject has a <code>remove()</code> method which will perform the same task.</p>\n<p>See the <a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/using\">MDN documentation on <code>using</code> statements</a> for more information about\nexplicit resource management.</p>\n<p>For detailed information, see the documentation of <a href=\"#fsmkdtempprefix-options-callback\"><code>fs.mkdtemp()</code></a>.</p>\n<p>There is no callback-based version of this API because it is designed for use\nwith the <a href=\"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/using\"><code>using</code></a> syntax.</p>\n<p>The optional <code>options</code> argument can be a string specifying an encoding, or an\nobject with an <code>encoding</code> property specifying the character encoding to use.</p>"
+            },
+            {
+              "textRaw": "`fs.mkstempSync(prefix[, options])`",
+              "name": "mkstempSync",
+              "type": "method",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "stability": 1,
+              "stabilityText": "Experimental",
+              "signatures": [
+                {
+                  "params": [
+                    {
+                      "textRaw": "`prefix` {string|Buffer|URL}",
+                      "name": "prefix",
+                      "type": "string|Buffer|URL"
+                    },
+                    {
+                      "textRaw": "`options` {string|Object}",
+                      "name": "options",
+                      "type": "string|Object",
+                      "options": [
+                        {
+                          "textRaw": "`encoding` {string} **Default:** `'utf8'` (or `'buffer'` if `prefix` is a `Buffer`)",
+                          "name": "encoding",
+                          "type": "string",
+                          "default": "`'utf8'` (or `'buffer'` if `prefix` is a `Buffer`)"
+                        }
+                      ],
+                      "optional": true
+                    }
+                  ],
+                  "return": {
+                    "textRaw": "Returns: {Object}",
+                    "name": "return",
+                    "type": "Object",
+                    "options": [
+                      {
+                        "textRaw": "`path` {string|Buffer} The path of the created file.",
+                        "name": "path",
+                        "type": "string|Buffer",
+                        "desc": "The path of the created file."
+                      },
+                      {
+                        "textRaw": "`fd` {integer} A file descriptor for the created file, opened for reading and writing.",
+                        "name": "fd",
+                        "type": "integer",
+                        "desc": "A file descriptor for the created file, opened for reading and writing."
+                      }
+                    ]
+                  }
+                }
+              ],
+              "desc": "<p>Synchronously creates and opens a unique temporary file.</p>\n<p>For detailed information, see the documentation of the asynchronous version of\nthis API: <a href=\"#fsmkstempprefix-options-callback\"><code>fs.mkstemp()</code></a>.</p>\n<p>The optional <code>options</code> argument can be a string specifying an encoding, or an\nobject with an <code>encoding</code> property specifying the character encoding to use for\nthe returned <code>path</code>.</p>"
             },
             {
               "textRaw": "`fs.openAsBlobSync(path[, options])`",

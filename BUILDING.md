@@ -806,7 +806,7 @@ easily. These files will install the following
 [WinGet](https://learn.microsoft.com/en-us/windows/package-manager/winget/) packages:
 
 * Git for Windows with the `git` and Unix tools added to the `PATH`
-* `Python 3.14`
+* `Python 3.15`
 * `Visual Studio 2022` (Build Tools, Community, Professional or Enterprise Edition) and
   "Desktop development with C++" workload, Clang and ClangToolset optional components
 * `Rust Toolchain MSVC`
@@ -823,7 +823,7 @@ The following Desired State Configuration (DSC) files are available:
 
 Use one of the above DSC files with
 [winget configure](https://learn.microsoft.com/en-us/windows/package-manager/winget/configure#configure-subcommands)
-in a PowerShell Terminal to install Node.js prerequisites.
+in an Administrator PowerShell terminal to install Node.js prerequisites.
 For example, using the DSC file for Visual Studio Community Edition, execute the following command line:
 
 ```powershell
@@ -1074,6 +1074,12 @@ a warning is printed and Temporal support is disabled.
   remove the Rust toolchain requirement.
 
 Passing both options to `configure.py` is an error.
+
+For non-Windows cross builds with bundled Temporal, set `CARGO_BUILD_TARGET`
+to the Rust target triple when running `configure.py` (for example,
+`aarch64-unknown-linux-gnu`). Otherwise, Temporal support is disabled with a
+warning, or `configure.py` stops with an error when
+`--v8-enable-temporal-support` is passed.
 
 ## Building Node.js with external core modules
 

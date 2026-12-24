@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=icon href=https://nodejs.org/favicon.ico><meta name=nodejs.org:node-version content=v26.12.0><title>Iterable Streams | Node.js v26.12.0 Documentation</title><link rel=stylesheet href="https://fonts.googleapis.com/css?family=Lato:400,700,400italic&display=fallback"><link rel=stylesheet href=assets/style.css><link rel=canonical href=https://nodejs.org/api/stream_iter.html><script async defer src=assets/api.js></script><script>("dark"===localStorage.getItem("theme")||null===localStorage.getItem("theme")&&window.matchMedia?.("(prefers-color-scheme: dark)").matches)&&document.documentElement.classList.add("dark-mode")</script><body class="alt apidoc" id=api-section-stream_iter><a href=#apicontent class=skip-to-content>Skip to content</a>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=icon href=https://nodejs.org/favicon.ico><meta name=nodejs.org:node-version content=v26.15.1><title>Iterable Streams | Node.js v26.15.1 Documentation</title><link rel=stylesheet href="https://fonts.googleapis.com/css?family=Lato:400,700,400italic&display=fallback"><link rel=stylesheet href=assets/style.css><link rel=canonical href=https://nodejs.org/api/stream_iter.html><script async defer src=assets/api.js></script><script>("dark"===localStorage.getItem("theme")||null===localStorage.getItem("theme")&&window.matchMedia?.("(prefers-color-scheme: dark)").matches)&&document.documentElement.classList.add("dark-mode")</script><body class="alt apidoc" id=api-section-stream_iter><a href=#apicontent class=skip-to-content>Skip to content</a>
     <div id=content class=clearfix>
       <div role=navigation id=column2 class=interior>
         <div id=intro class=interior>
@@ -85,7 +85,7 @@
       <div id=column1 data-id=stream_iter class=interior>
         <header class=header>
           <div class=header-container>
-            <h1>Node.js v26.12.0 documentation</h1>
+            <h1>Node.js v26.15.1 documentation</h1>
             <button class=theme-toggle-btn id=theme-toggle-btn title="Toggle dark mode/light mode" aria-label="Toggle dark mode/light mode" hidden>
               <svg class="dark-icon icon" height=24 width=24>
                 <path fill=none d="M0 0h24v24H0z"/>
@@ -100,7 +100,7 @@
           </div>
           <div id=gtoc>
             <ul>
-              <li class=pinned-header>Node.js v26.12.0</li>
+              <li class=pinned-header>Node.js v26.15.1</li>
               <li class=picker-header><a href=#toc-picker aria-controls=toc-picker><span class=picker-arrow></span>Table of contents</a><div class=picker><div class=toc tabindex=-1><ul id=toc-picker>
 <li><span class=stability_1><a href=stream_iter.html#iterable-streams>Iterable Streams</a></span>
 <ul>
@@ -315,7 +315,7 @@
 <li><a class=nav-webstreams href=webstreams.html>Web Streams API</a></li>
 <li><a class=nav-worker_threads href=worker_threads.html>Worker threads</a></li>
 <li><a class=nav-zlib href=zlib.html>Zlib</a></li>
-</ul></div></li> <li class=picker-header><a href=#alt-docs aria-controls=alt-docs><span class=picker-arrow></span>Other versions</a><div class=picker tabindex=-1><ol id=alt-docs><li><a href=https://nodejs.org/docs/latest-v26.x/api/stream_iter.html>26.x </a><li><a href=https://nodejs.org/docs/latest-v25.x/api/stream_iter.html>25.x </a></ol></div></li>
+</ul></div></li> <li class=picker-header><a href=#alt-docs aria-controls=alt-docs><span class=picker-arrow></span>Other versions</a><div class=picker tabindex=-1><ol id=alt-docs><li><a href=https://nodejs.org/docs/latest-v26.x/api/stream_iter.html>26.x <b>LTS</b></a><li><a href=https://nodejs.org/docs/latest-v25.x/api/stream_iter.html>25.x </a></ol></div></li>
               <li class=picker-header>
                 <a href=#options-picker aria-controls=options-picker>
                   <span class=picker-arrow></span>
@@ -548,7 +548,9 @@ of the draft.<pre style=background-color:#eff1f5;--shiki-dark-bg:#1e1e2e;color:#
 <section><h4>Byte streams<span><a id=stream_iter_byte_streams></a></span><span><a class=mark id=byte-streams href=#byte-streams>#</a></span></h4><div class=api_metadata></div><p>All data in this API is represented as <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array><code>&lt;Uint8Array></code></a> bytes. Strings
 are automatically UTF-8 encoded when passed to <code>from()</code>, <code>push()</code>, or
 <code>pipeTo()</code>. This removes ambiguity around encodings and enables zero-copy
-transfers between streams and native code.</section>
+transfers between streams and native code.<p>Like <a href=buffer.html#static-method-bufferfromstring-encoding><code>Buffer.from()</code></a> for strings, small strings are encoded into a shared
+pool: the resulting <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array><code>&lt;Uint8Array></code></a> is a view of a larger <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/ArrayBuffer><code>&lt;ArrayBuffer></code></a>, which
+cannot be transferred.</section>
 <section><h4>Batching<span><a id=stream_iter_batching></a></span><span><a class=mark id=batching href=#batching>#</a></span></h4><div class=api_metadata></div><p>Each iteration yields a <strong>batch</strong> -- an <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Array><code>&lt;Array></code></a> of <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array><code>&lt;Uint8Array></code></a> chunks
 (<a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array><code>&lt;Uint8Array></code></a>[]). Batching amortizes the cost of <code>await</code> and <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Promise><code>&lt;Promise></code></a> creation
 across multiple chunks. A consumer that processes one chunk at a time can
@@ -564,7 +566,9 @@ simply iterate the inner array:<pre style=background-color:#eff1f5;--shiki-dark-
 <span class=line><span style=color:#7C7F93;--shiki-dark:#9399B2>    }</span></span>
 <span class=line><span style=color:#7C7F93;--shiki-dark:#9399B2>  }</span></span>
 <span class=line><span style=color:#7C7F93;--shiki-dark:#9399B2>}</span></span>
-<span class=line></span></code><div class=code-toolbar><span class=code-language>javascript</span><button class=copy-button>copy</button></div></pre></section>
+<span class=line></span></code><div class=code-toolbar><span class=code-language>javascript</span><button class=copy-button>copy</button></div></pre><p>Some iterators of this module return iterator results (<code>{ done, value }</code>
+objects) that do not inherit from <code>Object.prototype</code>. Code should only rely on
+their <code>done</code> and <code>value</code> properties, as <code>for await...of</code> does.</section>
 <section><h4>Transforms<span><a id=stream_iter_transforms></a></span><span><a class=mark id=transforms href=#transforms>#</a></span></h4><div class=api_metadata></div><p>Transforms come in two forms:<ul>
 <li>
 <p><strong>Stateless</strong> -- a function <code>(chunks, options) => result</code> called once per
@@ -583,7 +587,14 @@ batches.</p>
 is cancelled, encounters an error, or the consumer stops reading. Transforms
 can check <code>signal.aborted</code> or listen for the <code>'abort'</code> event to perform
 early cleanup.</li>
-</ul><p>The flush signal (<code>null</code>) is sent after the source ends, giving transforms
+</ul><p>Each transform of a pipeline receives its own <code>options</code> object, the same one
+for every call of a stateless transform, so a transform can modify its
+<code>options</code> without affecting other transforms. The object does not inherit
+from <code>Object.prototype</code>. The signal is created when <code>options.signal</code> is
+first read, so a pipeline whose transforms never read it does not create one;
+until then, <code>signal</code> is an accessor property. It is the same signal for every
+transform of the pipeline. Transforms passed to <a href=#pullsyncsource-transforms><code>pullSync()</code></a> receive no
+<code>options</code>.<p>The flush signal (<code>null</code>) is sent after the source ends, giving transforms
 a chance to emit trailing data (e.g., compression footers).<pre class="catppuccin-latte catppuccin-mocha language-js shiki shiki-themes" style=background-color:#eff1f5;--shiki-dark-bg:#1e1e2e;color:#4c4f69;--shiki-dark:#cdd6f4 tabindex=0><code><span class=line><span style=color:#7C7F93;--shiki-light-font-style:italic;--shiki-dark:#9399B2;--shiki-dark-font-style:italic>// Stateless: uppercase transform</span></span>
 <span class=line><span style=color:#8839EF;--shiki-dark:#CBA6F7>const</span><span style=color:#1E66F5;--shiki-light-font-style:italic;--shiki-dark:#89B4FA;--shiki-dark-font-style:italic> upper</span><span style=color:#179299;--shiki-dark:#94E2D5> =</span><span style=color:#7C7F93;--shiki-dark:#9399B2> (</span><span style=color:#E64553;--shiki-light-font-style:italic;--shiki-dark:#EBA0AC;--shiki-dark-font-style:italic>chunks</span><span style=color:#7C7F93;--shiki-dark:#9399B2>)</span><span style=color:#8839EF;--shiki-dark:#CBA6F7> =></span><span style=color:#7C7F93;--shiki-dark:#9399B2> {</span></span>
 <span class=line><span style=color:#8839EF;--shiki-dark:#CBA6F7>  if</span><span style=color:#4C4F69;--shiki-dark:#CDD6F4> (chunks </span><span style=color:#179299;--shiki-dark:#94E2D5>===</span><span style=color:#8839EF;--shiki-dark:#CBA6F7> null</span><span style=color:#4C4F69;--shiki-dark:#CDD6F4>) </span><span style=color:#8839EF;--shiki-dark:#CBA6F7>return</span><span style=color:#8839EF;--shiki-dark:#CBA6F7> null</span><span style=color:#7C7F93;--shiki-dark:#9399B2>;</span><span style=color:#7C7F93;--shiki-light-font-style:italic;--shiki-dark:#9399B2;--shiki-dark-font-style:italic> // flush</span></span>
@@ -936,7 +947,9 @@ values may be split across implementation-defined bounded batches.<p>Objects imp
 <code>Symbol.for('Stream.toStreamable')</code> are converted via those protocols. The
 <code>toAsyncStreamable</code> protocol takes precedence over <code>toStreamable</code>, which takes
 precedence over the iteration protocols (<code>Symbol.asyncIterator</code>,
-<code>Symbol.iterator</code>).<pre style=background-color:#eff1f5;--shiki-dark-bg:#1e1e2e;color:#4c4f69;--shiki-dark:#cdd6f4 class=shiki><input class=js-flavor-toggle type=checkbox><code class="catppuccin-latte catppuccin-mocha language-mjs mjs shiki shiki-themes" style=background-color:#eff1f5;--shiki-dark-bg:#1e1e2e;color:#4c4f69;--shiki-dark:#cdd6f4 language=mjs><span class=line><span style=color:#8839EF;--shiki-dark:#CBA6F7>import</span><span style=color:#7C7F93;--shiki-dark:#9399B2> {</span><span style=color:#4C4F69;--shiki-dark:#CDD6F4> Buffer </span><span style=color:#7C7F93;--shiki-dark:#9399B2>}</span><span style=color:#8839EF;--shiki-dark:#CBA6F7> from</span><span style=color:#40A02B;--shiki-dark:#A6E3A1> 'node:buffer'</span><span style=color:#7C7F93;--shiki-dark:#9399B2>;</span></span>
+<code>Symbol.iterator</code>).<p>The readable of a <a href=#pushtransforms-options><code>push()</code></a> stream without transforms, the iterables
+returned by <a href=#fromreadablereadable><code>fromReadable()</code></a>, and the results of <code>from()</code> itself already
+yield normalized batches, so <code>from()</code> returns them unchanged.<pre style=background-color:#eff1f5;--shiki-dark-bg:#1e1e2e;color:#4c4f69;--shiki-dark:#cdd6f4 class=shiki><input class=js-flavor-toggle type=checkbox><code class="catppuccin-latte catppuccin-mocha language-mjs mjs shiki shiki-themes" style=background-color:#eff1f5;--shiki-dark-bg:#1e1e2e;color:#4c4f69;--shiki-dark:#cdd6f4 language=mjs><span class=line><span style=color:#8839EF;--shiki-dark:#CBA6F7>import</span><span style=color:#7C7F93;--shiki-dark:#9399B2> {</span><span style=color:#4C4F69;--shiki-dark:#CDD6F4> Buffer </span><span style=color:#7C7F93;--shiki-dark:#9399B2>}</span><span style=color:#8839EF;--shiki-dark:#CBA6F7> from</span><span style=color:#40A02B;--shiki-dark:#A6E3A1> 'node:buffer'</span><span style=color:#7C7F93;--shiki-dark:#9399B2>;</span></span>
 <span class=line><span style=color:#8839EF;--shiki-dark:#CBA6F7>import</span><span style=color:#7C7F93;--shiki-dark:#9399B2> {</span><span style=color:#4C4F69;--shiki-dark:#CDD6F4> from</span><span style=color:#7C7F93;--shiki-dark:#9399B2>,</span><span style=color:#4C4F69;--shiki-dark:#CDD6F4> text </span><span style=color:#7C7F93;--shiki-dark:#9399B2>}</span><span style=color:#8839EF;--shiki-dark:#CBA6F7> from</span><span style=color:#40A02B;--shiki-dark:#A6E3A1> 'node:stream/iter'</span><span style=color:#7C7F93;--shiki-dark:#9399B2>;</span></span>
 <span class=line></span>
 <span class=line><span style=color:#4C4F69;--shiki-dark:#CDD6F4>console</span><span style=color:#179299;--shiki-dark:#94E2D5>.</span><span style=color:#1E66F5;--shiki-light-font-style:italic;--shiki-dark:#89B4FA;--shiki-dark-font-style:italic>log</span><span style=color:#4C4F69;--shiki-dark:#CDD6F4>(</span><span style=color:#8839EF;--shiki-dark:#CBA6F7>await</span><span style=color:#1E66F5;--shiki-light-font-style:italic;--shiki-dark:#89B4FA;--shiki-dark-font-style:italic> text</span><span style=color:#4C4F69;--shiki-dark:#CDD6F4>(</span><span style=color:#1E66F5;--shiki-light-font-style:italic;--shiki-dark:#89B4FA;--shiki-dark-font-style:italic>from</span><span style=color:#4C4F69;--shiki-dark:#CDD6F4>(</span><span style=color:#40A02B;--shiki-dark:#A6E3A1>'hello'</span><span style=color:#4C4F69;--shiki-dark:#CDD6F4>)))</span><span style=color:#7C7F93;--shiki-dark:#9399B2>;</span><span style=color:#7C7F93;--shiki-light-font-style:italic;--shiki-dark:#9399B2;--shiki-dark-font-style:italic>       // 'hello'</span></span>
@@ -974,7 +987,9 @@ ignored entirely.<pre style=background-color:#eff1f5;--shiki-dark-bg:#1e1e2e;col
 <li><code>options</code> <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object><code>&lt;Object></code></a>
 <ul>
 <li><code>signal</code> <a href=globals.html#class-abortsignal><code>&lt;AbortSignal></code></a> Abort the pipeline. Aborting fails the destination
-writer unless <code>preventFail</code> is <code>true</code>.</li>
+writer unless <code>preventFail</code> is <code>true</code>. The signal is passed to the
+writer's <code>write()</code>, <code>writev()</code> and <code>end()</code> in an options object, the same
+object for every call.</li>
 <li><code>preventClose</code> <a href=https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#boolean_type><code>&lt;boolean></code></a> If <code>true</code>, do not call <code>writer.end()</code> when
 the source ends. <strong>Default:</strong> <code>false</code>.</li>
 <li><code>preventFail</code> <a href=https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#boolean_type><code>&lt;boolean></code></a> If <code>true</code>, do not call <code>writer.fail()</code> on
@@ -1016,7 +1031,7 @@ next tick). <code>fail()</code> is always called synchronously.<pre style=backgr
 <section><h4><code>pipeToSync(source[, ...transforms], writer[, options])</code><span><a id=stream_iter_pipetosync_source_transforms_writer_options></a></span><span><a class=mark id=pipetosyncsource-transforms-writer-options href=#pipetosyncsource-transforms-writer-options>#</a></span></h4><div class=api_metadata><span>Added in: v25.9.0</span></div><ul>
 <li><code>source</code> <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Iteration_protocols#the_iterable_protocol><code>&lt;Iterable></code></a> The sync data source.</li>
 <li><code>...transforms</code> <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Function><code>&lt;Function></code></a> | <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object><code>&lt;Object></code></a> Zero or more sync transforms.</li>
-<li><code>writer</code> <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object><code>&lt;Object></code></a> Destination with <code>write(chunk)</code> method.</li>
+<li><code>writer</code> <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object><code>&lt;Object></code></a> Destination with a <code>writeSync(chunk)</code> method.</li>
 <li><code>options</code> <a href=https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object><code>&lt;Object></code></a>
 <ul>
 <li><code>failOnIncompleteClose</code> <a href=https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#boolean_type><code>&lt;boolean></code></a> If <code>true</code>, call <code>writer.fail()</code> when
@@ -1029,8 +1044,11 @@ next tick). <code>fail()</code> is always called synchronously.<pre style=backgr
 </li>
 <li>Returns: <a href=https://developer.mozilla.org/docs/Web/JavaScript/Data_structures#number_type><code>&lt;number></code></a> Total bytes written.</li>
 </ul><p>Synchronous version of <a href=#pipetosource-transforms-writer-options><code>pipeTo()</code></a>. The <code>source</code>, all transforms, and the
-<code>writer</code> must be synchronous. Cannot accept async iterables or promises.<p>The <code>writer</code> must have the <code>*Sync</code> methods (<code>writeSync</code>, <code>writevSync</code>,
-<code>endSync</code>) and <code>fail()</code> for this to work.<p><code>pipeToSync()</code> never falls back to the asynchronous writer methods. If
+<code>writer</code> must be synchronous. Cannot accept async iterables or promises.<p>The <code>writer</code> must have a <code>writeSync()</code> method. The other methods are
+optional: <code>writevSync()</code> is used for batches of more than one chunk if it is
+present, <code>endSync()</code> is called to close the writer (unless <code>preventClose</code> is
+<code>true</code>), and <code>fail()</code> is called if the pipe fails (unless <code>preventFail</code> is
+<code>true</code>). A writer without <code>endSync()</code> is not closed.<p><code>pipeToSync()</code> never falls back to the asynchronous writer methods. If
 <code>writer.endSync()</code> returns <code>-1</code> because the writer cannot close synchronously
 (for example, a <code>push()</code> writer whose consumer has not read all of the data
 yet), <code>pipeToSync()</code> throws <code>ERR_INVALID_STATE</code>. All of the data was accepted

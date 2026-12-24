@@ -33,7 +33,7 @@
 
 #include <cstdlib>  // free()
 #include <cstring>  // strdup(), strchr()
-
+#include <vector>
 
 // This is a binding to llhttp (https://github.com/nodejs/llhttp)
 // The goal is to decouple sockets from parsing for more javascript-level
@@ -84,6 +84,7 @@ const uint32_t kOnTimeout = 6;
 const size_t kMaxHeaderFieldsCount = 32;
 // Maximum size of chunk extensions
 const size_t kMaxChunkExtensionsSize = 16384;
+const size_t kMaxBufferedBodySize = 64 * 1024;
 
 const uint32_t kLenientNone = 0;
 const uint32_t kLenientHeaders = 1 << 0;
@@ -519,35 +520,65 @@ class Parser : public AsyncWrap, public StreamListener {
     return static_cast<int>(val);
   }
 
-
   int on_body(const char* at, size_t length) {
     if (length == 0)
       return 0;
+
+    if (pending_body_len_ + length > kMaxBufferedBodySize && !FlushBody()) {
+      llhttp_set_error_reason(&parser_, "HPE_JS_EXCEPTION:JS Exception");
+      return HPE_USER;
+    }
+
+    if (pending_body_len_ == 0) {
+      pending_body_ = at;
+    } else {
+      if (body_buf_.empty()) {
+        body_buf_.reserve(kMaxBufferedBodySize);
+        body_buf_.assign(pending_body_, pending_body_ + pending_body_len_);
+      }
+      body_buf_.insert(body_buf_.end(), at, at + length);
+    }
+    pending_body_len_ += length;
+
+    return 0;
+  }
+
+  bool FlushBody() {
+    if (pending_body_len_ == 0) return true;
+
+    const char* data = body_buf_.empty() ? pending_body_ : body_buf_.data();
+    size_t length = pending_body_len_;
+    pending_body_len_ = 0;
+
+    if (got_exception_) {
+      body_buf_.clear();
+      return true;
+    }
 
     Environment* env = this->env();
     HandleScope handle_scope(env->isolate());
 
     Local<Value> cb = CachedCallback(kOnBody, kOnBodyCallback);
-
-    if (!cb->IsFunction())
-      return 0;
-
-    Local<Value> buffer = Buffer::Copy(env, at, length).ToLocalChecked();
-
-    MaybeLocal<Value> r = MakeCallback(cb.As<Function>(), 1, &buffer);
-
-    if (r.IsEmpty()) {
-      got_exception_ = true;
-      llhttp_set_error_reason(&parser_, "HPE_JS_EXCEPTION:JS Exception");
-      return HPE_USER;
+    if (!cb->IsFunction()) {
+      body_buf_.clear();
+      return true;
     }
 
-    return 0;
-  }
+    Local<Value> buffer = Buffer::Copy(env, data, length).ToLocalChecked();
+    body_buf_.clear();
 
+    if (MakeCallback(cb.As<Function>(), 1, &buffer).IsEmpty()) {
+      got_exception_ = true;
+      return false;
+    }
+
+    return true;
+  }
 
   int on_message_complete() {
     HandleScope scope(env()->isolate());
+
+    if (!FlushBody()) return -1;
 
     if (connectionsList_ != nullptr) {
       connectionsList_->PopActive(this);
@@ -851,19 +882,26 @@ class Parser : public AsyncWrap, public StreamListener {
       return;
 
     // Hooks for GetCurrentBuffer
+    const char* const outer_data = current_buffer_data_;
+    const size_t outer_len = current_buffer_len_;
     current_buffer_len_ = nread;
     current_buffer_data_ = buf.base;
 
     MakeCallback(cb.As<Function>(), 1, &ret);
 
-    current_buffer_len_ = 0;
-    current_buffer_data_ = nullptr;
+    current_buffer_len_ = outer_len;
+    current_buffer_data_ = outer_data;
   }
 
 
   Local<Value> Execute(const char* data, size_t len) {
     EscapableHandleScope scope(env()->isolate());
 
+    // A callback can run JS that executes the parser again, for example by
+    // pushing data into the socket synchronously. Restore the caller's buffer
+    // afterwards so that its own callbacks are checked against it.
+    const char* const outer_data = current_buffer_data_;
+    const size_t outer_len = current_buffer_len_;
     current_buffer_len_ = len;
     current_buffer_data_ = data;
     got_exception_ = false;
@@ -876,6 +914,9 @@ class Parser : public AsyncWrap, public StreamListener {
       err = llhttp_execute(&parser_, data, len);
       Save();
     }
+
+    // Deliver buffered body spans while `data` is still alive.
+    FlushBody();
 
     // Calculate bytes read and resume after Upgrade/CONNECT pause
     size_t nread = len;
@@ -895,8 +936,8 @@ class Parser : public AsyncWrap, public StreamListener {
       llhttp_pause(&parser_);
     }
 
-    current_buffer_len_ = 0;
-    current_buffer_data_ = nullptr;
+    current_buffer_len_ = outer_len;
+    current_buffer_data_ = outer_data;
 
     // If there was an exception in one of the callbacks
     if (got_exception_)
@@ -1132,6 +1173,9 @@ class Parser : public AsyncWrap, public StreamListener {
   bool is_being_freed_ = false;
   size_t current_buffer_len_;
   const char* current_buffer_data_;
+  const char* pending_body_ = nullptr;
+  size_t pending_body_len_ = 0;
+  std::vector<char> body_buf_;
   bool headers_completed_ = false;
   size_t header_pairs_ = 0;
   double max_header_pairs_ = -1;
@@ -1157,6 +1201,11 @@ class Parser : public AsyncWrap, public StreamListener {
       if (parser->is_being_freed_) {
         return 0;
       }
+      if (!parser->IsInCurrentBuffer(args...)) {
+        llhttp_set_error_reason(
+            p, "HPE_REENTRANT_EXECUTE:Parser re-entered in the middle of data");
+        return HPE_USER;
+      }
       int rv = (parser->*Member)(std::forward<Args>(args)...);
       if (rv == 0) {
         rv = parser->MaybePause();
@@ -1164,6 +1213,20 @@ class Parser : public AsyncWrap, public StreamListener {
       return rv;
     }
   };
+
+  // A nested Execute() that stops in the middle of a span (e.g. a chunk of the
+  // body) leaves llhttp pointing into the nested call's buffer, which can be
+  // freed by the time the outer call reports the span. Data callbacks must
+  // only ever see the buffer that is being executed.
+  bool IsInCurrentBuffer() const {
+    return true;
+  }
+  bool IsInCurrentBuffer(const char* at, size_t length) const {
+    const uintptr_t begin = reinterpret_cast<uintptr_t>(current_buffer_data_);
+    const uintptr_t pos = reinterpret_cast<uintptr_t>(at);
+    return pos >= begin && pos - begin <= current_buffer_len_ &&
+           length <= current_buffer_len_ - (pos - begin);
+  }
 
   typedef int (Parser::*Call)();
   typedef int (Parser::*DataCall)(const char* at, size_t length);
@@ -1403,6 +1466,8 @@ void CreatePerIsolateProperties(IsolateData* isolate_data,
          Integer::NewFromUnsigned(isolate, kOnExecute));
   t->Set(FIXED_ONE_BYTE_STRING(isolate, "kOnTimeout"),
          Integer::NewFromUnsigned(isolate, kOnTimeout));
+  t->Set(FIXED_ONE_BYTE_STRING(isolate, "HPE_PAUSED"),
+         Integer::NewFromUnsigned(isolate, HPE_PAUSED));
 
   t->Set(FIXED_ONE_BYTE_STRING(isolate, "kLenientNone"),
          Integer::NewFromUnsigned(isolate, kLenientNone));

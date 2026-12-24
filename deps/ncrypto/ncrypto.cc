@@ -43,11 +43,27 @@
                     nullptr)
 #endif
 
+// Ubuntu 22.04's default libssl-dev still lacks EVP_PKEY_PRIVATE_KEY when
+// fully updated. The macro was added upstream in OpenSSL 3.0.12.
+#if NCRYPTO_USE_OPENSSL3_PROVIDER && !defined(EVP_PKEY_PRIVATE_KEY)
+#define EVP_PKEY_PRIVATE_KEY                                                   \
+  (EVP_PKEY_KEY_PARAMETERS | OSSL_KEYMGMT_SELECT_PRIVATE_KEY)
+#endif
+
 namespace ncrypto {
 namespace {
 using BignumCtxPointer = DeleteFnPtr<BN_CTX, BN_CTX_free>;
 using BignumGenCallbackPointer = DeleteFnPtr<BN_GENCB, BN_GENCB_free>;
 using NetscapeSPKIPointer = DeleteFnPtr<NETSCAPE_SPKI, NETSCAPE_SPKI_free>;
+
+struct ASN1SequenceDeleter final {
+  void operator()(ASN1_SEQUENCE_ANY* sequence) const {
+    sk_ASN1_TYPE_pop_free(sequence, ASN1_TYPE_free);
+  }
+};
+
+using ASN1SequencePointer =
+    std::unique_ptr<ASN1_SEQUENCE_ANY, ASN1SequenceDeleter>;
 
 #if NCRYPTO_USE_OPENSSL3_PROVIDER
 using X509PubKeyPointer = DeleteFnPtr<X509_PUBKEY, X509_PUBKEY_free>;
@@ -333,14 +349,22 @@ constexpr BoringSSLCipher kBoringSSLCiphers[] = {
 
 // ============================================================================
 
+namespace {
+// ERR_clear_error() resets every slot of the error queue even when it is
+// empty, which costs several times more than checking for an error first.
+void ClearErrorQueue() {
+  if (ERR_peek_error() != 0) ERR_clear_error();
+}
+}  // namespace
+
 ClearErrorOnReturn::ClearErrorOnReturn(CryptoErrorList* errors)
     : errors_(errors) {
-  ERR_clear_error();
+  ClearErrorQueue();
 }
 
 ClearErrorOnReturn::~ClearErrorOnReturn() {
   if (errors_ != nullptr) errors_->capture();
-  ERR_clear_error();
+  ClearErrorQueue();
 }
 
 unsigned long ClearErrorOnReturn::peekError() {  // NOLINT(runtime/int)
@@ -712,6 +736,8 @@ BignumPointer BignumPointer::clone() {
 int BignumPointer::isPrime(int nchecks,
                            BignumPointer::PrimeCheckCallback innerCb) const {
   BignumCtxPointer ctx(BN_CTX_new());
+  if (!ctx) [[unlikely]]
+    return -1;
   BignumGenCallbackPointer cb(nullptr);
   if (innerCb != nullptr) {
     cb = BignumGenCallbackPointer(BN_GENCB_new());
@@ -729,7 +755,17 @@ int BignumPointer::isPrime(int nchecks,
         &innerCb);
   }
 #if NCRYPTO_USE_OPENSSL3_PROVIDER
-  return BN_check_prime(get(), ctx.get(), cb.get());
+  const int minimum_checks = GetBitCount(get()) > 2048 ? 128 : 64;
+  const int repetitions =
+      nchecks > minimum_checks ? 1 + (nchecks - 1) / minimum_checks : 1;
+  for (int i = 0; i < repetitions; i++) {
+    // BN_check_prime() may return without invoking the callback (e.g. small
+    // primes resolved by trial division), so check cancellation here too.
+    if (i > 0 && innerCb != nullptr && !innerCb(1, -1)) return -1;
+    const int result = BN_check_prime(get(), ctx.get(), cb.get());
+    if (result != 1) return result;
+  }
+  return 1;
 #elif NCRYPTO_USE_BORINGSSL
   int is_probably_prime = 0;
   if (BN_primality_test(
@@ -921,6 +957,7 @@ int64_t PortableTimeGM(struct tm* t) {
 // SPKAC
 
 bool VerifySpkac(const char* input, size_t length) {
+  ClearErrorOnReturn clear_error_on_return;
 #ifdef OPENSSL_IS_BORINGSSL
   // OpenSSL uses EVP_DecodeBlock, which explicitly removes trailing characters,
   // while BoringSSL uses EVP_DecodedLength and EVP_DecodeBase64, which do not.
@@ -939,6 +976,7 @@ bool VerifySpkac(const char* input, size_t length) {
 }
 
 BIOPointer ExportPublicKey(const char* input, size_t length) {
+  ClearErrorOnReturn clear_error_on_return;
   BIOPointer bio(BIO_new(BIO_s_mem()));
   if (!bio) return {};
 
@@ -960,6 +998,7 @@ BIOPointer ExportPublicKey(const char* input, size_t length) {
 }
 
 Buffer<char> ExportChallenge(const char* input, size_t length) {
+  ClearErrorOnReturn clear_error_on_return;
 #ifdef OPENSSL_IS_BORINGSSL
   // OpenSSL uses EVP_DecodeBlock, which explicitly removes trailing characters,
   // while BoringSSL uses EVP_DecodedLength and EVP_DecodeBase64, which do not.
@@ -987,6 +1026,19 @@ enum class AltNameOption {
   NONE,
   UTF8,
 };
+
+std::optional<std::string> ObjectToText(const ASN1_OBJECT* object,
+                                        bool no_name) {
+  if (object == nullptr) return std::nullopt;
+  int length = OBJ_obj2txt(nullptr, 0, object, no_name);
+  if (length <= 0 || length == INT_MAX) return std::nullopt;
+
+  std::string text(static_cast<size_t>(length) + 1, '\0');
+  int actual = OBJ_obj2txt(text.data(), length + 1, object, no_name);
+  if (actual != length) return std::nullopt;
+  text.resize(static_cast<size_t>(length));
+  return text;
+}
 
 bool IsSafeAltName(const char* name, size_t length, AltNameOption option) {
   for (size_t i = 0; i < length; i++) {
@@ -1027,32 +1079,36 @@ bool IsSafeAltName(const char* name, size_t length, AltNameOption option) {
   return true;
 }
 
-void PrintAltName(const BIOPointer& out,
-                  const char* name,
-                  size_t length,
-                  AltNameOption option = AltNameOption::NONE,
-                  const char* safe_prefix = nullptr) {
+[[nodiscard]] bool PrintAltName(const BIOPointer& out,
+                                const char* name,
+                                size_t length,
+                                AltNameOption option = AltNameOption::NONE,
+                                const char* safe_prefix = nullptr) {
+  if (!out || (name == nullptr && length != 0)) return false;
   if (IsSafeAltName(name, length, option)) {
     // For backward-compatibility, append "safe" names without any
     // modifications.
     if (safe_prefix != nullptr) {
-      BIO_printf(out.get(), "%s:", safe_prefix);
+      if (!BIOPointer::PrintfAll(out, "%s:", safe_prefix)) return false;
     }
-    BIO_write(out.get(), name, length);
+    if (length != 0 &&
+        !BIOPointer::WriteAll(out, std::string_view(name, length))) {
+      return false;
+    }
   } else {
     // If a name is not "safe", we cannot embed it without special
     // encoding. This does not usually happen, but we don't want to hide
     // it from the user either. We use JSON compatible escaping here.
-    BIO_write(out.get(), "\"", 1);
+    if (!BIOPointer::WriteAll(out, "\"")) return false;
     if (safe_prefix != nullptr) {
-      BIO_printf(out.get(), "%s:", safe_prefix);
+      if (!BIOPointer::PrintfAll(out, "%s:", safe_prefix)) return false;
     }
     for (size_t j = 0; j < length; j++) {
       char c = static_cast<char>(name[j]);
       if (c == '\\') {
-        BIO_write(out.get(), "\\\\", 2);
+        if (!BIOPointer::WriteAll(out, "\\\\")) return false;
       } else if (c == '"') {
-        BIO_write(out.get(), "\\\"", 2);
+        if (!BIOPointer::WriteAll(out, "\\\"")) return false;
       } else if ((c >= ' ' && c != ',' && c <= '~') ||
                  (option == AltNameOption::UTF8 && (c & 0x80))) {
         // Note that the above condition explicitly excludes commas, which means
@@ -1061,48 +1117,62 @@ void PrintAltName(const BIOPointer& out,
         // it correctly either way. We only do this to account for third-party
         // code that might be splitting the string at commas (as Node.js itself
         // used to do).
-        BIO_write(out.get(), &c, 1);
+        if (!BIOPointer::WriteAll(out, std::string_view(&c, 1))) return false;
       } else {
         // Control character or non-ASCII character. We treat everything as
         // Latin-1, which corresponds to the first 255 Unicode code points.
         const char hex[] = "0123456789abcdef";
         char u[] = {'\\', 'u', '0', '0', hex[(c & 0xf0) >> 4], hex[c & 0x0f]};
-        BIO_write(out.get(), u, sizeof(u));
+        if (!BIOPointer::WriteAll(out, std::string_view(u, sizeof(u)))) {
+          return false;
+        }
       }
     }
-    BIO_write(out.get(), "\"", 1);
+    if (!BIOPointer::WriteAll(out, "\"")) return false;
   }
+  return true;
 }
 
 // This function emulates the behavior of i2v_GENERAL_NAME in a safer and less
 // ambiguous way. "othername:" entries use the GENERAL_NAME_print format.
 bool PrintGeneralName(const BIOPointer& out, const GENERAL_NAME* gen) {
+  if (!out || gen == nullptr) return false;
   if (gen->type == GEN_DNS) {
     ASN1_IA5STRING* name = gen->d.dNSName;
-    BIO_write(out.get(), "DNS:", 4);
+    if (name == nullptr) return false;
+    if (!BIOPointer::WriteAll(out, "DNS:")) return false;
     // Note that the preferred name syntax (see RFCs 5280 and 1034) with
     // wildcards is a subset of what we consider "safe", so spec-compliant DNS
     // names will never need to be escaped.
-    PrintAltName(out,
-                 reinterpret_cast<const char*>(ASN1_STRING_get0_data(name)),
-                 ASN1_STRING_length(name));
+    int length = ASN1_STRING_length(name);
+    return length >= 0 && PrintAltName(out,
+                                       reinterpret_cast<const char*>(
+                                           ASN1_STRING_get0_data(name)),
+                                       static_cast<size_t>(length));
   } else if (gen->type == GEN_EMAIL) {
     ASN1_IA5STRING* name = gen->d.rfc822Name;
-    BIO_write(out.get(), "email:", 6);
-    PrintAltName(out,
-                 reinterpret_cast<const char*>(ASN1_STRING_get0_data(name)),
-                 ASN1_STRING_length(name));
+    if (name == nullptr) return false;
+    if (!BIOPointer::WriteAll(out, "email:")) return false;
+    int length = ASN1_STRING_length(name);
+    return length >= 0 && PrintAltName(out,
+                                       reinterpret_cast<const char*>(
+                                           ASN1_STRING_get0_data(name)),
+                                       static_cast<size_t>(length));
   } else if (gen->type == GEN_URI) {
     ASN1_IA5STRING* name = gen->d.uniformResourceIdentifier;
-    BIO_write(out.get(), "URI:", 4);
+    if (name == nullptr) return false;
+    if (!BIOPointer::WriteAll(out, "URI:")) return false;
     // The set of "safe" names was designed to include just about any URI,
     // with a few exceptions, most notably URIs that contains commas (see
     // RFC 2396). In other words, most legitimate URIs will not require
     // escaping.
-    PrintAltName(out,
-                 reinterpret_cast<const char*>(ASN1_STRING_get0_data(name)),
-                 ASN1_STRING_length(name));
+    int length = ASN1_STRING_length(name);
+    return length >= 0 && PrintAltName(out,
+                                       reinterpret_cast<const char*>(
+                                           ASN1_STRING_get0_data(name)),
+                                       static_cast<size_t>(length));
   } else if (gen->type == GEN_DIRNAME) {
+    if (gen->d.dirn == nullptr) return false;
     // Earlier versions of Node.js used X509_NAME_oneline to print the X509_NAME
     // object. The format was non standard and should be avoided. The use of
     // X509_NAME_oneline is discouraged by OpenSSL but was required for backward
@@ -1115,9 +1185,9 @@ bool PrintGeneralName(const BIOPointer& out, const GENERAL_NAME* gen) {
     // format may contain Unicode characters and it is likely to contain commas,
     // which require escaping. Fortunately, the recently safeguarded function
     // PrintAltName handles all of that safely.
-    BIO_printf(out.get(), "DirName:");
-    BIOPointer tmp(BIO_new(BIO_s_mem()));
-    NCRYPTO_ASSERT_TRUE(tmp);
+    if (!BIOPointer::WriteAll(out, "DirName:")) return false;
+    BIOPointer tmp = BIOPointer::NewMem();
+    if (!tmp) return false;
     if (X509_NAME_print_ex(
             tmp.get(), gen->d.dirn, 0, kX509NameFlagsRFC2253WithinUtf8JSON) <
         0) {
@@ -1125,38 +1195,46 @@ bool PrintGeneralName(const BIOPointer& out, const GENERAL_NAME* gen) {
     }
     char* oline = nullptr;
     long n_bytes = BIO_get_mem_data(tmp.get(), &oline);  // NOLINT(runtime/int)
-    NCRYPTO_ASSERT_TRUE(n_bytes >= 0);
-    PrintAltName(out,
-                 oline,
-                 static_cast<size_t>(n_bytes),
-                 ncrypto::AltNameOption::UTF8,
-                 nullptr);
+    if (n_bytes < 0) return false;
+    return PrintAltName(out,
+                        oline,
+                        static_cast<size_t>(n_bytes),
+                        ncrypto::AltNameOption::UTF8,
+                        nullptr);
   } else if (gen->type == GEN_IPADD) {
-    BIO_printf(out.get(), "IP Address:");
+    if (!BIOPointer::WriteAll(out, "IP Address:")) return false;
     const ASN1_OCTET_STRING* ip = gen->d.ip;
+    if (ip == nullptr) return false;
     const unsigned char* b = ASN1_STRING_get0_data(ip);
     int ip_len = ASN1_STRING_length(ip);
+    if (ip_len < 0 || (b == nullptr && ip_len != 0)) return false;
     if (ip_len == 4) {
-      BIO_printf(out.get(), "%d.%d.%d.%d", b[0], b[1], b[2], b[3]);
+      return BIOPointer::PrintfAll(out, "%d.%d.%d.%d", b[0], b[1], b[2], b[3]);
     } else if (ip_len == 16) {
       for (unsigned int j = 0; j < 8; j++) {
         uint16_t pair = (b[2 * j] << 8) | b[2 * j + 1];
-        BIO_printf(out.get(), (j == 0) ? "%X" : ":%X", pair);
+        if (!BIOPointer::PrintfAll(out, (j == 0) ? "%X" : ":%X", pair)) {
+          return false;
+        }
       }
     } else {
-#if OPENSSL_VERSION_MAJOR >= 3
-      BIO_printf(out.get(), "<invalid length=%d>", ip_len);
+#if NCRYPTO_USE_OPENSSL3_PROVIDER
+      return BIOPointer::PrintfAll(out, "<invalid length=%d>", ip_len);
 #else
-      BIO_printf(out.get(), "<invalid>");
+      return BIOPointer::WriteAll(out, "<invalid>");
 #endif
     }
   } else if (gen->type == GEN_RID) {
     // Unlike OpenSSL's default implementation, never print the OID as text and
     // instead always print its numeric representation.
-    char oline[256];
-    OBJ_obj2txt(oline, sizeof(oline), gen->d.rid, true);
-    BIO_printf(out.get(), "Registered ID:%s", oline);
+    auto oid = ObjectToText(gen->d.rid, true);
+    return oid.has_value() && BIOPointer::WriteAll(out, "Registered ID:") &&
+           BIOPointer::WriteAll(out, oid.value());
   } else if (gen->type == GEN_OTHERNAME) {
+    if (gen->d.otherName == nullptr || gen->d.otherName->type_id == nullptr ||
+        gen->d.otherName->value == nullptr) {
+      return false;
+    }
     // The format that is used here is based on OpenSSL's implementation of
     // GENERAL_NAME_print (as of OpenSSL 3.0.1). Earlier versions of Node.js
     // instead produced the same format as i2v_GENERAL_NAME, which was somewhat
@@ -1165,7 +1243,7 @@ bool PrintGeneralName(const BIOPointer& out, const GENERAL_NAME* gen) {
     const char* prefix = nullptr;
     // OpenSSL 1.1.1 does not support othername in GENERAL_NAME_print and may
     // not define these NIDs.
-#if OPENSSL_VERSION_MAJOR >= 3
+#if NCRYPTO_USE_OPENSSL3_PROVIDER
     int nid = OBJ_obj2nid(gen->d.otherName->type_id);
     switch (nid) {
       case NID_id_on_SmtpUTF8Mailbox:
@@ -1185,35 +1263,41 @@ bool PrintGeneralName(const BIOPointer& out, const GENERAL_NAME* gen) {
         prefix = "NAIRealm";
         break;
     }
-#endif  // OPENSSL_VERSION_MAJOR >= 3
+#endif  // NCRYPTO_USE_OPENSSL3_PROVIDER
     int val_type = gen->d.otherName->value->type;
     if (prefix == nullptr || (unicode && val_type != V_ASN1_UTF8STRING) ||
         (!unicode && val_type != V_ASN1_IA5STRING)) {
-      BIO_printf(out.get(), "othername:<unsupported>");
+      return BIOPointer::WriteAll(out, "othername:<unsupported>");
     } else {
-      BIO_printf(out.get(), "othername:");
+      if (!BIOPointer::WriteAll(out, "othername:")) return false;
       if (unicode) {
         auto name = gen->d.otherName->value->value.utf8string;
-        PrintAltName(out,
-                     reinterpret_cast<const char*>(ASN1_STRING_get0_data(name)),
-                     ASN1_STRING_length(name),
-                     AltNameOption::UTF8,
-                     prefix);
+        if (name == nullptr) return false;
+        int length = ASN1_STRING_length(name);
+        return length >= 0 && PrintAltName(out,
+                                           reinterpret_cast<const char*>(
+                                               ASN1_STRING_get0_data(name)),
+                                           static_cast<size_t>(length),
+                                           AltNameOption::UTF8,
+                                           prefix);
       } else {
         auto name = gen->d.otherName->value->value.ia5string;
-        PrintAltName(out,
-                     reinterpret_cast<const char*>(ASN1_STRING_get0_data(name)),
-                     ASN1_STRING_length(name),
-                     AltNameOption::NONE,
-                     prefix);
+        if (name == nullptr) return false;
+        int length = ASN1_STRING_length(name);
+        return length >= 0 && PrintAltName(out,
+                                           reinterpret_cast<const char*>(
+                                               ASN1_STRING_get0_data(name)),
+                                           static_cast<size_t>(length),
+                                           AltNameOption::NONE,
+                                           prefix);
       }
     }
   } else if (gen->type == GEN_X400) {
     // TODO(tniessen): this is what OpenSSL does, implement properly instead
-    BIO_printf(out.get(), "X400Name:<unsupported>");
+    return BIOPointer::WriteAll(out, "X400Name:<unsupported>");
   } else if (gen->type == GEN_EDIPARTY) {
     // TODO(tniessen): this is what OpenSSL does, implement properly instead
-    BIO_printf(out.get(), "EdiPartyName:<unsupported>");
+    return BIOPointer::WriteAll(out, "EdiPartyName:<unsupported>");
   } else {
     // This is safe because X509V3_EXT_d2i would have returned nullptr in this
     // case already.
@@ -1226,20 +1310,30 @@ bool PrintGeneralName(const BIOPointer& out, const GENERAL_NAME* gen) {
 
 bool SafeX509SubjectAltNamePrint(const BIOPointer& out,
                                  const X509_EXTENSION* ext) {
+  if (!out || ext == nullptr) return false;
   // const_cast needed for OpenSSL < 4.0 which lacks const-correctness
   auto* mext = const_cast<X509_EXTENSION*>(ext);
-  auto ret = OBJ_obj2nid(X509_EXTENSION_get_object(mext));
+  const ASN1_OBJECT* object = X509_EXTENSION_get_object(mext);
+  if (object == nullptr) return false;
+  auto ret = OBJ_obj2nid(object);
   if (ret != NID_subject_alt_name) return false;
 
   GENERAL_NAMES* names = static_cast<GENERAL_NAMES*>(X509V3_EXT_d2i(mext));
   if (names == nullptr) return false;
 
-  bool ok = true;
+  const OPENSSL_SIZE_T count = sk_GENERAL_NAME_num(names);
+  bool ok = count > 0;
 
-  for (OPENSSL_SIZE_T i = 0; i < sk_GENERAL_NAME_num(names); i++) {
+  for (OPENSSL_SIZE_T i = 0; ok && i < count; i++) {
     GENERAL_NAME* gen = sk_GENERAL_NAME_value(names, i);
+    if (gen == nullptr) {
+      ok = false;
+      break;
+    }
 
-    if (i != 0) BIO_write(out.get(), ", ", 2);
+    if (i != 0 && !(ok = BIOPointer::WriteAll(out, ", "))) {
+      break;
+    }
 
     if (!(ok = ncrypto::PrintGeneralName(out, gen))) {
       break;
@@ -1251,33 +1345,47 @@ bool SafeX509SubjectAltNamePrint(const BIOPointer& out,
 }
 
 bool SafeX509InfoAccessPrint(const BIOPointer& out, const X509_EXTENSION* ext) {
+  if (!out || ext == nullptr) return false;
   // const_cast needed for OpenSSL < 4.0 which lacks const-correctness
   auto* mext = const_cast<X509_EXTENSION*>(ext);
-  auto ret = OBJ_obj2nid(X509_EXTENSION_get_object(mext));
+  const ASN1_OBJECT* object = X509_EXTENSION_get_object(mext);
+  if (object == nullptr) return false;
+  auto ret = OBJ_obj2nid(object);
   if (ret != NID_info_access) return false;
 
   AUTHORITY_INFO_ACCESS* descs =
       static_cast<AUTHORITY_INFO_ACCESS*>(X509V3_EXT_d2i(mext));
   if (descs == nullptr) return false;
 
-  bool ok = true;
+  const OPENSSL_SIZE_T count = sk_ACCESS_DESCRIPTION_num(descs);
+  bool ok = count > 0;
 
-  for (OPENSSL_SIZE_T i = 0; i < sk_ACCESS_DESCRIPTION_num(descs); i++) {
+  for (OPENSSL_SIZE_T i = 0; ok && i < count; i++) {
     ACCESS_DESCRIPTION* desc = sk_ACCESS_DESCRIPTION_value(descs, i);
+    if (desc == nullptr || desc->method == nullptr ||
+        desc->location == nullptr) {
+      ok = false;
+      break;
+    }
 
-    if (i != 0) BIO_write(out.get(), "\n", 1);
+    if (i != 0 && !(ok = BIOPointer::WriteAll(out, "\n"))) {
+      break;
+    }
 
-    char objtmp[80];
-    i2t_ASN1_OBJECT(objtmp, sizeof(objtmp), desc->method);
-    BIO_printf(out.get(), "%s - ", objtmp);
+    auto method = ObjectToText(desc->method, false);
+    if (!(ok = method.has_value() &&
+               BIOPointer::WriteAll(out, method.value()) &&
+               BIOPointer::WriteAll(out, " - "))) {
+      break;
+    }
     if (!(ok = ncrypto::PrintGeneralName(out, desc->location))) {
       break;
     }
   }
   sk_ACCESS_DESCRIPTION_pop_free(descs, ACCESS_DESCRIPTION_free);
 
-#if OPENSSL_VERSION_MAJOR < 3
-  BIO_write(out.get(), "\n", 1);
+#if NCRYPTO_USE_LEGACY_OPENSSL || NCRYPTO_USE_BORINGSSL
+  if (ok && !BIOPointer::WriteAll(out, "\n")) return false;
 #endif
 
   return ok;
@@ -1314,7 +1422,7 @@ X509View X509Pointer::view() const {
 }
 
 BIOPointer X509View::toPEM() const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return {};
   BIOPointer bio(BIO_new(BIO_s_mem()));
   if (!bio) return {};
@@ -1323,7 +1431,7 @@ BIOPointer X509View::toPEM() const {
 }
 
 BIOPointer X509View::toDER() const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return {};
   BIOPointer bio(BIO_new(BIO_s_mem()));
   if (!bio) return {};
@@ -1332,85 +1440,115 @@ BIOPointer X509View::toDER() const {
 }
 
 const X509Name X509View::getSubjectName() const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return {};
   return X509Name(X509_get_subject_name(cert_));
 }
 
 const X509Name X509View::getIssuerName() const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return {};
   return X509Name(X509_get_issuer_name(cert_));
 }
 
 BIOPointer X509View::getSubject() const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return {};
-  BIOPointer bio(BIO_new(BIO_s_mem()));
+  const X509_NAME* name = X509_get_subject_name(cert_);
+  if (name == nullptr) return {};
+  BIOPointer bio = BIOPointer::NewMem();
   if (!bio) return {};
-  if (X509_NAME_print_ex(bio.get(),
-                         X509_get_subject_name(cert_),
-                         0,
-                         kX509NameFlagsMultiline) <= 0) {
+  if (X509_NAME_print_ex(bio.get(), name, 0, kX509NameFlagsMultiline) < 0) {
     return {};
   }
   return bio;
 }
 
-BIOPointer X509View::getSubjectAltName() const {
-  ClearErrorOnReturn clearErrorOnReturn;
+BIOPointer X509View::getSubjectAltName(bool* has_extension) const {
+  MarkPopErrorOnReturn mark_pop_error_on_return;
+  if (has_extension != nullptr) *has_extension = false;
   if (cert_ == nullptr) return {};
-  BIOPointer bio(BIO_new(BIO_s_mem()));
-  if (!bio) return {};
   int index = X509_get_ext_by_NID(cert_, NID_subject_alt_name, -1);
-  if (index < 0 ||
-      !SafeX509SubjectAltNamePrint(bio, X509_get_ext(cert_, index))) {
+  if (index < 0) return {};
+  if (has_extension != nullptr) *has_extension = true;
+
+  const X509_EXTENSION* extension = X509_get_ext(cert_, index);
+  BIOPointer bio = BIOPointer::NewMem();
+  if (!bio || extension == nullptr ||
+      !SafeX509SubjectAltNamePrint(bio, extension)) {
     return {};
   }
   return bio;
 }
 
 BIOPointer X509View::getIssuer() const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return {};
-  BIOPointer bio(BIO_new(BIO_s_mem()));
+  const X509_NAME* name = X509_get_issuer_name(cert_);
+  if (name == nullptr) return {};
+  BIOPointer bio = BIOPointer::NewMem();
   if (!bio) return {};
-  if (X509_NAME_print_ex(
-          bio.get(), X509_get_issuer_name(cert_), 0, kX509NameFlagsMultiline) <=
-      0) {
+  if (X509_NAME_print_ex(bio.get(), name, 0, kX509NameFlagsMultiline) < 0) {
     return {};
   }
   return bio;
 }
 
 BIOPointer X509View::getInfoAccess() const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return {};
   BIOPointer bio(BIO_new(BIO_s_mem()));
   if (!bio) return {};
   int index = X509_get_ext_by_NID(cert_, NID_info_access, -1);
   if (index < 0) return {};
-  if (!SafeX509InfoAccessPrint(bio, X509_get_ext(cert_, index))) {
+  const X509_EXTENSION* extension = X509_get_ext(cert_, index);
+  if (extension == nullptr || !SafeX509InfoAccessPrint(bio, extension)) {
     return {};
   }
   return bio;
 }
 
+namespace {
+bool IsX509TimePrintable(const ASN1_TIME* time) {
+#if NCRYPTO_USE_BORINGSSL
+  // BoringSSL's ASN1_TIME_check() accepts legacy timezone offsets that its
+  // ASN1_TIME_print() deliberately rejects. Use the same strict conversion
+  // path as its printer so the fallback is selected before writing output.
+  int64_t ignored{};
+  return ASN1_TIME_to_posix(time, &ignored) == 1;
+#else
+  return ASN1_TIME_check(time) == 1;
+#endif
+}
+}  // namespace
+
 BIOPointer X509View::getValidFrom() const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return {};
-  BIOPointer bio(BIO_new(BIO_s_mem()));
+  const ASN1_TIME* time = X509_get0_notBefore(cert_);
+  if (time == nullptr) return {};
+  BIOPointer bio = BIOPointer::NewMem();
   if (!bio) return {};
-  ASN1_TIME_print(bio.get(), X509_get0_notBefore(cert_));
+  if (IsX509TimePrintable(time)) {
+    if (ASN1_TIME_print(bio.get(), time) <= 0) return {};
+  } else if (!BIOPointer::WriteAll(bio, "Bad time value")) {
+    return {};
+  }
   return bio;
 }
 
 BIOPointer X509View::getValidTo() const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return {};
-  BIOPointer bio(BIO_new(BIO_s_mem()));
+  const ASN1_TIME* time = X509_get0_notAfter(cert_);
+  if (time == nullptr) return {};
+  BIOPointer bio = BIOPointer::NewMem();
   if (!bio) return {};
-  ASN1_TIME_print(bio.get(), X509_get0_notAfter(cert_));
+  if (IsX509TimePrintable(time)) {
+    if (ASN1_TIME_print(bio.get(), time) <= 0) return {};
+  } else if (!BIOPointer::WriteAll(bio, "Bad time value")) {
+    return {};
+  }
   return bio;
 }
 
@@ -1424,6 +1562,7 @@ std::optional<std::string_view> X509View::getSignatureAlgorithm() const {
 }
 
 std::optional<std::string> X509View::getSignatureAlgorithmOID() const {
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return std::nullopt;
   const X509_ALGOR* alg = nullptr;
   X509_get0_signature(nullptr, &alg, cert_);
@@ -1431,36 +1570,41 @@ std::optional<std::string> X509View::getSignatureAlgorithmOID() const {
   const ASN1_OBJECT* obj = nullptr;
   X509_ALGOR_get0(&obj, nullptr, nullptr, alg);
   if (obj == nullptr) return std::nullopt;
-  std::array<char, 128> buf{};
-  int len = OBJ_obj2txt(buf.data(), buf.size(), obj, 1);
-  if (len < 0 || static_cast<size_t>(len) >= buf.size()) return std::nullopt;
-  return std::string(buf.data(), static_cast<size_t>(len));
+  return ObjectToText(obj, true);
 }
 
-int64_t X509View::getValidToTime() const {
-#ifdef OPENSSL_IS_BORINGSSL
+std::optional<int64_t> X509View::getValidToTime() const {
+  MarkPopErrorOnReturn mark_pop_error_on_return;
+  if (cert_ == nullptr) return std::nullopt;
+  const ASN1_TIME* time = X509_get0_notAfter(cert_);
+  if (time == nullptr) return std::nullopt;
+#if NCRYPTO_USE_BORINGSSL
   // Boringssl does not implement ASN1_TIME_to_tm in a public way,
   // and only recently added ASN1_TIME_to_posix. Some boringssl
   // users on older version may still need to patch around this
   // or use a different implementation.
-  int64_t tp;
-  ASN1_TIME_to_posix(X509_get0_notAfter(cert_), &tp);
+  int64_t tp{};
+  if (ASN1_TIME_to_posix(time, &tp) != 1) return std::nullopt;
   return tp;
 #else
-  struct tm tp;
-  ASN1_TIME_to_tm(X509_get0_notAfter(cert_), &tp);
+  struct tm tp {};
+  if (ASN1_TIME_to_tm(time, &tp) != 1) return std::nullopt;
   return PortableTimeGM(&tp);
 #endif
 }
 
-int64_t X509View::getValidFromTime() const {
-#ifdef OPENSSL_IS_BORINGSSL
-  int64_t tp;
-  ASN1_TIME_to_posix(X509_get0_notBefore(cert_), &tp);
+std::optional<int64_t> X509View::getValidFromTime() const {
+  MarkPopErrorOnReturn mark_pop_error_on_return;
+  if (cert_ == nullptr) return std::nullopt;
+  const ASN1_TIME* time = X509_get0_notBefore(cert_);
+  if (time == nullptr) return std::nullopt;
+#if NCRYPTO_USE_BORINGSSL
+  int64_t tp{};
+  if (ASN1_TIME_to_posix(time, &tp) != 1) return std::nullopt;
   return tp;
 #else
-  struct tm tp;
-  ASN1_TIME_to_tm(X509_get0_notBefore(cert_), &tp);
+  struct tm tp {};
+  if (ASN1_TIME_to_tm(time, &tp) != 1) return std::nullopt;
   return PortableTimeGM(&tp);
 #endif
 }
@@ -1498,8 +1642,167 @@ bool X509View::isCA() const {
   return X509_check_ca(const_cast<X509*>(cert_)) == 1;
 }
 
+namespace {
+bool CopyStringBytes(const ASN1_STRING* value,
+                     std::vector<unsigned char>* output) {
+  if (value == nullptr) return false;
+  const int length = ASN1_STRING_length(value);
+  const unsigned char* data = ASN1_STRING_get0_data(value);
+  if (length < 0 || (length > 0 && data == nullptr)) return false;
+  if (length == 0) {
+    output->clear();
+  } else {
+    output->assign(data, data + static_cast<size_t>(length));
+  }
+  return true;
+}
+
+bool CanConvertNameValueToUtf8(const ASN1_STRING* value) {
+  if (value == nullptr) return false;
+  switch (ASN1_STRING_type(value)) {
+    case V_ASN1_UTF8STRING:
+    case V_ASN1_NUMERICSTRING:
+    case V_ASN1_PRINTABLESTRING:
+    case V_ASN1_T61STRING:
+    case V_ASN1_IA5STRING:
+    case V_ASN1_UTCTIME:
+    case V_ASN1_GENERALIZEDTIME:
+    case V_ASN1_ISO64STRING:
+    case V_ASN1_UNIVERSALSTRING:
+    case V_ASN1_BMPSTRING:
+      return true;
+    default:
+      return false;
+  }
+}
+
+std::optional<size_t> GetEncodedRdnCount(const X509_NAME* name) {
+  const unsigned char* der = nullptr;
+  size_t der_length = 0;
+  if (X509_NAME_get0_der(const_cast<X509_NAME*>(name), &der, &der_length) !=
+          1 ||
+      der == nullptr || der_length > static_cast<size_t>(LONG_MAX)) {
+    return std::nullopt;
+  }
+
+  const unsigned char* cursor = der;
+  ASN1SequencePointer rdns(d2i_ASN1_SEQUENCE_ANY(
+      nullptr, &cursor, static_cast<long>(der_length)));  // NOLINT(runtime/int)
+  if (!rdns || cursor != der + der_length) return std::nullopt;
+
+  const OPENSSL_SIZE_T count = sk_ASN1_TYPE_num(rdns.get());
+  for (OPENSSL_SIZE_T i = 0; i < count; i++) {
+    const ASN1_TYPE* rdn = sk_ASN1_TYPE_value(rdns.get(), i);
+    if (rdn == nullptr || ASN1_TYPE_get(rdn) != V_ASN1_SET) {
+      return std::nullopt;
+    }
+  }
+  return static_cast<size_t>(count);
+}
+
+std::optional<X509NameInspection> InspectName(const X509_NAME* name) {
+  if (name == nullptr) return std::nullopt;
+  const int count = X509_NAME_entry_count(name);
+  if (count < 0) return std::nullopt;
+  const auto encoded_rdn_count = GetEncodedRdnCount(name);
+  if (!encoded_rdn_count.has_value()) return std::nullopt;
+
+  X509NameInspection output;
+  output.reserve(static_cast<size_t>(count));
+  int previous_set = -1;
+  for (int i = 0; i < count; i++) {
+    const X509_NAME_ENTRY* entry = X509_NAME_get_entry(name, i);
+    if (entry == nullptr) return std::nullopt;
+
+    const ASN1_OBJECT* object = X509_NAME_ENTRY_get_object(entry);
+    const ASN1_STRING* value = X509_NAME_ENTRY_get_data(entry);
+    auto oid = ObjectToText(object, true);
+    const int set = X509_NAME_ENTRY_set(entry);
+    if (!oid.has_value() || value == nullptr || set < 0 ||
+        (set != previous_set &&
+         (previous_set == INT_MAX || set != previous_set + 1))) {
+      return std::nullopt;
+    }
+    previous_set = set;
+
+    X509NameAttribute attribute{
+        .set = set,
+        .oid = std::move(oid.value()),
+    };
+    if (CanConvertNameValueToUtf8(value)) {
+      unsigned char* data = nullptr;
+      const int length = ASN1_STRING_to_UTF8(&data, value);
+      DataPointer owned(data, length > 0 ? static_cast<size_t>(length) : 0);
+      if (length < 0 || (length > 0 && !owned)) return std::nullopt;
+      attribute.value =
+          length == 0 ? std::string()
+                      : std::string(reinterpret_cast<const char*>(owned.get()),
+                                    static_cast<size_t>(length));
+    }
+    output.push_back(std::move(attribute));
+  }
+  const size_t inspected_rdn_count =
+      previous_set < 0 ? 0 : static_cast<size_t>(previous_set) + 1;
+  if (inspected_rdn_count != encoded_rdn_count.value()) return std::nullopt;
+  return output;
+}
+
+std::optional<std::vector<X509RawExtension>> InspectExtensions(
+    const X509* certificate) {
+  if (certificate == nullptr) return std::nullopt;
+  const int count = X509_get_ext_count(certificate);
+  if (count < 0) return std::nullopt;
+
+  std::vector<X509RawExtension> output;
+  output.reserve(static_cast<size_t>(count));
+  for (int i = 0; i < count; i++) {
+    const X509_EXTENSION* extension = X509_get_ext(certificate, i);
+    if (extension == nullptr) return std::nullopt;
+
+    auto* mutable_extension = const_cast<X509_EXTENSION*>(extension);
+    auto oid = ObjectToText(X509_EXTENSION_get_object(mutable_extension), true);
+    const ASN1_OCTET_STRING* value = X509_EXTENSION_get_data(mutable_extension);
+    if (!oid.has_value() || value == nullptr) return std::nullopt;
+
+    X509RawExtension inspected{
+        .oid = std::move(oid.value()),
+        .critical = X509_EXTENSION_get_critical(mutable_extension) != 0,
+    };
+    if (!CopyStringBytes(value, &inspected.value)) return std::nullopt;
+    output.push_back(std::move(inspected));
+  }
+  return output;
+}
+}  // namespace
+
+std::optional<int64_t> X509View::getVersion() const {
+  MarkPopErrorOnReturn mark_pop_error_on_return;
+  if (cert_ == nullptr) return std::nullopt;
+  const long version = X509_get_version(cert_);  // NOLINT(runtime/int)
+  if (version < 0 || version > 2) return std::nullopt;
+  return static_cast<int64_t>(version) + 1;
+}
+
+std::optional<X509NameInspection> X509View::inspectSubjectName() const {
+  MarkPopErrorOnReturn mark_pop_error_on_return;
+  if (cert_ == nullptr) return std::nullopt;
+  return InspectName(X509_get_subject_name(cert_));
+}
+
+std::optional<X509NameInspection> X509View::inspectIssuerName() const {
+  MarkPopErrorOnReturn mark_pop_error_on_return;
+  if (cert_ == nullptr) return std::nullopt;
+  return InspectName(X509_get_issuer_name(cert_));
+}
+
+std::optional<std::vector<X509RawExtension>> X509View::inspectExtensions()
+    const {
+  MarkPopErrorOnReturn mark_pop_error_on_return;
+  return InspectExtensions(cert_);
+}
+
 bool X509View::isIssuedBy(const X509View& issuer) const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr || issuer.cert_ == nullptr) return false;
   return X509_check_issued(const_cast<X509*>(issuer.cert_),
                            const_cast<X509*>(cert_)) == X509_V_OK;
@@ -1520,7 +1823,7 @@ bool X509View::checkPublicKey(const EVPKeyPointer& pkey) const {
 X509View::CheckMatch X509View::checkHost(const std::string_view host,
                                          int flags,
                                          DataPointer* peerName) const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return CheckMatch::NO_MATCH;
   char* peername;
   switch (X509_check_host(
@@ -1543,7 +1846,7 @@ X509View::CheckMatch X509View::checkHost(const std::string_view host,
 
 X509View::CheckMatch X509View::checkEmail(const std::string_view email,
                                           int flags) const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return CheckMatch::NO_MATCH;
   switch (X509_check_email(
       const_cast<X509*>(cert_), email.data(), email.size(), flags)) {
@@ -1558,11 +1861,12 @@ X509View::CheckMatch X509View::checkEmail(const std::string_view email,
   }
 }
 
-X509View::CheckMatch X509View::checkIp(const std::string_view ip,
+X509View::CheckMatch X509View::checkIp(const Buffer<const unsigned char>& ip,
                                        int flags) const {
-  ClearErrorOnReturn clearErrorOnReturn;
+  MarkPopErrorOnReturn mark_pop_error_on_return;
   if (cert_ == nullptr) return CheckMatch::NO_MATCH;
-  switch (X509_check_ip_asc(const_cast<X509*>(cert_), ip.data(), flags)) {
+  if (ip.len != 4 && ip.len != 16) return CheckMatch::INVALID_NAME;
+  switch (X509_check_ip(const_cast<X509*>(cert_), ip.data, ip.len, flags)) {
     case 0:
       return CheckMatch::NO_MATCH;
     case 1:
@@ -1634,49 +1938,73 @@ Result<X509Pointer, int> X509Pointer::Parse(
 
 bool X509View::enumUsages(UsageCallback callback) const {
   if (cert_ == nullptr) return false;
-  StackOfASN1 eku(static_cast<STACK_OF(ASN1_OBJECT)*>(
-      X509_get_ext_d2i(cert_, NID_ext_key_usage, nullptr, nullptr)));
+  StackOfASN1 eku;
+  {
+    MarkPopErrorOnReturn mark_pop_error_on_return;
+    eku.reset(static_cast<STACK_OF(ASN1_OBJECT)*>(
+        X509_get_ext_d2i(cert_, NID_ext_key_usage, nullptr, nullptr)));
+  }
   if (!eku) return false;
   const int count = sk_ASN1_OBJECT_num(eku.get());
-  char buf[256]{};
 
   for (int i = 0; i < count; i++) {
-    if (OBJ_obj2txt(buf, sizeof(buf), sk_ASN1_OBJECT_value(eku.get(), i), 1) >=
-        0) {
-      callback(buf);
+    std::optional<std::string> usage;
+    {
+      MarkPopErrorOnReturn mark_pop_error_on_return;
+      usage = ObjectToText(sk_ASN1_OBJECT_value(eku.get(), i), true);
     }
+    if (!usage.has_value()) return false;
+    callback(usage->c_str());
   }
   return true;
 }
 
 bool X509View::ifRsa(KeyCallback<Rsa> callback) const {
   if (cert_ == nullptr) return true;
-  OSSL3_CONST EVP_PKEY* pkey = X509_get0_pubkey(cert_);
+  OSSL3_CONST EVP_PKEY* pkey;
+  {
+    MarkPopErrorOnReturn mark_pop_error_on_return;
+    pkey = X509_get0_pubkey(cert_);
+  }
+  if (pkey == nullptr) return true;
   if (EVPKeyPointer::isRsaVariant(pkey)) {
+    std::optional<Rsa> rsa;
+    {
+      MarkPopErrorOnReturn mark_pop_error_on_return;
 #if NCRYPTO_USE_OPENSSL3_PROVIDER
-    Rsa rsa(pkey);
+      rsa.emplace(pkey);
 #else
-    Rsa rsa(EVP_PKEY_get0_RSA(pkey));
+      rsa.emplace(EVP_PKEY_get0_RSA(pkey));
 #endif
-    if (!rsa) [[unlikely]]
+    }
+    if (!*rsa) [[unlikely]]
       return true;
-    return callback(rsa);
+    return callback(*rsa);
   }
   return true;
 }
 
 bool X509View::ifEc(KeyCallback<Ec> callback) const {
   if (cert_ == nullptr) return true;
-  OSSL3_CONST EVP_PKEY* pkey = X509_get0_pubkey(cert_);
+  OSSL3_CONST EVP_PKEY* pkey;
+  {
+    MarkPopErrorOnReturn mark_pop_error_on_return;
+    pkey = X509_get0_pubkey(cert_);
+  }
+  if (pkey == nullptr) return true;
   if (EVPKeyPointer::isA(pkey, KeyAlgorithm::EC)) {
+    std::optional<Ec> ec;
+    {
+      MarkPopErrorOnReturn mark_pop_error_on_return;
 #if NCRYPTO_USE_OPENSSL3_PROVIDER
-    Ec ec(pkey);
+      ec.emplace(pkey);
 #else
-    Ec ec(EVP_PKEY_get0_EC_KEY(pkey));
+      ec.emplace(EVP_PKEY_get0_EC_KEY(pkey));
 #endif
-    if (!ec) [[unlikely]]
+    }
+    if (!*ec) [[unlikely]]
       return true;
-    return callback(ec);
+    return callback(*ec);
   }
   return true;
 }
@@ -1823,6 +2151,18 @@ BIOPointer BIOPointer::New(const BIGNUM* bn) {
 int BIOPointer::Write(BIOPointer* bio, std::string_view message) {
   if (bio == nullptr || !*bio) return 0;
   return BIO_write(bio->get(), message.data(), message.size());
+}
+
+bool BIOPointer::WriteAll(const BIOPointer& bio, std::string_view message) {
+  if (!bio) return false;
+  while (!message.empty()) {
+    const size_t chunk_size =
+        std::min(message.size(), static_cast<size_t>(INT_MAX));
+    const int length = static_cast<int>(chunk_size);
+    if (BIO_write(bio.get(), message.data(), length) != length) return false;
+    message.remove_prefix(chunk_size);
+  }
+  return true;
 }
 
 // ============================================================================
@@ -2170,6 +2510,15 @@ DHPointer::CheckResult DHPointer::check() {
   // TODO(panva): In a semver-major, consider validating named DH groups
   // through the provider instead of preserving the historical verifyError.
   if (group_name_ != nullptr) return CheckResult::NONE;
+
+  // Like DH_check(), skip primality checks for groups OpenSSL recognizes from
+  // explicitly supplied parameters.
+  size_t group_name_len = 0;
+  if (dh_ &&
+      EVP_PKEY_get_group_name(dh_.get(), nullptr, 0, &group_name_len) == 1 &&
+      group_name_len > 0) {
+    return CheckResult::NONE;
+  }
 
   DeleteFnPtr<BIGNUM, BN_free> p;
   DeleteFnPtr<BIGNUM, BN_free> g;
@@ -2655,6 +3004,13 @@ const EVP_MD* getDigestByName(const char* name) {
   if (strcmp(name, "dss1") == 0 || strcmp(name, "DSS1") == 0) [[unlikely]] {
     return EVP_sha1();
   }
+#if NCRYPTO_USE_BORINGSSL
+  // BoringSSL exposes SHA-3 through EVP_MD descriptors without registering
+  // their names or assigning them NIDs.
+  if (CaseInsensitiveNameEqual()(name, "sha3-256")) return EVP_sha3_256();
+  if (CaseInsensitiveNameEqual()(name, "sha3-384")) return EVP_sha3_384();
+  if (CaseInsensitiveNameEqual()(name, "sha3-512")) return EVP_sha3_512();
+#endif
   return EVP_get_digestbyname(name);
 }
 
@@ -3918,9 +4274,13 @@ EVPKeyPointer::ParseKeyResult TryParsePublicKeyInner(const BIOPointer& bp,
   // This skips surrounding data and decodes PEM to DER.
   {
     MarkPopErrorOnReturn mark_pop_error_on_return;
-    if (PEM_bytes_read_bio(
-            &der_data, &der_len, nullptr, name, bp.get(), nullptr, nullptr) !=
-        1)
+    if (PEM_bytes_read_bio(&der_data,
+                           &der_len,
+                           nullptr,
+                           name,
+                           bp.get(),
+                           PasswordCallback,
+                           nullptr) != 1)
       return EVPKeyPointer::ParseKeyResult(
           EVPKeyPointer::PKParseError::NOT_RECOGNIZED);
   }
@@ -4128,6 +4488,9 @@ int WriteDERView(const void* x, unsigned char** out) {
 
 bool WriteEncryptedTraditionalPEM(BIO* bio,
                                   const EVP_PKEY* pkey,
+                                  int selection,
+                                  const char* structure,
+                                  const char* label,
                                   const EVP_CIPHER* cipher,
                                   Buffer<char> passphrase) {
   if (passphrase.len > static_cast<size_t>(INT_MAX)) return false;
@@ -4135,7 +4498,7 @@ bool WriteEncryptedTraditionalPEM(BIO* bio,
   unsigned char* der = nullptr;
   size_t der_len = 0;
   OSSLEncoderCtxPointer ctx(OSSL_ENCODER_CTX_new_for_pkey(
-      pkey, OSSL_KEYMGMT_SELECT_KEYPAIR, "DER", "pkcs1", nullptr));
+      pkey, selection, "DER", structure, nullptr));
   if (!ctx) return false;
 
   const int result = OSSL_ENCODER_to_data(ctx.get(), &der, &der_len);
@@ -4145,7 +4508,7 @@ bool WriteEncryptedTraditionalPEM(BIO* bio,
   DERView der_view{der_storage.get<const unsigned char>(), der_len};
   return PEM_ASN1_write_bio(
              WriteDERView,
-             PEM_STRING_RSA,
+             label,
              bio,
              &der_view,
              cipher,
@@ -4177,6 +4540,7 @@ bool ECKeyHasMissingOid(const EVPKeyPointer& key) {
 EVPKeyPointer::ParseKeyResult EVPKeyPointer::TryParsePrivateKey(
     const PrivateKeyEncodingConfig& config,
     const Buffer<const unsigned char>& buffer) {
+  ERR_clear_error();
   static constexpr auto keyOrError = [](EVPKeyPointer pkey,
                                         bool had_passphrase = false) {
     if (unsigned long err = ERR_peek_error()) {  // NOLINT(runtime/int)
@@ -4356,8 +4720,13 @@ Result<BIOPointer, bool> EVPKeyPointer::writePrivateKey(
       const EVP_CIPHER* cipher =
           config.format == PKFormatType::PEM ? config.cipher.get() : nullptr;
       if (cipher != nullptr && passphrase.len == 0) {
-        err =
-            !WriteEncryptedTraditionalPEM(bio.get(), get(), cipher, passphrase);
+        err = !WriteEncryptedTraditionalPEM(bio.get(),
+                                            get(),
+                                            OSSL_KEYMGMT_SELECT_KEYPAIR,
+                                            "pkcs1",
+                                            PEM_STRING_RSA,
+                                            cipher,
+                                            passphrase);
       } else {
         err = !WriteEncodedPKey(bio.get(),
                                 get(),
@@ -4452,13 +4821,23 @@ Result<BIOPointer, bool> EVPKeyPointer::writePrivateKey(
 #if NCRYPTO_USE_OPENSSL3_PROVIDER
       const EVP_CIPHER* cipher =
           config.format == PKFormatType::PEM ? config.cipher.get() : nullptr;
-      err = !WriteEncodedPKey(bio.get(),
-                              get(),
-                              OSSL_KEYMGMT_SELECT_ALL,
-                              config.format,
-                              "type-specific",
-                              cipher,
-                              passphrase);
+      if (cipher != nullptr && passphrase.len == 0) {
+        err = !WriteEncryptedTraditionalPEM(bio.get(),
+                                            get(),
+                                            OSSL_KEYMGMT_SELECT_ALL,
+                                            "type-specific",
+                                            PEM_STRING_ECPRIVATEKEY,
+                                            cipher,
+                                            passphrase);
+      } else {
+        err = !WriteEncodedPKey(bio.get(),
+                                get(),
+                                OSSL_KEYMGMT_SELECT_ALL,
+                                config.format,
+                                "type-specific",
+                                cipher,
+                                passphrase);
+      }
 #else
 #if OPENSSL_VERSION_MAJOR >= 3
       const EC_KEY* ec = EVP_PKEY_get0_EC_KEY(get());
@@ -4756,7 +5135,7 @@ SSLPointer SSLPointer::New(const SSLCtxPointer& ctx) {
 
 void SSLPointer::getCiphers(std::function<void(const char*)> cb) const {
   if (!ssl_) return;
-  STACK_OF(SSL_CIPHER)* ciphers = SSL_get_ciphers(get());
+  const STACK_OF(SSL_CIPHER)* ciphers = SSL_get_ciphers(get());
 
   // TLSv1.3 ciphers aren't listed by EVP. There are only 5, we could just
   // document them, but since there are only 5, easier to just add them manually
@@ -4856,11 +5235,7 @@ bool SSLPointer::isServer() const {
 EVPKeyPointer SSLPointer::getPeerTempKey() const {
   if (!ssl_) return {};
   EVP_PKEY* raw_key = nullptr;
-#ifndef OPENSSL_IS_BORINGSSL
   if (!SSL_get_peer_tmp_key(get(), &raw_key)) return {};
-#else
-  if (!SSL_get_server_tmp_key(get(), &raw_key)) return {};
-#endif
   return EVPKeyPointer(raw_key);
 }
 
@@ -4958,13 +5333,57 @@ bool SSLCtxPointer::setGroups(const char* groups) {
 }
 
 bool SSLCtxPointer::setCipherSuites(const char* ciphers) {
-#ifndef OPENSSL_IS_BORINGSSL
   if (!ctx_) return false;
+#ifndef OPENSSL_IS_BORINGSSL
   return SSL_CTX_set_ciphersuites(ctx_.get(), ciphers);
 #else
-  // BoringSSL does not allow API config of TLS 1.3 cipher suites.
-  // We treat this as a non-op.
-  return true;
+  constexpr std::array<uint16_t, 3> supported = {
+      SSL_CIPHER_AES_128_GCM_SHA256,
+      SSL_CIPHER_AES_256_GCM_SHA384,
+      SSL_CIPHER_CHACHA20_POLY1305_SHA256,
+  };
+  std::vector<uint16_t> cipher_ids;
+  std::string_view remaining(ciphers);
+  while (!remaining.empty()) {
+    const size_t end = remaining.find(':');
+    std::string_view name = remaining.substr(0, end);
+    const size_t first = name.find_first_not_of(" \t\n\r\f\v");
+    if (first != std::string_view::npos) {
+      name = name.substr(first);
+      name = name.substr(0, name.find_last_not_of(" \t\n\r\f\v") + 1);
+      for (const auto id : supported) {
+        const SSL_CIPHER* cipher = SSL_get_cipher_by_value(id);
+        if (name == SSL_CIPHER_standard_name(cipher)) {
+          // OpenSSL ignores unknown names and accepts duplicates, while
+          // BoringSSL requires unique protocol IDs.
+          if (std::find(cipher_ids.begin(), cipher_ids.end(), id) ==
+              cipher_ids.end()) {
+            cipher_ids.push_back(id);
+          }
+          break;
+        }
+      }
+    }
+    if (end == std::string_view::npos) break;
+    remaining.remove_prefix(end + 1);
+  }
+  if (*ciphers != '\0' && cipher_ids.empty()) {
+    OPENSSL_PUT_ERROR(SSL, SSL_R_NO_CIPHER_MATCH);
+    return false;
+  }
+  std::vector<uint32_t> flags(cipher_ids.size());
+  if (!flags.empty() &&
+      (SSL_CTX_get_options(get()) & SSL_OP_CIPHER_SERVER_PREFERENCE) == 0) {
+    // TLS 1.3 otherwise always uses server preference in BoringSSL. An
+    // equal-preference group lets the client choose from the configured list.
+    std::fill(flags.begin(),
+              flags.end() - 1,
+              SSL_CIPHER_FLAG_EQUAL_PREFERENCE_WITH_NEXT);
+  }
+  // An empty input resets BoringSSL's built-in preference order. The public
+  // TLS API expands empty cipher strings to Node's defaults before this call.
+  return SSL_CTX_set1_tls13_ciphers(
+             get(), cipher_ids.data(), flags.data(), cipher_ids.size()) == 1;
 #endif
 }
 
@@ -5099,15 +5518,38 @@ DigestCache::Result DigestCache::insert(const char* name,
 #endif
 }
 
+DigestCache::~DigestCache() = default;
+
 void DigestCache::reset(uint64_t generation) {
 #if NCRYPTO_USE_OPENSSL3_PROVIDER
   if (generation_ == generation) return;
   aliases_.clear();
+  hmac_templates_.clear();
   digests_.clear();
   first_id_ = next_id_;
 #endif
   generation_ = generation;
 }
+
+#if NCRYPTO_USE_OPENSSL3_PROVIDER
+const HMACCtxPointer* DigestCache::getHmacTemplate(const EVP_MD* digest,
+                                                   uint64_t generation) {
+  if (generation_ != generation || digest == nullptr) return nullptr;
+  for (size_t index = 0; index < digests_.size(); index++) {
+    if (digests_[index].get() != digest) continue;
+    if (hmac_templates_.size() <= index) {
+      hmac_templates_.resize(digests_.size());
+    }
+    if (!hmac_templates_[index]) {
+      auto ctx = HMACCtxPointer::New(Digest::Ref(digest));
+      if (!ctx) return nullptr;
+      hmac_templates_[index] = std::make_unique<HMACCtxPointer>(std::move(ctx));
+    }
+    return hmac_templates_[index].get();
+  }
+  return nullptr;
+}
+#endif
 
 const DigestCache::AliasMap& DigestCache::aliases() const {
 #if NCRYPTO_USE_OPENSSL3_PROVIDER
@@ -8175,7 +8617,9 @@ HMACCtxPointer::HMACCtxPointer(EVPMacPointer&& mac, EVPMacCtxPointer&& ctx)
 HMACCtxPointer::HMACCtxPointer(HMACCtxPointer&& other) noexcept
     : mac_(std::move(other.mac_)),
       ctx_(std::move(other.ctx_)),
+      md_(other.md_),
       md_size_(other.md_size_) {
+  other.md_ = nullptr;
   other.md_size_ = 0;
 }
 
@@ -8183,7 +8627,9 @@ HMACCtxPointer& HMACCtxPointer::operator=(HMACCtxPointer&& other) noexcept {
   if (this == &other) return *this;
   mac_ = std::move(other.mac_);
   ctx_ = std::move(other.ctx_);
+  md_ = other.md_;
   md_size_ = other.md_size_;
+  other.md_ = nullptr;
   other.md_size_ = 0;
   return *this;
 }
@@ -8195,11 +8641,13 @@ HMACCtxPointer::~HMACCtxPointer() {
 void HMACCtxPointer::reset() {
   ctx_.reset();
   mac_.reset();
+  md_ = nullptr;
   md_size_ = 0;
 }
 
 bool HMACCtxPointer::init(const Buffer<const void>& buf, const Digest& md) {
   if (!ctx_ || !md) return false;
+  if (md.get() == md_) return ctx_.init(buf);
 
   const char* md_name = EVP_MD_get0_name(md);
   if (md_name == nullptr) return false;
@@ -8211,6 +8659,7 @@ bool HMACCtxPointer::init(const Buffer<const void>& buf, const Digest& md) {
   };
 
   if (!ctx_.init(buf, params)) return false;
+  md_ = md.get();
   md_size_ = md.size();
   return true;
 }
@@ -8242,6 +8691,16 @@ bool HMACCtxPointer::digestInto(Buffer<void>* buf) {
   return true;
 }
 
+HMACCtxPointer HMACCtxPointer::clone() const {
+  if (!ctx_) return {};
+  EVPMacCtxPointer ctx(EVP_MAC_CTX_dup(ctx_.get()));
+  if (!ctx) return {};
+  HMACCtxPointer result(EVPMacPointer(), std::move(ctx));
+  result.md_ = md_;
+  result.md_size_ = md_size_;
+  return result;
+}
+
 HMACCtxPointer HMACCtxPointer::New() {
   auto mac = EVPMacPointer::Fetch(OSSL_MAC_NAME_HMAC);
   if (!mac) return {};
@@ -8250,6 +8709,25 @@ HMACCtxPointer HMACCtxPointer::New() {
   if (!ctx) return {};
 
   return HMACCtxPointer(std::move(mac), std::move(ctx));
+}
+
+HMACCtxPointer HMACCtxPointer::New(const Digest& md) {
+  if (!md) return {};
+  const char* md_name = EVP_MD_get0_name(md);
+  if (md_name == nullptr) return {};
+
+  auto result = New();
+  if (!result) return {};
+
+  OSSL_PARAM params[] = {
+      OSSL_PARAM_construct_utf8_string(
+          OSSL_MAC_PARAM_DIGEST, const_cast<char*>(md_name), 0),
+      OSSL_PARAM_construct_end(),
+  };
+  if (EVP_MAC_CTX_set_params(result.ctx_.get(), params) != 1) return {};
+  result.md_ = md.get();
+  result.md_size_ = md.size();
+  return result;
 }
 #endif  // OPENSSL_WITH_EVP_MAC
 
@@ -8297,7 +8775,7 @@ DataPointer xofHashDigest(const Buffer<const unsigned char>& buf,
 X509Name::X509Name() : name_(nullptr), total_(0) {}
 
 X509Name::X509Name(const X509_NAME* name)
-    : name_(name), total_(X509_NAME_entry_count(name)) {}
+    : name_(name), total_(name == nullptr ? 0 : X509_NAME_entry_count(name)) {}
 
 X509Name::Iterator::Iterator(const X509Name& name, int pos)
     : name_(name), loc_(pos) {}
@@ -8319,40 +8797,67 @@ bool X509Name::Iterator::operator!=(const Iterator& other) const {
   return loc_ != other.loc_;
 }
 
-std::pair<std::string, std::string> X509Name::Iterator::operator*() const {
-  if (loc_ == name_.total_) return {{}, {}};
+std::optional<X509Name::Entry> X509Name::Iterator::operator*() const {
+  MarkPopErrorOnReturn mark_pop_error_on_return;
+  if (loc_ == name_.total_) return std::nullopt;
 
   const X509_NAME_ENTRY* entry = X509_NAME_get_entry(name_, loc_);
   if (entry == nullptr) [[unlikely]]
-    return {{}, {}};
+    return std::nullopt;
 
   const ASN1_OBJECT* name = X509_NAME_ENTRY_get_object(entry);
   const ASN1_STRING* value = X509_NAME_ENTRY_get_data(entry);
 
   if (name == nullptr || value == nullptr) [[unlikely]] {
-    return {{}, {}};
+    return std::nullopt;
   }
 
   int nid = OBJ_obj2nid(name);
   std::string name_str;
   if (nid != NID_undef) {
-    name_str = std::string(OBJ_nid2sn(nid));
+    const char* short_name = OBJ_nid2sn(nid);
+    if (short_name == nullptr) return std::nullopt;
+    name_str = short_name;
   } else {
-    char buf[80];
-    OBJ_obj2txt(buf, sizeof(buf), name, 0);
-    name_str = std::string(buf);
+    auto name_text = ObjectToText(name, false);
+    if (!name_text.has_value()) [[unlikely]] {
+      return std::nullopt;
+    }
+    name_str = std::move(name_text.value());
   }
 
-  unsigned char* value_str;
+  switch (ASN1_STRING_type(value)) {
+    case V_ASN1_UTF8STRING:
+    case V_ASN1_NUMERICSTRING:
+    case V_ASN1_PRINTABLESTRING:
+    case V_ASN1_T61STRING:
+    case V_ASN1_IA5STRING:
+    case V_ASN1_UTCTIME:
+    case V_ASN1_GENERALIZEDTIME:
+    case V_ASN1_ISO64STRING:
+    case V_ASN1_UNIVERSALSTRING:
+    case V_ASN1_BMPSTRING:
+      break;
+    default:
+      return Entry{std::move(name_str), std::nullopt};
+  }
+
+  unsigned char* value_str = nullptr;
   int value_str_size = ASN1_STRING_to_UTF8(&value_str, value);
+  DataPointer value_data(
+      value_str, value_str_size > 0 ? static_cast<size_t>(value_str_size) : 0);
   if (value_str_size < 0) [[unlikely]] {
-    return {{}, {}};
+    return std::nullopt;
   }
 
-  std::string out(reinterpret_cast<const char*>(value_str), value_str_size);
-  OPENSSL_free(value_str);  // free after copy
+  std::string out;
+  if (value_str_size > 0) {
+    if (!value_data) return std::nullopt;
+    out.assign(reinterpret_cast<const char*>(value_data.get()),
+               static_cast<size_t>(value_str_size));
+  }
 
-  return {std::move(name_str), std::move(out)};
+  return Entry{std::move(name_str), std::move(out)};
 }
 
 // ============================================================================
@@ -8502,6 +9007,16 @@ const Digest Digest::Fetch(const char* name) {
 #endif
 
   return Digest();
+}
+
+const Digest Digest::Ref(const EVP_MD* md) {
+#if NCRYPTO_USE_OPENSSL3_PROVIDER
+  if (md != nullptr && EVP_MD_get0_provider(md) != nullptr) {
+    if (EVP_MD_up_ref(const_cast<EVP_MD*>(md)) != 1) return Digest();
+    return Digest(DeleteFnPtr<EVP_MD, EVP_MD_free>(const_cast<EVP_MD*>(md)));
+  }
+#endif
+  return Digest(md);
 }
 
 // ============================================================================

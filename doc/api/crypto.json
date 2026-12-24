@@ -55,8 +55,6 @@
                   "textRaw": "Raw key formats",
                   "name": "raw_key_formats",
                   "type": "module",
-                  "stability": 1.1,
-                  "stabilityText": "Active development",
                   "desc": "<p>The <code>'raw-public'</code>, <code>'raw-private'</code>, and <code>'raw-seed'</code> key formats allow\nimporting and exporting raw key material without any encoding wrapper.\nSee <a href=\"#keyobjectexportoptions\"><code>keyObject.export()</code></a>, <a href=\"#cryptocreatepublickeykey\"><code>crypto.createPublicKey()</code></a>, and\n<a href=\"#cryptocreateprivatekeykey\"><code>crypto.createPrivateKey()</code></a> for usage details.</p>\n<p><code>'raw-public'</code> is generally the fastest way to import a public key.\n<code>'raw-private'</code> and <code>'raw-seed'</code> are not always faster than other formats\nbecause they only contain the private scalar or seed - importing them requires\nderiving the public key component (e.g. elliptic curve point multiplication or\nseed expansion), which can be expensive. Other formats include both private\nand public components, avoiding that computation.</p>",
                   "displayName": "Raw key formats"
                 }
@@ -3880,7 +3878,7 @@
                   ]
                 }
               ],
-              "desc": "<p>Changes <a href=\"#fips-mode\">FIPS mode</a>. With OpenSSL 3, this only adds or removes <code>fips=yes</code> in\nthe default property query. It does not install, load, initialize, or validate\na FIPS provider. For a usable FIPS configuration, install the provider and\nconfigure OpenSSL to load it when Node.js starts, as described in <a href=\"#fips-mode\">FIPS\nmode</a>.</p>\n<p>If no loaded provider supplies a requested cryptographic implementation\nmatching <code>fips=yes</code>, the call can still succeed and <code>crypto.getFips()</code> can still\nreturn <code>1</code>, but fetching that implementation fails. Affected <code>node:crypto</code>\noperations typically fail with <code>ERR_OSSL_EVP_UNSUPPORTED</code>. Operations that do\nnot require a new fetch, including those using previously fetched\nimplementations or initialized operation contexts, may still succeed. Call this\nmethod during application initialization, before application code uses other\nOpenSSL-backed APIs.</p>\n<p>This method only affects subsequent algorithm fetches. Node.js initializes some\nOpenSSL state before application code runs. When the property query must be\nactive from process startup, set <code>default_properties = fips=yes</code> in the OpenSSL\nconfiguration or use <a href=\"cli.html#--enable-fips\"><code>--enable-fips</code></a> or <a href=\"cli.html#--force-fips\"><code>--force-fips</code></a>. The command-line\nflags additionally require a configured provider named <code>fips</code> to initialize and\npass its self-test; Node.js fails to start otherwise.</p>\n<p>Throws an error if OpenSSL cannot change the state. FIPS mode cannot be\ndisabled when Node.js was started with <code>--force-fips</code>. With OpenSSL 1.1.1,\nenabling FIPS mode requires a FIPS-capable OpenSSL build.</p>"
+              "desc": "<p>Changes <a href=\"#fips-mode\">FIPS mode</a>. With OpenSSL 3, this only adds or removes <code>fips=yes</code> in\nthe default property query. It does not install, load, initialize, or validate\na FIPS provider. For a usable FIPS configuration, install the provider and\nconfigure OpenSSL to load it when Node.js starts, as described in <a href=\"#fips-mode\">FIPS\nmode</a>.</p>\n<p>If no loaded provider supplies a requested cryptographic implementation\nmatching <code>fips=yes</code>, the call can still succeed and <code>crypto.getFips()</code> can still\nreturn <code>1</code>, but fetching that implementation fails. Affected <code>node:crypto</code>\noperations typically fail with <code>ERR_OSSL_EVP_UNSUPPORTED</code>. Operations that do\nnot require a new fetch, including those using previously fetched\nimplementations or initialized operation contexts, may still succeed. Call this\nmethod during application initialization, before application code uses other\nOpenSSL-backed APIs.</p>\n<p>This method only affects subsequent algorithm fetches. Node.js initializes some\nOpenSSL state before application code runs. When the property query must be\nactive from process startup, set <code>default_properties = fips=yes</code> in the OpenSSL\nconfiguration or use <a href=\"cli.html#--enable-fips\"><code>--enable-fips</code></a> or <a href=\"cli.html#--force-fips\"><code>--force-fips</code></a>. Like this method,\nthe command-line flags change the property query without loading or validating\na provider or running its self-tests.</p>\n<p>Throws an error if OpenSSL cannot change the state. FIPS mode cannot be\ndisabled when Node.js was started with <code>--force-fips</code>. With OpenSSL 1.1.1,\nenabling FIPS mode requires a FIPS-capable OpenSSL build.</p>"
             },
             {
               "textRaw": "`crypto.sign(algorithm, data, key[, callback])`",
@@ -4246,7 +4244,7 @@
               "textRaw": "FIPS mode",
               "name": "fips_mode",
               "type": "module",
-              "desc": "<p>Node.js exposes the FIPS support provided by the linked OpenSSL library. Node.js\nis not itself FIPS validated. Validation belongs to a specific OpenSSL module or\nprovider and only applies when it is deployed according to its security policy.\nVendor-provided Node.js or OpenSSL builds can require a different configuration;\nfollow the vendor's documentation for those builds.</p>\n<p>With OpenSSL 1.1.1, Node.js must be built against a FIPS-capable OpenSSL library.</p>\n<p>With OpenSSL 3, FIPS support uses the provider model described in the\n<a href=\"https://docs.openssl.org/master/man7/fips_module/\">OpenSSL FIPS module guide</a>. Using FIPS-approved implementations requires:</p>\n<ul>\n<li>A correctly installed OpenSSL 3 FIPS provider.</li>\n<li>An OpenSSL 3 <a href=\"https://docs.openssl.org/3.0/man5/fips_config/\">FIPS module configuration file</a>.</li>\n<li>The FIPS provider to be loaded into the OpenSSL library context used by\nNode.js, normally by activating it in an OpenSSL configuration file when\nNode.js starts.</li>\n<li>The default property query to include <code>fips=yes</code> when cryptographic\nimplementations are fetched. This can be set from process startup by the\nOpenSSL configuration, <a href=\"cli.html#--enable-fips\"><code>--enable-fips</code></a>, or <a href=\"cli.html#--force-fips\"><code>--force-fips</code></a>, or for\nsubsequent fetches by <code>crypto.setFips(true)</code>.</li>\n</ul>\n<p>An example OpenSSL 3 configuration file looks like this:</p>\n<pre><code class=\"language-text\">nodejs_conf = nodejs_init\nconfig_diagnostics = 1\n\n.include /&#x3C;absolute path>/fipsmodule.cnf\n\n[nodejs_init]\nproviders = provider_sect\nalg_section = algorithm_sect\n\n[provider_sect]\n# The fips section name should match the section name inside the\n# included fipsmodule.cnf.\nfips = fips_sect\nbase = base_sect\n\n[base_sect]\nactivate = 1\n\n[algorithm_sect]\ndefault_properties = fips=yes\n</code></pre>\n<p>The <code>fipsmodule.cnf</code> file is generated as part of the FIPS provider installation\nand contains module integrity and self-test information. The exact command and\narguments are installation-specific; see <a href=\"https://docs.openssl.org/3.0/man5/fips_config/\">OpenSSL FIPS configuration</a> and the\n<a href=\"https://docs.openssl.org/master/man7/fips_module/\">OpenSSL FIPS module guide</a>. The installation uses <code>openssl fipsinstall</code>.</p>\n<p>The example activates the provider and enables the <code>fips=yes</code> property query\nwhen Node.js starts. To activate the provider at startup but enable the property\nquery later with <code>crypto.setFips(true)</code>, omit <code>alg_section = algorithm_sect</code> and\nthe <code>[algorithm_sect]</code> block. The provider must still be loaded; when using this\nstartup configuration, keep its activation enabled. <code>crypto.setFips(true)</code>\nshould be called before application code uses other OpenSSL-backed APIs. It is\nnot equivalent to enabling the property query from process startup because\nNode.js initializes some OpenSSL state before application code runs. Use the\nexample as written, <a href=\"cli.html#--enable-fips\"><code>--enable-fips</code></a>, or <a href=\"cli.html#--force-fips\"><code>--force-fips</code></a> when the property\nquery must be active from process startup.</p>\n<p><code>config_diagnostics</code> causes configuration errors to prevent startup instead of\nbeing ignored. The <code>base</code> provider supplies non-cryptographic supporting\nalgorithms, such as encoders and decoders, that are commonly needed alongside\nthe FIPS provider. <code>default_properties = fips=yes</code> restricts OpenSSL's default\nalgorithm selection to implementations that match <code>fips=yes</code>.</p>\n<p>Set <code>OPENSSL_CONF</code> to the OpenSSL configuration file. For a dynamically loaded\nprovider, <code>OPENSSL_MODULES</code> can set the directory containing the provider module.\nFor example:</p>\n<pre><code class=\"language-bash\">export OPENSSL_CONF=/&#x3C;path to configuration file>/nodejs.cnf\nexport OPENSSL_MODULES=/&#x3C;path to openssl lib>/ossl-modules\n</code></pre>\n<p>The <a href=\"cli.html#--openssl-configfile\"><code>--openssl-config</code></a> command-line option selects the configuration file and\ntakes precedence over <code>OPENSSL_CONF</code>. If neither is set, OpenSSL's default\nconfiguration file is used.</p>\n<p>By default, Node.js reads the <code>nodejs_conf</code> section instead of OpenSSL's usual\n<code>openssl_conf</code> section. Use <a href=\"cli.html#--openssl-shared-config\"><code>--openssl-shared-config</code></a> to read <code>openssl_conf</code>,\nor build Node.js with <code>./configure --openssl-conf-name=&#x3C;name></code> to change the\ndefault section name.</p>\n<p>On OpenSSL 3, the configuration above enables the <code>fips=yes</code> property query at\nstartup. The following controls are also available:</p>\n<ul>\n<li><a href=\"cli.html#--enable-fips\"><code>--enable-fips</code></a> and <a href=\"cli.html#--force-fips\"><code>--force-fips</code></a> enable the property query and\nadditionally require the configured provider named <code>fips</code> to initialize and\npass its self-test. Node.js exits if that check fails. <code>--force-fips</code> also\nprevents FIPS mode from being disabled from script code. With\n<code>--force-fips=strict</code>, Node.js also rejects non-approved operations reported\nthrough the OpenSSL FIPS indicator callback.</li>\n<li><a href=\"#cryptosetfipsbool\"><code>crypto.setFips()</code></a> changes the FIPS/property-query state. On OpenSSL 3, it\ndoes not install, load, initialize, or validate a provider. Implementations\nfetched before the call are not changed.</li>\n<li><a href=\"#cryptogetfips\"><code>crypto.getFips()</code></a> reports the FIPS/property-query state. On OpenSSL 3, a\nreturn value of <code>1</code> does not prove that a FIPS provider is loaded or validated.</li>\n<li>With <a href=\"cli.html#--enable-fips-indicator-events\"><code>--enable-fips-indicator-events</code></a>, the\n<a href=\"diagnostics_channel.html#event-cryptofipsindicator\"><code>'crypto.fips.indicator'</code></a> diagnostics channel reports non-approved\noperations permitted by an OpenSSL 3.4 or later FIPS provider configured for\nbackwards compatibility.</li>\n</ul>\n<p>With OpenSSL 1.1.1, these controls use the library's FIPS mode support and\nrequire a FIPS-capable OpenSSL build.</p>\n<p>Only algorithms available under the active FIPS settings can be used. With\nOpenSSL 3, if no loaded provider supplies a requested cryptographic\nimplementation matching <code>fips=yes</code>, fetching it fails, typically with\n<code>ERR_OSSL_EVP_UNSUPPORTED</code>. The same error can occur for algorithms that\nNode.js supports when FIPS mode is disabled but that are unavailable under the\nactive FIPS settings.</p>\n<p>OpenSSL documents that the same FIPS provider cannot be used by multiple copies\nof <code>libcrypto</code> in one process. This can affect native addons that load another\ncopy of <code>libcrypto</code>; OpenSSL's documented workaround is to use a separate copy\nof the provider for each <code>libcrypto</code> instance. See <a href=\"https://docs.openssl.org/3.6/man7/OSSL_PROVIDER-FIPS/\">OpenSSL FIPS provider\nlimitations</a>.</p>",
+              "desc": "<p>Node.js exposes the FIPS support provided by the linked OpenSSL library. Node.js\nis not itself FIPS validated. Validation belongs to a specific OpenSSL module or\nprovider and only applies when it is deployed according to its security policy.\nVendor-provided Node.js or OpenSSL builds can require a different configuration;\nfollow the vendor's documentation for those builds.</p>\n<p>With OpenSSL 1.1.1, Node.js must be built against a FIPS-capable OpenSSL library.</p>\n<p>With OpenSSL 3, FIPS support uses the provider model described in the\n<a href=\"https://docs.openssl.org/master/man7/fips_module/\">OpenSSL FIPS module guide</a>. Using FIPS-approved implementations requires:</p>\n<ul>\n<li>A correctly installed OpenSSL 3 FIPS provider.</li>\n<li>An OpenSSL 3 <a href=\"https://docs.openssl.org/3.0/man5/fips_config/\">FIPS module configuration file</a>.</li>\n<li>The FIPS provider to be loaded into the OpenSSL library context used by\nNode.js, normally by activating it in an OpenSSL configuration file when\nNode.js starts.</li>\n<li>The default property query to include <code>fips=yes</code> when cryptographic\nimplementations are fetched. This can be set from process startup by the\nOpenSSL configuration, <a href=\"cli.html#--enable-fips\"><code>--enable-fips</code></a>, or <a href=\"cli.html#--force-fips\"><code>--force-fips</code></a>, or for\nsubsequent fetches by <code>crypto.setFips(true)</code>.</li>\n</ul>\n<p>An example OpenSSL 3 configuration file looks like this:</p>\n<pre><code class=\"language-text\">nodejs_conf = nodejs_init\nconfig_diagnostics = 1\n\n.include /&#x3C;absolute path>/fipsmodule.cnf\n\n[nodejs_init]\nproviders = provider_sect\nalg_section = algorithm_sect\n\n[provider_sect]\n# The fips section name should match the section name inside the\n# included fipsmodule.cnf.\nfips = fips_sect\nbase = base_sect\n\n[base_sect]\nactivate = 1\n\n[algorithm_sect]\ndefault_properties = fips=yes\n</code></pre>\n<p>The <code>fipsmodule.cnf</code> file is generated as part of the FIPS provider installation\nand contains module integrity and self-test information. The exact command and\narguments are installation-specific; see <a href=\"https://docs.openssl.org/3.0/man5/fips_config/\">OpenSSL FIPS configuration</a> and the\n<a href=\"https://docs.openssl.org/master/man7/fips_module/\">OpenSSL FIPS module guide</a>. The installation uses <code>openssl fipsinstall</code>.</p>\n<p>The example activates the provider and enables the <code>fips=yes</code> property query\nwhen Node.js starts. To activate the provider at startup but enable the property\nquery later with <code>crypto.setFips(true)</code>, omit <code>alg_section = algorithm_sect</code> and\nthe <code>[algorithm_sect]</code> block. The provider must still be loaded; when using this\nstartup configuration, keep its activation enabled. <code>crypto.setFips(true)</code>\nshould be called before application code uses other OpenSSL-backed APIs. It is\nnot equivalent to enabling the property query from process startup because\nNode.js initializes some OpenSSL state before application code runs. Use the\nexample as written, <a href=\"cli.html#--enable-fips\"><code>--enable-fips</code></a>, or <a href=\"cli.html#--force-fips\"><code>--force-fips</code></a> when the property\nquery must be active from process startup.</p>\n<p><code>config_diagnostics</code> causes configuration errors to prevent startup instead of\nbeing ignored. The <code>base</code> provider supplies non-cryptographic supporting\nalgorithms, such as encoders and decoders, that are commonly needed alongside\nthe FIPS provider. <code>default_properties = fips=yes</code> restricts OpenSSL's default\nalgorithm selection to implementations that match <code>fips=yes</code>.</p>\n<p>Set <code>OPENSSL_CONF</code> to the OpenSSL configuration file. For a dynamically loaded\nprovider, <code>OPENSSL_MODULES</code> can set the directory containing the provider module.\nFor example:</p>\n<pre><code class=\"language-bash\">export OPENSSL_CONF=/&#x3C;path to configuration file>/nodejs.cnf\nexport OPENSSL_MODULES=/&#x3C;path to openssl lib>/ossl-modules\n</code></pre>\n<p>The <a href=\"cli.html#--openssl-configfile\"><code>--openssl-config</code></a> command-line option selects the configuration file and\ntakes precedence over <code>OPENSSL_CONF</code>. If neither is set, OpenSSL's default\nconfiguration file is used.</p>\n<p>By default, Node.js reads the <code>nodejs_conf</code> section instead of OpenSSL's usual\n<code>openssl_conf</code> section. Use <a href=\"cli.html#--openssl-shared-config\"><code>--openssl-shared-config</code></a> to read <code>openssl_conf</code>,\nor build Node.js with <code>./configure --openssl-conf-name=&#x3C;name></code> to change the\ndefault section name.</p>\n<p>On OpenSSL 3, the configuration above enables the <code>fips=yes</code> property query at\nstartup. The following controls are also available:</p>\n<ul>\n<li><a href=\"cli.html#--enable-fips\"><code>--enable-fips</code></a> and <a href=\"cli.html#--force-fips\"><code>--force-fips</code></a> enable the property query at startup.\nThey do not load or validate a provider or run its self-tests. <code>--force-fips</code>\nalso prevents FIPS mode from being disabled from script code. With\n<code>--force-fips=strict</code>, Node.js also rejects non-approved operations reported\nthrough the OpenSSL FIPS indicator callback.</li>\n<li><a href=\"#cryptosetfipsbool\"><code>crypto.setFips()</code></a> changes the FIPS/property-query state. On OpenSSL 3, it\ndoes not install, load, initialize, or validate a provider. Implementations\nfetched before the call are not changed.</li>\n<li><a href=\"#cryptogetfips\"><code>crypto.getFips()</code></a> reports the FIPS/property-query state. On OpenSSL 3, a\nreturn value of <code>1</code> does not prove that a FIPS provider is loaded or validated.</li>\n<li>With <a href=\"cli.html#--enable-fips-indicator-events\"><code>--enable-fips-indicator-events</code></a>, the\n<a href=\"diagnostics_channel.html#event-cryptofipsindicator\"><code>'crypto.fips.indicator'</code></a> diagnostics channel reports non-approved\noperations permitted by an OpenSSL 3.4 or later FIPS provider configured for\nbackwards compatibility.</li>\n</ul>\n<p>With OpenSSL 1.1.1, these controls use the library's FIPS mode support and\nrequire a FIPS-capable OpenSSL build.</p>\n<p>Only algorithms available under the active FIPS settings can be used. With\nOpenSSL 3, if no loaded provider supplies a requested cryptographic\nimplementation matching <code>fips=yes</code>, fetching it fails, typically with\n<code>ERR_OSSL_EVP_UNSUPPORTED</code>. The same error can occur for algorithms that\nNode.js supports when FIPS mode is disabled but that are unavailable under the\nactive FIPS settings.</p>\n<p>OpenSSL documents that the same FIPS provider cannot be used by multiple copies\nof <code>libcrypto</code> in one process. This can affect native addons that load another\ncopy of <code>libcrypto</code>; OpenSSL's documented workaround is to use a separate copy\nof the provider for each <code>libcrypto</code> instance. See <a href=\"https://docs.openssl.org/3.6/man7/OSSL_PROVIDER-FIPS/\">OpenSSL FIPS provider\nlimitations</a>.</p>",
               "displayName": "FIPS mode"
             }
           ],
@@ -6498,6 +6496,39 @@
               "desc": "Will be `true` if this is a Certificate Authority (CA) certificate."
             },
             {
+              "textRaw": "Type: {Object}[]",
+              "name": "extensions",
+              "type": "Object",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>One entry is returned for every extension, in the order in which it appears in\nthe certificate. Unknown extensions and repeated OIDs are included. The\ncontents of <code>value</code> are not decoded according to <code>oid</code>. A certificate with no\nextensions produces an empty array.</p>\n<p>Unlike <a href=\"#x509subjectaltname\"><code>x509.subjectAltName</code></a>, <a href=\"#x509infoaccess\"><code>x509.infoAccess</code></a>, and\n<a href=\"#x509keyusage\"><code>x509.keyUsage</code></a> (Extended Key Usage), which decode or format selected\nextension types, this property exposes raw extension contents. <code>value</code> contains\nthe exact extension value bytes, not a complete encoded <code>Extension</code> record.\nThe extension-specific syntax is not validated.</p>\n<p>Each access returns a new array containing new objects and <code>Buffer</code>s. Modifying\nthem does not affect the certificate or later accesses.</p>\n<p>For example, a Basic Constraints extension allowing a certificate to act as a\nCA can appear as:</p>\n<pre><code class=\"language-js\">console.log(x509.extensions[0]);\n// {\n//   oid: '2.5.29.19',\n//   critical: true,\n//   value: &#x3C;Buffer 30 03 01 01 ff>\n// }\n</code></pre>\n<p>Accessing this property throws <code>ERR_CRYPTO_INVALID_X509_CERTIFICATE</code> if the\nextensions cannot be inspected.</p>",
+              "options": [
+                {
+                  "textRaw": "`oid` {string} The canonical dotted-decimal extension OID.",
+                  "name": "oid",
+                  "type": "string",
+                  "desc": "The canonical dotted-decimal extension OID."
+                },
+                {
+                  "textRaw": "`critical` {boolean} Whether the extension is critical.",
+                  "name": "critical",
+                  "type": "boolean",
+                  "desc": "Whether the extension is critical."
+                },
+                {
+                  "textRaw": "`value` {Buffer} The bytes contained in the extension's `extnValue` OCTET STRING. The OCTET STRING tag and length are not included.",
+                  "name": "value",
+                  "type": "Buffer",
+                  "desc": "The bytes contained in the extension's `extnValue` OCTET STRING. The OCTET STRING tag and length are not included."
+                }
+              ],
+              "shortDesc": "[]"
+            },
+            {
               "textRaw": "Type: {string}",
               "name": "fingerprint",
               "type": "string",
@@ -6578,6 +6609,46 @@
                 "changes": []
               },
               "desc": "<p>The issuer certificate or <code>undefined</code> if the issuer certificate is not\navailable.</p>"
+            },
+            {
+              "textRaw": "Type: {Object}",
+              "name": "issuerName",
+              "type": "Object",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>The issuer distinguished name, also exposed as a formatted string by\n<a href=\"#x509issuer\"><code>x509.issuer</code></a>. The outer <code>rdns</code> array contains the relative distinguished\nnames in encoded order. Each inner array represents one relative distinguished\nname and contains its attributes in encoded order. A valid empty name has an\nempty <code>rdns</code> array.</p>\n<p><code>rdns</code> is a decoded view and does not include ASN.1 value types. Use <code>raw</code> for a\nlossless representation of the complete name, including attribute values whose\n<code>value</code> property is omitted from <code>rdns</code>.</p>\n<p>Each access returns newly allocated objects, arrays, and a <code>Buffer</code>.\nModifying them does not affect the certificate or later accesses.</p>\n<p>For example:</p>\n<pre><code class=\"language-js\">console.log(x509.issuerName.rdns);\n// [\n//   [ { oid: '2.5.4.6', value: 'US' } ],\n//   [ { oid: '2.5.4.10', value: 'Example CA' } ]\n// ]\n</code></pre>\n<p>Accessing this property throws <code>ERR_CRYPTO_INVALID_X509_CERTIFICATE</code> if the\nissuer name cannot be inspected.</p>",
+              "options": [
+                {
+                  "textRaw": "`raw` {Buffer} The complete DER-encoded `Name`.",
+                  "name": "raw",
+                  "type": "Buffer",
+                  "desc": "The complete DER-encoded `Name`."
+                },
+                {
+                  "textRaw": "`rdns` {Array}<{Object}[]> The relative distinguished name sequence.",
+                  "name": "rdns",
+                  "type": "Array",
+                  "desc": "<{Object}[]> The relative distinguished name sequence.",
+                  "options": [
+                    {
+                      "textRaw": "`oid` {string} The canonical dotted-decimal object identifier.",
+                      "name": "oid",
+                      "type": "string",
+                      "desc": "The canonical dotted-decimal object identifier."
+                    },
+                    {
+                      "textRaw": "`value` {string} A UTF-8 representation of the attribute value. This property is omitted when the ASN.1 value type is not supported for text conversion.",
+                      "name": "value",
+                      "type": "string",
+                      "desc": "A UTF-8 representation of the attribute value. This property is omitted when the ASN.1 value type is not supported for text conversion."
+                    }
+                  ]
+                }
+              ]
             },
             {
               "textRaw": "Type: {string}[]",
@@ -6662,6 +6733,58 @@
               "desc": "<p>The subject alternative name specified for this certificate.</p>\n<p>This is a comma-separated list of subject alternative names. Each entry begins\nwith a string identifying the kind of the subject alternative name followed by\na colon and the value associated with the entry.</p>\n<p>Earlier versions of Node.js incorrectly assumed that it is safe to split this\nproperty at the two-character sequence <code>', '</code> (see <a href=\"https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2021-44532\">CVE-2021-44532</a>). However,\nboth malicious and legitimate certificates can contain subject alternative names\nthat include this sequence when represented as a string.</p>\n<p>After the prefix denoting the type of the entry, the remainder of each entry\nmight be enclosed in quotes to indicate that the value is a JSON string literal.\nFor backward compatibility, Node.js only uses JSON string literals within this\nproperty when necessary to avoid ambiguity. Third-party code should be prepared\nto handle both possible entry formats.</p>"
             },
             {
+              "textRaw": "Type: {Object}",
+              "name": "subjectName",
+              "type": "Object",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>The subject distinguished name, also exposed as a formatted string by\n<a href=\"#x509subject\"><code>x509.subject</code></a>. The outer <code>rdns</code> array contains the relative distinguished\nnames in encoded order. Each inner array represents one relative distinguished\nname and contains its attributes in encoded order. A valid empty name has an\nempty <code>rdns</code> array.</p>\n<p><code>rdns</code> is a decoded view and does not include ASN.1 value types. Use <code>raw</code> for a\nlossless representation of the complete name, including attribute values whose\n<code>value</code> property is omitted from <code>rdns</code>.</p>\n<p>Each access returns newly allocated objects, arrays, and a <code>Buffer</code>.\nModifying them does not affect the certificate or later accesses.</p>\n<p>For example, attributes in the same inner array belong to one multi-valued\nrelative distinguished name:</p>\n<pre><code class=\"language-js\">console.log(x509.subjectName.rdns);\n// [\n//   [ { oid: '2.5.4.6', value: 'US' } ],\n//   [\n//     { oid: '2.5.4.11', value: 'Security' },\n//     { oid: '2.5.4.10', value: 'Example Corp' }\n//   ],\n//   [ { oid: '2.5.4.3', value: 'example.com' } ]\n// ]\n</code></pre>\n<p>Accessing this property throws <code>ERR_CRYPTO_INVALID_X509_CERTIFICATE</code> if the\nsubject name cannot be inspected.</p>",
+              "options": [
+                {
+                  "textRaw": "`raw` {Buffer} The complete DER-encoded `Name`.",
+                  "name": "raw",
+                  "type": "Buffer",
+                  "desc": "The complete DER-encoded `Name`."
+                },
+                {
+                  "textRaw": "`rdns` {Array}<{Object}[]> The relative distinguished name sequence.",
+                  "name": "rdns",
+                  "type": "Array",
+                  "desc": "<{Object}[]> The relative distinguished name sequence.",
+                  "options": [
+                    {
+                      "textRaw": "`oid` {string} The canonical dotted-decimal object identifier.",
+                      "name": "oid",
+                      "type": "string",
+                      "desc": "The canonical dotted-decimal object identifier."
+                    },
+                    {
+                      "textRaw": "`value` {string} A UTF-8 representation of the attribute value. This property is omitted when the ASN.1 value type is not supported for text conversion.",
+                      "name": "value",
+                      "type": "string",
+                      "desc": "A UTF-8 representation of the attribute value. This property is omitted when the ASN.1 value type is not supported for text conversion."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "textRaw": "Type: {Buffer}",
+              "name": "tbs",
+              "type": "Buffer",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>Unlike <a href=\"#x509raw\"><code>x509.raw</code></a>, which contains the whole certificate, this property\ncontains only the complete encoded <code>TBSCertificate</code>: the exact bytes covered\nby the certificate's signature. They are copied from the certificate encoding,\nnot reconstructed from decoded fields.</p>\n<p>Each access returns a new <code>Buffer</code>. Modifying it does not affect the certificate\nor later accesses.</p>\n<p>Accessing this property throws <code>ERR_CRYPTO_INVALID_X509_CERTIFICATE</code> if the\n<code>TBSCertificate</code> cannot be inspected.</p>"
+            },
+            {
               "textRaw": "Type: {string}",
               "name": "validFrom",
               "type": "string",
@@ -6671,7 +6794,7 @@
                 ],
                 "changes": []
               },
-              "desc": "<p>The date/time from which this certificate is valid.</p>"
+              "desc": "<p>The date/time from which this certificate is valid.</p>\n<p>If the certificate's <code>notBefore</code> time cannot be parsed, this is the string\n<code>'Bad time value'</code>.</p>"
             },
             {
               "textRaw": "Type: {Date}",
@@ -6684,7 +6807,7 @@
                 ],
                 "changes": []
               },
-              "desc": "<p>The date/time from which this certificate is valid, encapsulated in a <code>Date</code> object.</p>"
+              "desc": "<p>The date/time from which this certificate is valid, encapsulated in a <code>Date</code> object.</p>\n<p>If the certificate's <code>notBefore</code> time cannot be parsed, this property is an\ninvalid <code>Date</code> whose <code>getTime()</code> method returns <code>NaN</code>.</p>\n<p>Relational comparisons with an invalid <code>Date</code> evaluate to <code>false</code>. To check\nwhether the current time is within the certificate's validity period, use\n<code>now >= x509.validFromDate &#x26;&#x26; now &#x3C;= x509.validToDate</code>. This expression\nevaluates to <code>false</code> if either date is invalid. Checking\n<code>now &#x3C; x509.validFromDate || now > x509.validToDate</code> instead can fail to\nreject certificates with invalid dates.</p>"
             },
             {
               "textRaw": "Type: {string}",
@@ -6696,7 +6819,7 @@
                 ],
                 "changes": []
               },
-              "desc": "<p>The date/time until which this certificate is valid.</p>"
+              "desc": "<p>The date/time until which this certificate is valid.</p>\n<p>If the certificate's <code>notAfter</code> time cannot be parsed, this is the string\n<code>'Bad time value'</code>.</p>"
             },
             {
               "textRaw": "Type: {Date}",
@@ -6709,7 +6832,47 @@
                 ],
                 "changes": []
               },
-              "desc": "<p>The date/time until which this certificate is valid, encapsulated in a <code>Date</code> object.</p>"
+              "desc": "<p>The date/time until which this certificate is valid, encapsulated in a <code>Date</code> object.</p>\n<p>If the certificate's <code>notAfter</code> time cannot be parsed, this property is an\ninvalid <code>Date</code> whose <code>getTime()</code> method returns <code>NaN</code>.</p>\n<p>Relational comparisons with an invalid <code>Date</code> evaluate to <code>false</code>. To check\nwhether the current time is within the certificate's validity period, use\n<code>now >= x509.validFromDate &#x26;&#x26; now &#x3C;= x509.validToDate</code>. This expression\nevaluates to <code>false</code> if either date is invalid. Checking\n<code>now &#x3C; x509.validFromDate || now > x509.validToDate</code> instead can fail to\nreject certificates with invalid dates.</p>"
+            },
+            {
+              "textRaw": "Type: {Object}",
+              "name": "signature",
+              "type": "Object",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p><code>algorithm.oid</code> identifies the same certificate-level algorithm as\n<a href=\"#x509signaturealgorithmoid\"><code>x509.signatureAlgorithmOid</code></a>. In addition to the algorithm identification\nprovided by that property and <a href=\"#x509signaturealgorithm\"><code>x509.signatureAlgorithm</code></a>, this property\nexposes the algorithm parameters and signature bytes.</p>\n<p>The parameters are DER-encoded independently; the complete encoded\n<code>AlgorithmIdentifier</code> and BIT STRING wrappers are not returned. Accessing this\nproperty does not verify the signature.</p>\n<p>Each access returns new outer and <code>algorithm</code> objects, with new <code>Buffer</code>s for\n<code>value</code> and <code>parameters</code> when present. Modifying them does not affect the\ncertificate or later accesses.</p>\n<p>For example, a certificate signed using RSA with SHA-256 can produce:</p>\n<pre><code class=\"language-js\">console.log(x509.signature);\n// {\n//   algorithm: {\n//     oid: '1.2.840.113549.1.1.11',\n//     parameters: &#x3C;Buffer 05 00>\n//   },\n//   value: &#x3C;Buffer ...>\n// }\n</code></pre>\n<p>Accessing this property throws <code>ERR_CRYPTO_INVALID_X509_CERTIFICATE</code> if the\nsignature cannot be inspected.</p>",
+              "options": [
+                {
+                  "textRaw": "`algorithm` {Object} The certificate-level `signatureAlgorithm` paired with the `signatureValue`.",
+                  "name": "algorithm",
+                  "type": "Object",
+                  "desc": "The certificate-level `signatureAlgorithm` paired with the `signatureValue`.",
+                  "options": [
+                    {
+                      "textRaw": "`oid` {string} The canonical dotted-decimal algorithm OID.",
+                      "name": "oid",
+                      "type": "string",
+                      "desc": "The canonical dotted-decimal algorithm OID."
+                    },
+                    {
+                      "textRaw": "`parameters` {Buffer} The complete DER-encoded ASN.1 parameters. This property is omitted when the parameters are absent.",
+                      "name": "parameters",
+                      "type": "Buffer",
+                      "desc": "The complete DER-encoded ASN.1 parameters. This property is omitted when the parameters are absent."
+                    }
+                  ]
+                },
+                {
+                  "textRaw": "`value` {Buffer} The signature octets contained in the certificate's `signatureValue` BIT STRING.",
+                  "name": "value",
+                  "type": "Buffer",
+                  "desc": "The signature octets contained in the certificate's `signatureValue` BIT STRING."
+                }
+              ]
             },
             {
               "textRaw": "Type: {string|undefined}",
@@ -6734,6 +6897,18 @@
                 "changes": []
               },
               "desc": "<p>The OID of the algorithm used to sign the certificate.</p>"
+            },
+            {
+              "textRaw": "Type: {number}",
+              "name": "version",
+              "type": "number",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>The certificate version: <code>1</code> for X.509 v1, <code>2</code> for X.509 v2, or <code>3</code> for X.509\nv3. A certificate with no encoded version field has version <code>1</code>.</p>"
             }
           ],
           "methods": [

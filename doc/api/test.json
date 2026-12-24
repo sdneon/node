@@ -35,7 +35,7 @@
           "textRaw": "Rerunning failed tests",
           "name": "rerunning_failed_tests",
           "type": "module",
-          "desc": "<p>The test runner supports persisting the state of the run to a file, allowing\nthe test runner to rerun failed tests without having to re-run the entire test suite.\nUse the <a href=\"cli.html#--test-rerun-failures\"><code>--test-rerun-failures</code></a> command-line option to specify a file path where the\nstate of the run is stored. if the state file does not exist, the test runner will\ncreate it.\nthe state file is a JSON file that contains an array of run attempts.\nEach run attempt is an object mapping successful tests to the attempt they have passed in.\nThe key identifying a test in this map is the test file path, with the line and column where the test is defined.\nin a case where a test defined in a specific location is run multiple times,\nfor example within a function or a loop,\na counter will be appended to the key, to disambiguate the test runs.\nnote changing the order of test execution or the location of a test can lead the test runner\nto consider tests as passed on a previous attempt,\nmeaning <code>--test-rerun-failures</code> should be used when tests run in a deterministic order.</p>\n<p>example of a state file:</p>\n<pre><code class=\"language-json\">[\n  {\n    \"test.js:10:5\": { \"passed_on_attempt\": 0, \"name\": \"test 1\" }\n  },\n  {\n    \"test.js:10:5\": { \"passed_on_attempt\": 0, \"name\": \"test 1\" },\n    \"test.js:20:5\": { \"passed_on_attempt\": 1, \"name\": \"test 2\" }\n  }\n]\n</code></pre>\n<p>in this example, there are two run attempts, with two tests defined in <code>test.js</code>,\nthe first test succeeded on the first attempt, and the second test succeeded on the second attempt.</p>\n<p>When the <code>--test-rerun-failures</code> option is used, the test runner will only run tests that have not yet passed.\nA <code>todo</code> test that fails counts as not yet passed and is rerun, even though its failure does not\ncause the test run to fail.</p>\n<pre><code class=\"language-bash\">node --test-rerun-failures /path/to/state/file\n</code></pre>",
+          "desc": "<p>The test runner supports persisting the state of the run to a file, allowing\nthe test runner to rerun failed tests without having to re-run the entire test suite.\nUse the <a href=\"cli.html#--test-rerun-failures\"><code>--test-rerun-failures</code></a> command-line option to specify a file path where the\nstate of the run is stored. if the state file does not exist, the test runner will\ncreate it.\nthe state file is a JSON file that contains an array of run attempts.\nEach run attempt is an object mapping successful tests to the attempt they have passed in.\nThe key identifying a test in this map is the test file path, with the line and column where the test is defined.\nWhen tests run with process isolation and a test is defined outside of the test file being run,\nfor example in a helper shared by several test files,\nthe key is prefixed with the path of that test file.\nin a case where a test defined in a specific location is run multiple times,\nfor example within a function or a loop,\na counter will be appended to the key, to disambiguate the test runs.\nnote changing the order of test execution or the location of a test can lead the test runner\nto consider tests as passed on a previous attempt,\nmeaning <code>--test-rerun-failures</code> should be used when tests run in a deterministic order.</p>\n<p>example of a state file:</p>\n<pre><code class=\"language-json\">[\n  {\n    \"test.js:10:5\": { \"passed_on_attempt\": 0, \"name\": \"test 1\" }\n  },\n  {\n    \"test.js:10:5\": { \"passed_on_attempt\": 0, \"name\": \"test 1\" },\n    \"test.js:20:5\": { \"passed_on_attempt\": 1, \"name\": \"test 2\" }\n  }\n]\n</code></pre>\n<p>in this example, there are two run attempts, with two tests defined in <code>test.js</code>,\nthe first test succeeded on the first attempt, and the second test succeeded on the second attempt.</p>\n<p>When the <code>--test-rerun-failures</code> option is used, the test runner will only run tests that have not yet passed.\nA <code>todo</code> test that fails counts as not yet passed and is rerun, even though its failure does not\ncause the test run to fail.</p>\n<pre><code class=\"language-bash\">node --test-rerun-failures /path/to/state/file\n</code></pre>",
           "displayName": "Rerunning failed tests"
         },
         {
@@ -77,7 +77,7 @@
           "textRaw": "`only` tests",
           "name": "`only`_tests",
           "type": "module",
-          "desc": "<p>If Node.js is started with the <a href=\"cli.html#--test-only\"><code>--test-only</code></a> command-line option, or test\nisolation is disabled, it is possible to skip all tests except for a selected\nsubset by passing the <code>only</code> option to the tests that should run. When a test\nwith the <code>only</code> option is set, all subtests are also run.\nIf a suite has the <code>only</code> option set, all tests within the suite are run,\nunless it has descendants with the <code>only</code> option set, in which case only those\ntests are run.</p>\n<p>When using <a href=\"#subtests\">subtests</a> within a <code>test()</code>/<code>it()</code>, it is required to mark\nall ancestor tests with the <code>only</code> option to run only a\nselected subset of tests.</p>\n<p>The test context's <code>runOnly()</code>\nmethod can be used to implement the same behavior at the subtest level. Tests\nthat are not executed are omitted from the test runner output.</p>\n<pre><code class=\"language-js\">// Assume Node.js is run with the --test-only command-line option.\n// The suite's 'only' option is set, so these tests are run.\ntest('this test is run', { only: true }, async (t) => {\n  // Within this test, all subtests are run by default.\n  await t.test('running subtest');\n\n  // The test context can be updated to run subtests with the 'only' option.\n  t.runOnly(true);\n  await t.test('this subtest is now skipped');\n  await t.test('this subtest is run', { only: true });\n\n  // Switch the context back to execute all tests.\n  t.runOnly(false);\n  await t.test('this subtest is now run');\n\n  // Explicitly do not run these tests.\n  await t.test('skipped subtest 3', { only: false });\n  await t.test('skipped subtest 4', { skip: true });\n});\n\n// The 'only' option is not set, so this test is skipped.\ntest('this test is not run', () => {\n  // This code is not run.\n  throw new Error('fail');\n});\n\ndescribe('a suite', () => {\n  // The 'only' option is set, so this test is run.\n  it('this test is run', { only: true }, () => {\n    // This code is run.\n  });\n\n  it('this test is not run', () => {\n    // This code is not run.\n    throw new Error('fail');\n  });\n});\n\ndescribe.only('a suite', () => {\n  // The 'only' option is set, so this test is run.\n  it('this test is run', () => {\n    // This code is run.\n  });\n\n  it('this test is run', () => {\n    // This code is run.\n  });\n});\n</code></pre>",
+          "desc": "<p>To prevent exclusive tests from accidentally excluding tests in CI, use\n<a href=\"cli.html#--test-forbid-only\"><code>--test-forbid-only</code></a> or the <code>forbidOnly</code> option of <a href=\"#runoptions\"><code>run()</code></a>. When enabled,\ndeclaring a test or suite with <code>only: true</code> or calling <code>testContext.runOnly(true)</code>\nfails the run. This includes the <code>.only()</code> shorthands and applies with either\nisolation mode, even when <code>--test-only</code> is also enabled. Name filtering, TODO\nmarkers, and expected failures cannot suppress detected violations. Declarations\ninside callbacks that are never executed are not checked.</p>\n<p>If Node.js is started with the <a href=\"cli.html#--test-only\"><code>--test-only</code></a> command-line option, or test\nisolation is disabled, it is possible to skip all tests except for a selected\nsubset by passing the <code>only</code> option to the tests that should run. When a test\nwith the <code>only</code> option is set, all subtests are also run.\nIf a suite has the <code>only</code> option set, all tests within the suite are run,\nunless it has descendants with the <code>only</code> option set, in which case only those\ntests are run.</p>\n<p>When using <a href=\"#subtests\">subtests</a> within a <code>test()</code>/<code>it()</code>, it is required to mark\nall ancestor tests with the <code>only</code> option to run only a\nselected subset of tests.</p>\n<p>The test context's <code>runOnly()</code>\nmethod can be used to implement the same behavior at the subtest level. Tests\nthat are not executed are omitted from the test runner output.</p>\n<pre><code class=\"language-js\">// Assume Node.js is run with the --test-only command-line option.\n// The suite's 'only' option is set, so these tests are run.\ntest('this test is run', { only: true }, async (t) => {\n  // Within this test, all subtests are run by default.\n  await t.test('running subtest');\n\n  // The test context can be updated to run subtests with the 'only' option.\n  t.runOnly(true);\n  await t.test('this subtest is now skipped');\n  await t.test('this subtest is run', { only: true });\n\n  // Switch the context back to execute all tests.\n  t.runOnly(false);\n  await t.test('this subtest is now run');\n\n  // Explicitly do not run these tests.\n  await t.test('skipped subtest 3', { only: false });\n  await t.test('skipped subtest 4', { skip: true });\n});\n\n// The 'only' option is not set, so this test is skipped.\ntest('this test is not run', () => {\n  // This code is not run.\n  throw new Error('fail');\n});\n\ndescribe('a suite', () => {\n  // The 'only' option is set, so this test is run.\n  it('this test is run', { only: true }, () => {\n    // This code is run.\n  });\n\n  it('this test is not run', () => {\n    // This code is not run.\n    throw new Error('fail');\n  });\n});\n\ndescribe.only('a suite', () => {\n  // The 'only' option is set, so this test is run.\n  it('this test is run', () => {\n    // This code is run.\n  });\n\n  it('this test is run', () => {\n    // This code is run.\n  });\n});\n</code></pre>",
           "displayName": "`only` tests"
         },
         {
@@ -171,10 +171,16 @@
               "v19.2.0",
               "v18.13.0"
             ],
-            "changes": []
+            "changes": [
+              {
+                "version": "v26.14.0",
+                "pr-url": "https://github.com/nodejs/node/pull/66708",
+                "description": "Watch mode is now stable."
+              }
+            ]
           },
-          "stability": 1,
-          "stabilityText": "Experimental",
+          "stability": 2,
+          "stabilityText": "Stable",
           "desc": "<p>The Node.js test runner supports running in watch mode by passing the <code>--watch</code> flag:</p>\n<pre><code class=\"language-bash\">node --test --watch\n</code></pre>\n<p>In watch mode, the test runner will watch for changes to test files and\ntheir dependencies. When a change is detected, the test runner will\nrerun the tests affected by the change.\nThe test runner will continue to run until the process is terminated.</p>",
           "displayName": "Watch mode"
         },
@@ -506,6 +512,11 @@
             ],
             "changes": [
               {
+                "version": "v26.14.0",
+                "pr-url": "https://github.com/nodejs/node/pull/66578",
+                "description": "Added the `forbidOnly` option."
+              },
+              {
                 "version": "v26.2.0",
                 "pr-url": "https://github.com/nodejs/node/pull/63221",
                 "description": "Added the `testTagFilters` option."
@@ -600,6 +611,13 @@
                       "type": "boolean",
                       "default": "`false`",
                       "desc": "Configures the test runner to exit the process once all known tests have finished executing even if the event loop would otherwise remain active."
+                    },
+                    {
+                      "textRaw": "`forbidOnly` {boolean} Fail the run when a test or suite is declared with `only: true` or `testContext.runOnly(true)` is called. See `only` tests. **Default:** the value of `--test-forbid-only`.",
+                      "name": "forbidOnly",
+                      "type": "boolean",
+                      "default": "the value of `--test-forbid-only`",
+                      "desc": "Fail the run when a test or suite is declared with `only: true` or `testContext.runOnly(true)` is called. See `only` tests."
                     },
                     {
                       "textRaw": "`globPatterns` {Array} An array containing the list of glob patterns to match test files. This option cannot be used together with `files`. **Default:** Same as running tests from the command line.",
@@ -1719,6 +1737,102 @@
                 }
               ],
               "desc": "<p>This function is used to change the behavior of an existing mock for a single\ninvocation. Once invocation <code>onCall</code> has occurred, the mock will revert to\nwhatever behavior it would have used had <code>mockImplementationOnce()</code> not been\ncalled.</p>\n<p>The following example creates a mock function using <code>t.mock.fn()</code>, calls the\nmock function, changes the mock implementation to a different function for the\nnext invocation, and then resumes its previous behavior.</p>\n<pre><code class=\"language-js\">test('changes a mock behavior once', (t) => {\n  let cnt = 0;\n\n  function addOne() {\n    cnt++;\n    return cnt;\n  }\n\n  function addTwo() {\n    cnt += 2;\n    return cnt;\n  }\n\n  const fn = t.mock.fn(addOne);\n\n  assert.strictEqual(fn(), 1);\n  fn.mock.mockImplementationOnce(addTwo);\n  assert.strictEqual(fn(), 3);\n  assert.strictEqual(fn(), 4);\n});\n</code></pre>"
+            },
+            {
+              "textRaw": "`ctx.mockRejectedValue(reason)`",
+              "name": "mockRejectedValue",
+              "type": "method",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "signatures": [
+                {
+                  "params": [
+                    {
+                      "textRaw": "`reason` {any} The value the returned promise rejects with.",
+                      "name": "reason",
+                      "type": "any",
+                      "desc": "The value the returned promise rejects with."
+                    }
+                  ]
+                }
+              ],
+              "desc": "<p>Changes the mock's implementation to a function that returns a promise rejected\nwith <code>reason</code>. This is shorthand for\n<code>ctx.mockImplementation(() => Promise.reject(reason))</code>.</p>\n<pre><code class=\"language-js\">test('mocks a rejected value', async (t) => {\n  const fn = t.mock.fn();\n\n  fn.mock.mockRejectedValue(new Error('boom'));\n  await assert.rejects(fn(), { message: 'boom' });\n});\n</code></pre>"
+            },
+            {
+              "textRaw": "`ctx.mockResolvedValue(value)`",
+              "name": "mockResolvedValue",
+              "type": "method",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "signatures": [
+                {
+                  "params": [
+                    {
+                      "textRaw": "`value` {any} The value the returned promise resolves with.",
+                      "name": "value",
+                      "type": "any",
+                      "desc": "The value the returned promise resolves with."
+                    }
+                  ]
+                }
+              ],
+              "desc": "<p>Changes the mock's implementation to a function that returns a promise resolved\nwith <code>value</code>. This is shorthand for\n<code>ctx.mockImplementation(() => Promise.resolve(value))</code>.</p>\n<pre><code class=\"language-js\">test('mocks a resolved value', async (t) => {\n  const fn = t.mock.fn();\n\n  fn.mock.mockResolvedValue(42);\n  assert.strictEqual(await fn(), 42);\n});\n</code></pre>"
+            },
+            {
+              "textRaw": "`ctx.mockReturnValue(value)`",
+              "name": "mockReturnValue",
+              "type": "method",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "signatures": [
+                {
+                  "params": [
+                    {
+                      "textRaw": "`value` {any} The value returned by the mock.",
+                      "name": "value",
+                      "type": "any",
+                      "desc": "The value returned by the mock."
+                    }
+                  ]
+                }
+              ],
+              "desc": "<p>Changes the mock's implementation to a function that returns <code>value</code>. This is\nshorthand for <code>ctx.mockImplementation(() => value)</code>.</p>\n<pre><code class=\"language-js\">test('mocks a return value', (t) => {\n  const fn = t.mock.fn();\n\n  fn.mock.mockReturnValue(42);\n  assert.strictEqual(fn(), 42);\n  assert.strictEqual(fn(), 42);\n});\n</code></pre>"
+            },
+            {
+              "textRaw": "`ctx.mockThrownValue(value)`",
+              "name": "mockThrownValue",
+              "type": "method",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "signatures": [
+                {
+                  "params": [
+                    {
+                      "textRaw": "`value` {any} The value thrown by the mock.",
+                      "name": "value",
+                      "type": "any",
+                      "desc": "The value thrown by the mock."
+                    }
+                  ]
+                }
+              ],
+              "desc": "<p>Changes the mock's implementation to a function that throws <code>value</code>. This is\nshorthand for <code>ctx.mockImplementation(() => { throw value; })</code>.</p>\n<pre><code class=\"language-js\">test('mocks a thrown value', (t) => {\n  const fn = t.mock.fn();\n\n  fn.mock.mockThrownValue(new Error('boom'));\n  assert.throws(fn, { message: 'boom' });\n});\n</code></pre>"
             },
             {
               "textRaw": "`ctx.resetCalls()`",
@@ -4728,7 +4842,7 @@
                 ],
                 "changes": []
               },
-              "desc": "<p>The unique identifier of the worker running the current test file. This value is\nderived from the <code>NODE_TEST_WORKER_ID</code> environment variable. When running tests\nwith <code>--test-isolation=process</code> (the default), each test file runs in a separate\nchild process and is assigned a worker ID from 1 to N, where N is the number of\nconcurrent workers. A worker ID is never shared by two test files running at the\nsame time. Once a test file finishes, its worker ID is reused by the next test\nfile that starts. When running with <code>--test-isolation=none</code>, all tests run in\nthe same process and the worker ID is always 1. This value is <code>undefined</code> when\nnot running in a test context.</p>\n<p>This property is useful for splitting resources (like database connections or\nserver ports) across concurrent test files:</p>\n<pre><code class=\"language-mjs\">import { test } from 'node:test';\nimport { process } from 'node:process';\n\ntest('database operations', async (t) => {\n  // Worker ID is available via context\n  console.log(`Running in worker ${t.workerId}`);\n\n  // Or via environment variable (available at import time)\n  const workerId = process.env.NODE_TEST_WORKER_ID;\n  // Use workerId to allocate separate resources per worker\n});\n</code></pre>"
+              "desc": "<p>The unique identifier of the worker running the current test file. This value is\nderived from the <code>NODE_TEST_WORKER_ID</code> environment variable. When running tests\nwith <code>--test-isolation=process</code> (the default), each test file runs in a separate\nchild process and is assigned a worker ID from 1 to N, where N is the number of\nconcurrent workers. A worker ID is never shared by two test files running at the\nsame time. Once a test file finishes, its worker ID is reused by the next test\nfile that starts. When running with <code>--test-isolation=none</code>, all tests run in\nthe same process and the worker ID is always 1. This value is <code>undefined</code> when\nnot running in a test context.</p>\n<p>This property is useful for splitting resources (like database connections or\nserver ports) across concurrent test files:</p>\n<pre><code class=\"language-mjs\">import { test } from 'node:test';\nimport process from 'node:process';\n\ntest('database operations', async (t) => {\n  // Worker ID is available via context\n  console.log(`Running in worker ${t.workerId}`);\n\n  // Or via environment variable (available at import time)\n  const workerId = process.env.NODE_TEST_WORKER_ID;\n  // Use workerId to allocate separate resources per worker\n});\n</code></pre>"
             },
             {
               "textRaw": "Type: {AbortSignal}",

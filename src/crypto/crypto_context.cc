@@ -17,8 +17,10 @@
 #ifdef NODE_OPENSSL_HAS_CERT_COMP
 #include <openssl/comp.h>
 #endif
+#include <openssl/evp.h>
 #include <openssl/rand.h>
 #include <openssl/x509.h>
+#include <openssl/x509v3.h>
 #ifdef __APPLE__
 #include <Security/Security.h>
 #endif
@@ -28,6 +30,7 @@
 #include <wincrypt.h>
 #endif
 
+#include <array>
 #include <set>
 
 namespace node {
@@ -85,6 +88,11 @@ static std::string extra_root_certs_file;  // NOLINT(runtime/string)
 static std::atomic<bool> has_cached_bundled_root_certs{false};
 static std::atomic<bool> has_cached_system_root_certs{false};
 static std::atomic<bool> has_cached_extra_root_certs{false};
+#ifndef OPENSSL_IS_BORINGSSL
+// Source of SecureContext::cert_store_generation_. Global so that the
+// generations of different contexts never collide.
+static std::atomic<uint64_t> next_cert_store_generation{0};
+#endif
 
 // Used for sets of X509.
 struct X509Less {
@@ -117,6 +125,16 @@ X509_STORE* GetOrCreateRootCertStore(Environment* env) {
   if (!root_certs->store) root_certs->store.reset(NewRootCertStore(env));
   return root_certs->store.get();
 }
+
+#ifndef OPENSSL_IS_BORINGSSL
+// Whether NewRootCertStore() makes the store look certificates up in the
+// default OpenSSL locations, as with --use-openssl-ca.
+static bool RootCertStoreUsesDefaultPaths(Environment* env) {
+  if (GetRootCertStore(env)->certs_from_users) return false;
+  Mutex::ScopedLock cli_lock(node::per_process::cli_options_mutex);
+  return per_process::cli_options->ssl_openssl_cert_store;
+}
+#endif
 
 // Takes a string or buffer and loads it into a BIO.
 // Caller responsible for BIO_free_all-ing the returned object.
@@ -152,7 +170,7 @@ int SSL_CTX_use_certificate_chain(SSL_CTX* ctx,
     // the CA certificates.
     SSL_CTX_clear_extra_chain_certs(ctx);
 
-    for (int i = 0; i < sk_X509_num(extra_certs); i++) {
+    for (OPENSSL_SIZE_T i = 0; i < sk_X509_num(extra_certs); i++) {
       X509* ca = sk_X509_value(extra_certs, i);
 
       // NOTE: Increments reference count on `ca`
@@ -1315,6 +1333,7 @@ Local<FunctionTemplate> SecureContext::GetConstructorTemplate(
     SetProtoMethod(isolate, tmpl, "setKey", SetKey);
     SetProtoMethod(isolate, tmpl, "setCert", SetCert);
     SetProtoMethod(isolate, tmpl, "addCACert", AddCACert);
+    SetProtoMethod(isolate, tmpl, "useOwnCA", UseOwnCA);
     SetProtoMethod(
         isolate, tmpl, "setAllowPartialTrustChain", SetAllowPartialTrustChain);
     SetProtoMethod(isolate, tmpl, "addCRL", AddCRL);
@@ -1374,6 +1393,292 @@ Local<FunctionTemplate> SecureContext::GetConstructorTemplate(
   return tmpl;
 }
 
+namespace {
+
+constexpr size_t kSpkiHashLength = 32;  // SHA-256
+using SpkiHash = std::array<uint8_t, kSpkiHashLength>;
+
+// SHA-256 hashes of SubjectPublicKeyInfos that must never appear in a
+// verified chain, regardless of what the trust store says. Each entry is
+// the digest of the DER-encoded SPKI (what i2d_X509_PUBKEY produces).
+//
+// These are the eMudhra/emSign intermediates whose private keys were
+// reported compromised in October 2026. Node.js has no equivalent of the
+// browsers' CRLSet/OneCRL and no default online revocation checking, so a
+// chain through one of these keys would otherwise still verify as long as
+// it reaches a bundled root. The same list is shipped by Go
+// (CVE-2026-111943, golang/go#82345) and Electron (electron/electron#55126).
+// Each entry is annotated with the certificate fingerprint and subject from
+// the public revocation records, for cross-referencing with CCADB.
+constexpr SpkiHash kBlockedSPKIs[] = {
+    // 0164d7ceae5bb909c272af151ff44b1177ae9b47d9424b94f1d9558c30934d19
+    // C=US, O=eMudhra Inc, CN=EM DV TLS CA - G3C
+    {0x49, 0xdd, 0x35, 0x3d, 0xc2, 0xb9, 0x19, 0xa3, 0x77, 0x06, 0x45,
+     0x11, 0x7d, 0x0e, 0x60, 0xc1, 0x61, 0x15, 0xe7, 0xd1, 0xbc, 0x25,
+     0x9e, 0xef, 0xe7, 0x34, 0xb0, 0x0e, 0xa4, 0x34, 0xfe, 0x5f},
+    // 432ec25f0d28de9006d97bf752f17bbb2cd41f669933fcb072d9a1148d0261f3
+    // C=US, O=eMudhra Inc, CN=EM EV TLS CA - G3C
+    {0x5c, 0x06, 0x60, 0xa2, 0xb1, 0x64, 0x91, 0x0d, 0x8f, 0xf5, 0x89,
+     0xc1, 0x8e, 0x14, 0x55, 0x2e, 0x9e, 0x0e, 0xc2, 0x37, 0xdc, 0xef,
+     0xe2, 0xcb, 0x73, 0x6d, 0x41, 0xa4, 0x81, 0x1f, 0x81, 0xa0},
+    // cb6e15165ac802e9b3f993f16c25d41f4e81c21ebde71ae1b012ac00bf9c7c3f
+    // C=US, O=eMudhra Inc, CN=EM OV TLS CA - G3C
+    {0x63, 0xec, 0xef, 0xee, 0x43, 0x1d, 0x49, 0x52, 0x3b, 0xc1, 0x13,
+     0x6c, 0x4e, 0x72, 0xd0, 0x20, 0x6a, 0x47, 0x70, 0x86, 0xca, 0xf6,
+     0x06, 0xcd, 0x5c, 0xf0, 0x25, 0x68, 0x6c, 0x10, 0x9c, 0xf8},
+    // 4b2460a466f95fd40113bcdcca2ceb29b3b093921de45474da7df48874c630b1
+    // C=US, O=eMudhra Inc, CN=EM OV CS CA - G3C
+    {0x92, 0xc0, 0x63, 0xd6, 0x7e, 0x8f, 0x14, 0xdb, 0x71, 0xd2, 0x88,
+     0xe1, 0x12, 0x66, 0xff, 0xda, 0xf6, 0x9c, 0xbf, 0x11, 0x5f, 0x7b,
+     0xab, 0x14, 0xf3, 0xbc, 0x2f, 0x68, 0xd2, 0x5e, 0x0e, 0x30},
+    // 42c4accd12c4f59597925e1a08a7a90102608543809308d50ec427e118ba1493
+    // C=NL, O=eMudhra BV, CN=EM DV TLS CA - G3B
+    {0xeb, 0xed, 0x64, 0x75, 0xc2, 0xc2, 0xd8, 0x0f, 0xcb, 0x19, 0x9f,
+     0x3f, 0xe8, 0xdd, 0x6e, 0x6b, 0x3c, 0xe6, 0x0b, 0x77, 0xeb, 0x15,
+     0xd4, 0xe4, 0x2c, 0x3d, 0xec, 0x0c, 0x6f, 0x5b, 0x51, 0x05},
+    // 9e39de2881273acc225a149c72ba3e0f51424963669ab633ee1dc7df5db067b4
+    // C=NL, O=eMudhra BV, CN=EM OV CS CA - G3B
+    {0xec, 0x4f, 0xfa, 0x1a, 0xd0, 0xac, 0x88, 0x08, 0x13, 0x14, 0xb7,
+     0xaa, 0xff, 0xef, 0x6a, 0x91, 0xf9, 0x7c, 0xd5, 0x72, 0x91, 0xbb,
+     0x5b, 0xa6, 0x86, 0xc5, 0x41, 0x5f, 0x5e, 0xb4, 0xf6, 0xb6},
+    // 98b896625c0c230adeec3eb2cf6aad5001ecf9156a68644e82374ce5833bc25b
+    // C=NL, O=eMudhra BV, CN=EM OV TLS CA - G3B
+    {0x43, 0xbf, 0xfa, 0x19, 0xd6, 0xef, 0x65, 0x14, 0x51, 0xf6, 0x84,
+     0x1e, 0x01, 0x99, 0x31, 0xe9, 0x6f, 0x6f, 0x2e, 0xae, 0xff, 0x28,
+     0xab, 0x4b, 0x6f, 0x1c, 0xe4, 0x57, 0x6d, 0xe2, 0x71, 0x7b},
+    // e7568fe6e12331f4fd7de61da4c7559d0f8eb192a218d4741a3ba75184333838
+    // C=NL, O=eMudhra BV, CN=EM EV TLS CA - G3B
+    {0xe0, 0x25, 0x4c, 0x7f, 0xcd, 0xc2, 0x65, 0xe2, 0xf0, 0xf8, 0xa4,
+     0x28, 0xda, 0xbb, 0x75, 0xab, 0x4a, 0xe0, 0x39, 0xb4, 0x87, 0x2d,
+     0x62, 0xf5, 0xee, 0x57, 0xf0, 0x87, 0x7d, 0x5a, 0x8a, 0x41},
+    // Test fixture, not a real CA: test/fixtures/keys/blocked-ca-key.pem.
+    // Its private key is public, so blocking it costs nothing and lets
+    // test/parallel/test-tls-spki-blocklist.js exercise the real list. The
+    // key is pinned in the fixtures Makefile; rotating it means updating
+    // this entry too.
+    // a6cbb923961eada55c02f104681aeabe52ea1508ece2078aec11d00a5778ce71
+    // C=US, ST=CA, L=SF, O=Joyent, OU=Node.js, CN=blocked-ca
+    {0x41, 0xc2, 0xd1, 0xc4, 0x24, 0x68, 0x46, 0x6a, 0x54, 0x24, 0x83,
+     0x69, 0xf6, 0x65, 0x9a, 0x95, 0x52, 0xc5, 0xa4, 0x16, 0xf8, 0xd5,
+     0xfc, 0xd8, 0xdd, 0x55, 0xa8, 0x75, 0xd7, 0x20, 0xaa, 0xc2},
+};
+
+enum class SpkiCheck { kAllowed, kBlocked, kError };
+
+// Hashes the DER-encoded SubjectPublicKeyInfo of `cert` and looks it up in
+// the blocklist. A failure to encode or hash is reported as kError rather
+// than kAllowed so that it cannot be used to slip past the check.
+SpkiCheck CheckSPKI(X509* cert) {
+  if (cert == nullptr) return SpkiCheck::kAllowed;
+  uint8_t* spki = nullptr;
+  int spki_len = i2d_X509_PUBKEY(X509_get_X509_PUBKEY(cert), &spki);
+  if (spki_len <= 0) return SpkiCheck::kError;
+  SpkiHash digest;
+  unsigned int digest_len = 0;
+  int ok = EVP_Digest(spki,
+                      static_cast<size_t>(spki_len),
+                      digest.data(),
+                      &digest_len,
+                      Digest::SHA256,
+                      nullptr);
+  OPENSSL_free(spki);
+  if (ok != 1 || digest_len != digest.size()) return SpkiCheck::kError;
+  for (const auto& blocked : kBlockedSPKIs) {
+    if (digest == blocked) return SpkiCheck::kBlocked;
+  }
+  return SpkiCheck::kAllowed;
+}
+
+// Checks every certificate in `certs`. On kBlocked or kError, `*offender`
+// points at the certificate the result applies to and `*depth` is its index
+// in `certs`.
+SpkiCheck CheckSPKIs(const STACK_OF(X509) * certs,
+                     X509** offender,
+                     int* depth) {
+  if (certs == nullptr) return SpkiCheck::kAllowed;
+  for (OPENSSL_SIZE_T i = 0; i < sk_X509_num(certs); i++) {
+    X509* cert = sk_X509_value(certs, i);
+    SpkiCheck result = CheckSPKI(cert);
+    if (result != SpkiCheck::kAllowed) {
+      *offender = cert;
+      *depth = i;
+      return result;
+    }
+  }
+  return SpkiCheck::kAllowed;
+}
+
+#ifdef OPENSSL_IS_BORINGSSL
+using CRLStack = bssl::UniquePtr<STACK_OF(X509_CRL)>;
+
+int VerifyCRLsIndex() {
+  static const int index = SSL_get_ex_new_index(
+      0,
+      nullptr,
+      nullptr,
+      nullptr,
+      // NOLINTNEXTLINE(runtime/int) -- CRYPTO_EX_free signature.
+      [](void*, void* data, CRYPTO_EX_DATA*, int, long, void*) {
+        sk_X509_CRL_pop_free(static_cast<STACK_OF(X509_CRL)*>(data),
+                             X509_CRL_free);
+      });
+  CHECK_NE(index, -1);
+  return index;
+}
+
+STACK_OF(X509_CRL) * GetVerifyCRLs(SSL* ssl) {
+  if (ssl == nullptr) return nullptr;
+  return static_cast<STACK_OF(X509_CRL)*>(
+      SSL_get_ex_data(ssl, VerifyCRLsIndex()));
+}
+
+CRLStack CollectVerifyCRLs(X509_STORE_CTX* ctx,
+                           const STACK_OF(X509_CRL) * overlay) {
+  CRLStack combined(sk_X509_CRL_new_null());
+  if (!combined) return {};
+
+  // BoringSSL prefers suitable CRLs configured directly on the verification
+  // context over CRLs from its store. Include store CRLs for these issuers so
+  // that all candidates for an issuer are considered together.
+  auto compare = [](const X509_NAME* a, const X509_NAME* b) {
+    return X509_NAME_cmp(a, b) < 0;
+  };
+  std::set<const X509_NAME*, decltype(compare)> issuers;
+  for (const X509_CRL* crl : overlay) {
+    const X509_NAME* issuer = X509_CRL_get_issuer(crl);
+    if (!issuers.insert(issuer).second) continue;
+    MarkPopErrorOnReturn mark_pop_error_on_return;
+    CRLStack existing(X509_STORE_CTX_get1_crls(ctx, issuer));
+    if (!existing) {
+      // A miss is normal when only the overlay has a CRL for this issuer.
+      if (ERR_GET_REASON(ERR_peek_last_error()) == ERR_R_MALLOC_FAILURE)
+        return {};
+      continue;
+    }
+    for (X509_CRL* entry : existing.get()) {
+      if (!bssl::PushToStack(combined.get(), bssl::UpRef(entry))) return {};
+    }
+  }
+  for (X509_CRL* crl : overlay) {
+    if (!bssl::PushToStack(combined.get(), bssl::UpRef(crl))) return {};
+  }
+  return combined;
+}
+#endif
+
+// Installed with SSL_CTX_set_cert_verify_callback on every SSL_CTX Node.js
+// creates. It wraps X509_verify_cert so that a chain through a blocked
+// public key is reported as X509_V_ERR_CERT_REVOKED even when the trust
+// store would accept it. The built chain is always checked; when
+// verification did not fully succeed (TLSWrap's per-certificate callback
+// continues past errors so JS can apply rejectUnauthorized, leaving the
+// error set on the context), the leaf and every peer-sent certificate are
+// checked too, so the blocklist takes precedence over the original error.
+//
+// A hit is reported like any other X509_verify_cert error: the error and
+// offending certificate are recorded on the context and the per-certificate
+// verify callback, if any, decides whether the handshake continues. OpenSSL
+// reads the error back into the verify result either way, so
+// socket.authorizationError reports CERT_REVOKED.
+//
+// This is the only cert-verify callback Node.js installs; keep any other
+// per-chain adjustments here, since a second registration would replace it.
+int CertVerifyCallback(X509_STORE_CTX* ctx, void*) {
+  SSL* ssl = static_cast<SSL*>(
+      X509_STORE_CTX_get_ex_data(ctx, SSL_get_ex_data_X509_STORE_CTX_idx()));
+#ifdef OPENSSL_IS_BORINGSSL
+  CRLStack crls;
+  if (const auto* overlay = GetVerifyCRLs(ssl)) {
+    crls = CollectVerifyCRLs(ctx, overlay);
+    if (!crls) {
+      X509_STORE_CTX_set_error(ctx, X509_V_ERR_OUT_OF_MEM);
+      return 0;
+    }
+    X509_STORE_CTX_set0_crls(ctx, crls.get());
+    X509_STORE_CTX_set_flags(ctx,
+                             X509_V_FLAG_CRL_CHECK | X509_V_FLAG_CRL_CHECK_ALL);
+  }
+#endif
+#if !defined(OPENSSL_IS_BORINGSSL) && OPENSSL_VERSION_PREREQ(4, 1)
+  X509_VERIFY_PARAM* param = X509_STORE_CTX_get0_param(ctx);
+  const unsigned int flags = X509_VERIFY_PARAM_get_hostflags(param);
+  if (!(flags & (X509_CHECK_FLAG_ALWAYS_CHECK_SUBJECT |
+                 X509_CHECK_FLAG_NEVER_CHECK_SUBJECT))) {
+    // tls.checkServerIdentity() falls back to the CN when no DNS SAN exists.
+    // OpenSSL 4.1 requires this flag to apply name constraints to that CN.
+    ncrypto::DeleteFnPtr<GENERAL_NAMES, GENERAL_NAMES_free> names(
+        static_cast<GENERAL_NAMES*>(
+            X509_get_ext_d2i(X509_STORE_CTX_get0_cert(ctx),
+                             NID_subject_alt_name,
+                             nullptr,
+                             nullptr)));
+    bool has_dns_san = false;
+    for (int i = 0; names && i < sk_GENERAL_NAME_num(names.get()); i++) {
+      if (sk_GENERAL_NAME_value(names.get(), i)->type == GEN_DNS) {
+        has_dns_san = true;
+        break;
+      }
+    }
+    if (!has_dns_san) {
+      X509_VERIFY_PARAM_set_hostflags(
+          param, flags | X509_CHECK_FLAG_ALWAYS_CHECK_SUBJECT);
+    }
+  }
+#endif
+
+  int ok = X509_verify_cert(ctx) > 0 ? 1 : 0;
+#ifdef OPENSSL_IS_BORINGSSL
+  if (crls) X509_STORE_CTX_set0_crls(ctx, nullptr);
+#endif
+  const bool verified = ok == 1 && X509_STORE_CTX_get_error(ctx) == X509_V_OK;
+
+  // The depth is the offender's index in the built chain (0 = leaf), as
+  // X509_verify_cert would report it. For certificates found only in the
+  // peer-sent stack their index there is the closest equivalent.
+  X509* offender = nullptr;
+  int depth = 0;
+  SpkiCheck result =
+      CheckSPKIs(X509_STORE_CTX_get0_chain(ctx), &offender, &depth);
+  if (result == SpkiCheck::kAllowed && !verified) {
+    X509* leaf = X509_STORE_CTX_get0_cert(ctx);
+    result = CheckSPKI(leaf);
+    if (result != SpkiCheck::kAllowed) {
+      offender = leaf;
+      depth = 0;
+    } else {
+      result =
+          CheckSPKIs(X509_STORE_CTX_get0_untrusted(ctx), &offender, &depth);
+    }
+  }
+  if (result == SpkiCheck::kAllowed) return ok;
+
+  X509_STORE_CTX_set_error(ctx,
+                           result == SpkiCheck::kBlocked
+                               ? X509_V_ERR_CERT_REVOKED
+                               : X509_V_ERR_UNSPECIFIED);
+#ifdef OPENSSL_IS_BORINGSSL
+  // BoringSSL has no setters for the error depth and current certificate.
+  // Node.js' own verify callbacks do not read them, so only the error is
+  // recorded there.
+  (void)depth;
+  (void)offender;
+#else
+  X509_STORE_CTX_set_error_depth(ctx, depth);
+  X509_STORE_CTX_set_current_cert(ctx, offender);
+#endif
+  // The per-certificate callback is the one carried by the SSL object; it is
+  // what the library installs on the store context before calling this hook.
+  auto verify_cb = ssl != nullptr ? SSL_get_verify_callback(ssl) : nullptr;
+  if (verify_cb == nullptr) return 0;
+  return verify_cb(0, ctx) ? 1 : 0;
+}
+
+}  // namespace
+
+void InstallCertVerifyCallback(SSL_CTX* ctx) {
+  SSL_CTX_set_cert_verify_callback(ctx, CertVerifyCallback, nullptr);
+}
+
 void SecureContext::Initialize(Environment* env, Local<Object> target) {
   Local<Context> context = env->context();
   SetConstructorFunction(context,
@@ -1410,6 +1715,7 @@ void SecureContext::RegisterExternalReferences(
   registry->Register(SetKey);
   registry->Register(SetCert);
   registry->Register(AddCACert);
+  registry->Register(UseOwnCA);
   registry->Register(AddCRL);
   registry->Register(AddRootCerts);
   registry->Register(SetAllowPartialTrustChain);
@@ -1474,6 +1780,17 @@ inline void SecureContext::Reset() {
   ctx_.reset();
   cert_.reset();
   issuer_.reset();
+  has_own_ca_ = false;
+  has_own_crl_ = false;
+#ifdef OPENSSL_IS_BORINGSSL
+  own_crls_.reset();
+#elif NCRYPTO_USE_OPENSSL3_PROVIDER || NCRYPTO_USE_LEGACY_OPENSSL
+  cert_store_generation_ = ++next_cert_store_generation;
+  crl_store_.reset();
+  crl_store_source_.reset();
+#else
+#error "Unsupported crypto backend"
+#endif
 }
 
 SecureContext::~SecureContext() {
@@ -1581,9 +1898,13 @@ void SecureContext::Init(const FunctionCallbackInfo<Value>& args) {
   if (!sc->ctx_) {
     return ThrowCryptoError(env, ERR_get_error(), "SSL_CTX_new");
   }
+#ifndef OPENSSL_IS_BORINGSSL
+  sc->cert_store_generation_ = ++next_cert_store_generation;
+#endif
 
   env->external_memory_accounter()->Increase(env->isolate(), kExternalSize);
   SSL_CTX_set_app_data(sc->ctx_.get(), sc);
+  InstallCertVerifyCallback(sc->ctx_.get());
 
   // OpenSSL populates cert_comp_prefs with all available algorithms by
   // default when compression libraries are linked. Clear them so that
@@ -1795,8 +2116,115 @@ void SecureContext::SetX509StoreFlag(unsigned long flags) {
 }
 
 X509_STORE* SecureContext::GetCertStoreOwnedByThisSecureContext() {
+#ifndef OPENSSL_IS_BORINGSSL
+  // Callers modify the returned store.
+  cert_store_generation_ = ++next_cert_store_generation;
+#endif
   return GetOrCreateOwnedCertStore(env(), ctx_.get(), &own_cert_store_cache_);
 }
+
+#ifdef OPENSSL_IS_BORINGSSL
+bool SecureContext::AddVerifyCRLs(SSL* ssl) const {
+  auto* previous = GetVerifyCRLs(ssl);
+  CRLStack crls(
+      previous != nullptr
+          ? sk_X509_CRL_deep_copy(previous, X509_CRL_dup_ref, X509_CRL_free)
+          : sk_X509_CRL_new_null());
+  if (!crls) return false;
+  for (X509_CRL* crl : own_crls_.get()) {
+    auto* entries = crls.get();
+    if (std::any_of(begin(entries), end(entries), [crl](X509_CRL* entry) {
+          return X509_CRL_match(crl, entry) == 0;
+        })) {
+      continue;
+    }
+    if (!bssl::PushToStack(crls.get(), bssl::UpRef(crl))) return false;
+  }
+  if (!SSL_set_ex_data(ssl, VerifyCRLsIndex(), crls.get())) return false;
+  crls.release();
+  sk_X509_CRL_pop_free(previous, X509_CRL_free);
+  return true;
+}
+
+void SecureContext::ClearVerifyCRLs(SSL* ssl) {
+  auto* previous = GetVerifyCRLs(ssl);
+  if (previous == nullptr) return;
+  CHECK_EQ(1, SSL_set_ex_data(ssl, VerifyCRLsIndex(), nullptr));
+  sk_X509_CRL_pop_free(previous, X509_CRL_free);
+}
+#elif NCRYPTO_USE_OPENSSL3_PROVIDER || NCRYPTO_USE_LEGACY_OPENSSL
+namespace {
+// X509_STORE_get0_objects() is deprecated in favor of
+// X509_STORE_get1_objects(), which OpenSSL 3.3+ provides.
+
+// Adds the certificates and CRLs of `src`, or only its CRLs, to `dst`.
+bool CopyStoreObjects(X509_STORE* src, X509_STORE* dst, bool crls_only) {
+#if OPENSSL_VERSION_PREREQ(3, 3)
+  STACK_OF(X509_OBJECT)* objs = X509_STORE_get1_objects(src);
+  if (objs == nullptr) return false;
+#else
+  if (X509_STORE_lock(src) != 1) return false;
+  STACK_OF(X509_OBJECT)* objs = X509_STORE_get0_objects(src);
+#endif
+  bool ok = true;
+  for (OPENSSL_SIZE_T i = 0; ok && i < sk_X509_OBJECT_num(objs); i++) {
+    X509_OBJECT* obj = sk_X509_OBJECT_value(objs, i);
+    switch (X509_OBJECT_get_type(obj)) {
+      case X509_LU_X509:
+        if (!crls_only)
+          ok = X509_STORE_add_cert(dst, X509_OBJECT_get0_X509(obj)) == 1;
+        break;
+      case X509_LU_CRL:
+        ok = X509_STORE_add_crl(dst, X509_OBJECT_get0_X509_CRL(obj)) == 1;
+        break;
+      default:
+        break;
+    }
+  }
+#if OPENSSL_VERSION_PREREQ(3, 3)
+  sk_X509_OBJECT_pop_free(objs, X509_OBJECT_free);
+#else
+  X509_STORE_unlock(src);
+#endif
+  return ok;
+}
+}  // namespace
+
+X509_STORE* SecureContext::GetStoreWithCRLs(X509_STORE* source,
+                                            const SecureContext* trust) {
+  if (crl_store_ && crl_store_source_.get() == source &&
+      crl_store_source_generation_ == trust->cert_store_generation_ &&
+      crl_store_generation_ == cert_store_generation_) {
+    return crl_store_.get();
+  }
+
+  ncrypto::DeleteFnPtr<X509_STORE, X509_STORE_free> store(X509_STORE_new());
+  X509_STORE* own = SSL_CTX_get_cert_store(ctx_.get());
+  const unsigned long flags =  // NOLINT(runtime/int)
+      X509_V_FLAG_CRL_CHECK | X509_V_FLAG_CRL_CHECK_ALL;
+  if (!store || !CopyStoreObjects(source, store.get(), false) ||
+      !CopyStoreObjects(own, store.get(), true) ||
+      X509_STORE_set1_param(store.get(), X509_STORE_get0_param(source)) != 1 ||
+      X509_STORE_set_flags(store.get(), flags) != 1) {
+    return nullptr;
+  }
+  // Certificates that a store looks up on demand, such as the certificate
+  // directory used with --use-openssl-ca, are not copied above.
+  if (!trust->has_own_ca() && RootCertStoreUsesDefaultPaths(env()) &&
+      X509_STORE_set_default_paths(store.get()) != 1) {
+    return nullptr;
+  }
+
+  if (X509_STORE_up_ref(source) != 1) return nullptr;
+  crl_store_source_.reset(source);
+  crl_store_source_generation_ = trust->cert_store_generation_;
+  crl_store_generation_ = cert_store_generation_;
+  crl_store_ = std::move(store);
+  return crl_store_.get();
+}
+#else
+#error "Unsupported crypto backend"
+#endif
 
 void SecureContext::SetAllowPartialTrustChain(
     const FunctionCallbackInfo<Value>& args) {
@@ -1807,7 +2235,11 @@ void SecureContext::SetAllowPartialTrustChain(
 
 void SecureContext::SetCACert(const BIOPointer& bio) {
   ClearErrorOnReturn clear_error_on_return;
+#ifndef OPENSSL_IS_BORINGSSL
+  cert_store_generation_ = ++next_cert_store_generation;
+#endif
   AddCACertificates(env(), ctx_.get(), bio, &own_cert_store_cache_);
+  has_own_ca_ = true;
 }
 
 void SecureContext::AddCACert(const FunctionCallbackInfo<Value>& args) {
@@ -1822,16 +2254,39 @@ void SecureContext::AddCACert(const FunctionCallbackInfo<Value>& args) {
   sc->SetCACert(bio);
 }
 
+// Marks the context as having its own trust store even when no certificate
+// has been added to it (i.e. an explicit empty `ca` list), so that it does not
+// fall back to the trust store of the default context.
+void SecureContext::UseOwnCA(const FunctionCallbackInfo<Value>& args) {
+  SecureContext* sc;
+  ASSIGN_OR_RETURN_UNWRAP(&sc, args.This());
+  sc->has_own_ca_ = true;
+}
+
 Maybe<void> SecureContext::SetCRL(Environment* env, const BIOPointer& bio) {
   ClearErrorOnReturn clear_error_on_return;
   // TODO(tniessen): this should be checked by the caller and not treated as ok
   if (!bio) return JustVoid();
 
-  if (!crypto::AddCRL(env, ctx_.get(), bio, &own_cert_store_cache_)) {
+  STACK_OF(X509_CRL)* crls = nullptr;
+#ifdef OPENSSL_IS_BORINGSSL
+  if (!own_crls_) own_crls_.reset(sk_X509_CRL_new_null());
+  if (!own_crls_) {
+    ThrowCryptoError(env, ERR_get_error(), "Failed to allocate CRL stack");
+    return Nothing<void>();
+  }
+  crls = own_crls_.get();
+#elif NCRYPTO_USE_OPENSSL3_PROVIDER || NCRYPTO_USE_LEGACY_OPENSSL
+  cert_store_generation_ = ++next_cert_store_generation;
+#else
+#error "Unsupported crypto backend"
+#endif
+  if (!crypto::AddCRL(env, ctx_.get(), bio, &own_cert_store_cache_, crls)) {
     THROW_ERR_CRYPTO_OPERATION_FAILED(env, "Failed to parse CRL");
     return Nothing<void>();
   }
 
+  has_own_crl_ = true;
   return JustVoid();
 }
 
@@ -1849,6 +2304,15 @@ void SecureContext::AddCRL(const FunctionCallbackInfo<Value>& args) {
 
 void SecureContext::SetRootCerts() {
   ClearErrorOnReturn clear_error_on_return;
+#ifdef OPENSSL_IS_BORINGSSL
+  has_own_crl_ = false;
+  own_crls_.reset();
+  own_cert_store_cache_ = nullptr;
+#elif NCRYPTO_USE_OPENSSL3_PROVIDER || NCRYPTO_USE_LEGACY_OPENSSL
+  cert_store_generation_ = ++next_cert_store_generation;
+#else
+#error "Unsupported crypto backend"
+#endif
   UseDefaultRootCertStore(env(), ctx_.get());
 }
 
@@ -2051,8 +2515,11 @@ void SecureContext::SetSessionIdContext(
       reinterpret_cast<const unsigned char*>(*sessionIdContext);
   unsigned int sid_ctx_len = sessionIdContext.length();
 
-  if (SSL_CTX_set_session_id_context(sc->ctx_.get(), sid_ctx, sid_ctx_len) == 1)
+  int ok = SSL_CTX_set_session_id_context(sc->ctx_.get(), sid_ctx, sid_ctx_len);
+  if (ok == 1) {
+    sc->session_id_context_.assign(*sessionIdContext, sid_ctx_len);
     return;
+  }
 
   Local<String> message;
 
@@ -2268,7 +2735,7 @@ void SecureContext::LoadPKCS12(const FunctionCallbackInfo<Value>& args) {
   }
 
   // Add CA certs too
-  for (int i = 0; i < sk_X509_num(extra_certs.get()); i++) {
+  for (OPENSSL_SIZE_T i = 0; i < sk_X509_num(extra_certs.get()); i++) {
     X509* ca = sk_X509_value(extra_certs.get(), i);
 
     X509_STORE_add_cert(sc->GetCertStoreOwnedByThisSecureContext(), ca);

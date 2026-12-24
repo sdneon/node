@@ -183,6 +183,11 @@
                 ],
                 "changes": [
                   {
+                    "version": "v26.15.0",
+                    "pr-url": "https://github.com/nodejs-private/node-private/pull/951",
+                    "description": "The `sessionData` is now opaque and bound to the SNI."
+                  },
+                  {
                     "version": "v0.11.12",
                     "pr-url": "https://github.com/nodejs/node-v0.x-archive/pull/7118",
                     "description": "The `callback` argument is now supported."
@@ -209,7 +214,7 @@
                   "desc": "A callback function taking no arguments that must be invoked in order for data to be sent or received over the secure connection."
                 }
               ],
-              "desc": "<p>The <code>'newSession'</code> event is emitted upon creation of a new TLS session. This may\nbe used to store sessions in external storage. The data should be provided to\nthe <a href=\"#event-resumesession\"><code>'resumeSession'</code></a> callback.</p>\n<p>The listener callback is passed three arguments when called:</p>\n<p>Listening for this event will have an effect only on connections established\nafter the addition of the event listener.</p>"
+              "desc": "<p>The <code>'newSession'</code> event is emitted upon creation of a new TLS session. This may\nbe used to store sessions in external storage. The data should be provided to\nthe <a href=\"#event-resumesession\"><code>'resumeSession'</code></a> callback.</p>\n<p>The listener callback is passed three arguments when called:</p>\n<p><code>sessionData</code> is an opaque Node.js value, not a DER-encoded TLS session. It is\nbound to the ClientHello SNI and must be stored and returned without\nmodification. Session data cached by Node.js versions that predate this binding\nis rejected as a cache miss, and the connection continues with a full\nhandshake. Applications sharing a session cache between Node.js versions during\na rolling upgrade must tolerate temporary cache misses and full handshakes.</p>\n<p>Listening for this event will have an effect only on connections established\nafter the addition of the event listener.</p>"
             },
             {
               "textRaw": "Event: `'OCSPRequest'`",
@@ -251,7 +256,13 @@
                 "added": [
                   "v0.9.2"
                 ],
-                "changes": []
+                "changes": [
+                  {
+                    "version": "v26.15.0",
+                    "pr-url": "https://github.com/nodejs-private/node-private/pull/951",
+                    "description": "The `sessionData` is now opaque and bound to the SNI."
+                  }
+                ]
               },
               "params": [
                 {
@@ -279,7 +290,7 @@
                   ]
                 }
               ],
-              "desc": "<p>The <code>'resumeSession'</code> event is emitted when the client requests to resume a\nprevious TLS session. The listener callback is passed two arguments when\ncalled:</p>\n<p>The event listener should perform a lookup in external storage for the\n<code>sessionData</code> saved by the <a href=\"#event-newsession\"><code>'newSession'</code></a> event handler using the given\n<code>sessionId</code>. If found, call <code>callback(null, sessionData)</code> to resume the session.\nIf not found, the session cannot be resumed. <code>callback()</code> must be called\nwithout <code>sessionData</code> so that the handshake can continue and a new session can\nbe created. It is possible to call <code>callback(err)</code> to terminate the incoming\nconnection and destroy the socket.</p>\n<p>Listening for this event will have an effect only on connections established\nafter the addition of the event listener.</p>\n<p>The following illustrates resuming a TLS session:</p>\n<pre><code class=\"language-js\">const tlsSessionStore = {};\nserver.on('newSession', (id, data, cb) => {\n  tlsSessionStore[id.toString('hex')] = data;\n  cb();\n});\nserver.on('resumeSession', (id, cb) => {\n  cb(null, tlsSessionStore[id.toString('hex')] || null);\n});\n</code></pre>"
+              "desc": "<p>The <code>'resumeSession'</code> event is emitted when the client requests to resume a\nprevious TLS session. The listener callback is passed two arguments when\ncalled:</p>\n<p>The event listener should perform a lookup in external storage for the\n<code>sessionData</code> saved by the <a href=\"#event-newsession\"><code>'newSession'</code></a> event handler using the given\n<code>sessionId</code>. If found, call <code>callback(null, sessionData)</code> to resume the session.\nThe value must be treated as opaque and returned without modification.\nIf not found, the session cannot be resumed. <code>callback()</code> must be called\nwithout <code>sessionData</code> so that the handshake can continue and a new session can\nbe created. It is possible to call <code>callback(err)</code> to terminate the incoming\nconnection and destroy the socket.</p>\n<p>Listening for this event will have an effect only on connections established\nafter the addition of the event listener.</p>\n<p>The following illustrates resuming a TLS session:</p>\n<pre><code class=\"language-js\">const tlsSessionStore = {};\nserver.on('newSession', (id, data, cb) => {\n  tlsSessionStore[id.toString('hex')] = data;\n  cb();\n});\nserver.on('resumeSession', (id, cb) => {\n  cb(null, tlsSessionStore[id.toString('hex')] || null);\n});\n</code></pre>"
             },
             {
               "textRaw": "Event: `'secureConnection'`",
@@ -1245,7 +1256,7 @@
                   ]
                 }
               ],
-              "desc": "<p>The <code>tlsSocket.setKeyCert()</code> method sets the private key and certificate to use\nfor the socket. This is mainly useful if you wish to select a server certificate\nfrom a TLS server's <code>ALPNCallback</code>.</p>"
+              "desc": "<p>The <code>tlsSocket.setKeyCert()</code> method sets the private key and certificate to use\nfor the socket. This is mainly useful if you wish to select a server certificate\nfrom a TLS server's <code>ALPNCallback</code>.</p>\n<p>If <code>context</code> has no certificate, the socket keeps its current certificate and\nonly the <code>ca</code> and <code>crl</code> of <code>context</code> are applied. A <code>ca</code> replaces the trust\nstore used to verify the peer certificate, including any CRL added to it\nbefore, while a <code>crl</code> without a <code>ca</code> is added to the current trust store. A\ncontext without a certificate, <code>ca</code> or <code>crl</code> throws an error.</p>"
             },
             {
               "textRaw": "`tlsSocket.setMaxSendFragment(size)`",
@@ -1404,6 +1415,18 @@
                 "changes": []
               },
               "desc": "<p>The SNI (Server Name Indication) host name associated with the socket. This is\n<code>null</code> before the handshake completes. Once the handshake completes it settles\nas either the host name string, or <code>false</code> if SNI was not used.</p>"
+            },
+            {
+              "textRaw": "Type: {net.Socket|stream.Duplex|null}",
+              "name": "socket",
+              "type": "net.Socket|stream.Duplex|null",
+              "meta": {
+                "added": [
+                  "v26.14.0"
+                ],
+                "changes": []
+              },
+              "desc": "<p>The underlying socket or stream that this socket reads and writes TLS data\nthrough. This is the <code>socket</code> passed to <a href=\"#new-tlstlssocketsocket-options\"><code>new tls.TLSSocket()</code></a> or\n<a href=\"#tlsconnectoptions-callback\"><code>tls.connect()</code></a>, or the connection given to a <a href=\"#class-tlsserver\"><code>tls.Server</code></a> by its\n<code>'connection'</code> event.</p>\n<p>This is only <code>null</code> for client sockets that manage their own connection,\ncreated by <a href=\"#tlsconnectoptions-callback\"><code>tls.connect()</code></a> with a <code>port</code> or <code>path</code> rather than a <code>socket</code>.\nConnection details such as <code>remoteAddress</code> are then available directly on this\nsocket. Server sockets always have an underlying socket.</p>\n<p>This remains available after the socket has been destroyed, for example to\nidentify the underlying connection from a <a href=\"#event-tlsclienterror\"><code>'tlsClientError'</code></a> listener.</p>"
             }
           ]
         }
@@ -2095,10 +2118,10 @@
                       "desc": "[] | {Buffer|TypedArray|DataView} An array of strings, or a single `Buffer`, `TypedArray`, or `DataView` containing the supported ALPN protocols. Buffers should have the format `[len][name][len][name]...` e.g. `0x05hello0x05world`, where the first byte is the length of the next protocol name. Passing an array is usually much simpler, e.g. `['hello', 'world']`. (Protocols should be ordered by their priority.)"
                     },
                     {
-                      "textRaw": "`ALPNCallback` {Function} If set, this will be called when a client opens a connection using the ALPN extension. One argument will be passed to the callback: an object containing `servername` and `protocols` fields, respectively containing the server name from the SNI extension (if any) and an array of ALPN protocol name strings. The callback must return either one of the strings listed in `protocols`, which will be returned to the client as the selected ALPN protocol, or `undefined`, to reject the connection with a fatal alert. If a string is returned that does not match one of the client's ALPN protocols, an error will be thrown. This option cannot be used with the `ALPNProtocols` option, and setting both options will throw an error.",
+                      "textRaw": "`ALPNCallback` {Function} If set, this will be called (with `this` set to the `tls.TLSSocket` instance) when a client opens a connection using the ALPN extension. One argument will be passed to the callback: an object containing `servername` and `protocols` fields, respectively containing the server name from the SNI extension (if any) and an array of ALPN protocol name strings. The callback must return either one of the strings listed in `protocols`, which will be returned to the client as the selected ALPN protocol, or `undefined`, to reject the connection with a fatal alert. If a string is returned that does not match one of the client's ALPN protocols, an error will be thrown. This option cannot be used with the `ALPNProtocols` option, and setting both options will throw an error.",
                       "name": "ALPNCallback",
                       "type": "Function",
-                      "desc": "If set, this will be called when a client opens a connection using the ALPN extension. One argument will be passed to the callback: an object containing `servername` and `protocols` fields, respectively containing the server name from the SNI extension (if any) and an array of ALPN protocol name strings. The callback must return either one of the strings listed in `protocols`, which will be returned to the client as the selected ALPN protocol, or `undefined`, to reject the connection with a fatal alert. If a string is returned that does not match one of the client's ALPN protocols, an error will be thrown. This option cannot be used with the `ALPNProtocols` option, and setting both options will throw an error."
+                      "desc": "If set, this will be called (with `this` set to the `tls.TLSSocket` instance) when a client opens a connection using the ALPN extension. One argument will be passed to the callback: an object containing `servername` and `protocols` fields, respectively containing the server name from the SNI extension (if any) and an array of ALPN protocol name strings. The callback must return either one of the strings listed in `protocols`, which will be returned to the client as the selected ALPN protocol, or `undefined`, to reject the connection with a fatal alert. If a string is returned that does not match one of the client's ALPN protocols, an error will be thrown. This option cannot be used with the `ALPNProtocols` option, and setting both options will throw an error."
                     },
                     {
                       "textRaw": "`clientCertEngine` {string} Name of an OpenSSL engine which can provide the client certificate. **Deprecated.**",
@@ -2142,9 +2165,9 @@
                       "desc": "The number of seconds after which a TLS session created by the server will no longer be resumable. See Session Resumption for more information."
                     },
                     {
-                      "textRaw": "`SNICallback(servername, callback)` {Function} A function that will be called if the client supports SNI TLS extension. Two arguments will be passed when called: `servername` and `callback`. `callback` is an error-first callback that takes two optional arguments: `error` and `ctx`. `ctx`, if provided, is a `SecureContext` instance. `tls.createSecureContext()` can be used to get a proper `SecureContext`. If `callback` is called with a falsy `ctx` argument, the default secure context of the server will be used. If `SNICallback` wasn't provided the default callback with high-level API will be used (see below).",
+                      "textRaw": "`SNICallback(servername, callback)` {Function} A function that will be called if the client supports SNI TLS extension. Two arguments will be passed when called: `servername` and `callback`, with `this` set to the `tls.TLSSocket` instance associated with the connection. `callback` is an error-first callback that takes two optional arguments: `error` and `ctx`. `ctx`, if provided, is a `SecureContext` instance. `tls.createSecureContext()` can be used to get a proper `SecureContext`. If `callback` is called with a falsy `ctx` argument, the default secure context of the server will be used. If `SNICallback` wasn't provided the default callback with high-level API will be used (see below).",
                       "name": "SNICallback(servername,",
-                      "desc": "callback)` {Function} A function that will be called if the client supports SNI TLS extension. Two arguments will be passed when called: `servername` and `callback`. `callback` is an error-first callback that takes two optional arguments: `error` and `ctx`. `ctx`, if provided, is a `SecureContext` instance. `tls.createSecureContext()` can be used to get a proper `SecureContext`. If `callback` is called with a falsy `ctx` argument, the default secure context of the server will be used. If `SNICallback` wasn't provided the default callback with high-level API will be used (see below)."
+                      "desc": "callback)` {Function} A function that will be called if the client supports SNI TLS extension. Two arguments will be passed when called: `servername` and `callback`, with `this` set to the `tls.TLSSocket` instance associated with the connection. `callback` is an error-first callback that takes two optional arguments: `error` and `ctx`. `ctx`, if provided, is a `SecureContext` instance. `tls.createSecureContext()` can be used to get a proper `SecureContext`. If `callback` is called with a falsy `ctx` argument, the default secure context of the server will be used. If `SNICallback` wasn't provided the default callback with high-level API will be used (see below)."
                     },
                     {
                       "textRaw": "`ticketKeys` {Buffer} 48-bytes of cryptographically strong pseudorandom data. See Session Resumption for more information.",

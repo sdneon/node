@@ -27,6 +27,12 @@ X509_STORE* NewRootCertStore(Environment* env);
 
 X509_STORE* GetOrCreateRootCertStore(Environment* env);
 
+// Installs the certificate verification callback that applies the SPKI
+// blocklist (and, on OpenSSL 4.1+, the CN name-constraint handling) to every
+// chain verified through `ctx`. Must be called for every SSL_CTX Node.js
+// creates, since SSL_CTX_set_cert_verify_callback replaces any earlier hook.
+void InstallCertVerifyCallback(SSL_CTX* ctx);
+
 ncrypto::BIOPointer LoadBIO(Environment* env, v8::Local<v8::Value> v);
 
 class SecureContext final : public BaseObject {
@@ -46,6 +52,12 @@ class SecureContext final : public BaseObject {
   static SecureContext* Create(Environment* env);
 
   const ncrypto::SSLCtxPointer& ctx() const { return ctx_; }
+  // True if CA certificates were added with addCACert(), as opposed to the
+  // context relying on the default root store.
+  bool has_own_ca() const { return has_own_ca_; }
+  // True if a CRL was added with addCRL().
+  bool has_own_crl() const { return has_own_crl_; }
+  const std::string& session_id_context() const { return session_id_context_; }
 
   // Non-const ctx() that allows for non-default initialization of
   // the SecureContext.
@@ -92,6 +104,19 @@ class SecureContext final : public BaseObject {
   void SetX509StoreFlag(unsigned long flags);  // NOLINT(runtime/int)
   X509_STORE* GetCertStoreOwnedByThisSecureContext();
 
+#ifdef OPENSSL_IS_BORINGSSL
+  bool AddVerifyCRLs(SSL* ssl) const;
+  static void ClearVerifyCRLs(SSL* ssl);
+#elif NCRYPTO_USE_OPENSSL3_PROVIDER || NCRYPTO_USE_LEGACY_OPENSSL
+  // Returns a trust store made of the certificates and CRLs of `source`, the
+  // trust store of `trust`, and the CRLs of this context. The store is cached
+  // until `source`, `trust` or this context change. Returns nullptr on
+  // failure.
+  X509_STORE* GetStoreWithCRLs(X509_STORE* source, const SecureContext* trust);
+#else
+#error "Unsupported crypto backend"
+#endif
+
   void MemoryInfo(MemoryTracker* tracker) const override;
   SET_MEMORY_INFO_NAME(SecureContext)
   SET_SELF_SIZE(SecureContext)
@@ -117,6 +142,7 @@ class SecureContext final : public BaseObject {
 #endif  // !OPENSSL_NO_ENGINE
   static void SetCert(const v8::FunctionCallbackInfo<v8::Value>& args);
   static void AddCACert(const v8::FunctionCallbackInfo<v8::Value>& args);
+  static void UseOwnCA(const v8::FunctionCallbackInfo<v8::Value>& args);
   static void SetAllowPartialTrustChain(
       const v8::FunctionCallbackInfo<v8::Value>& args);
   static void AddCRL(const v8::FunctionCallbackInfo<v8::Value>& args);
@@ -189,6 +215,23 @@ class SecureContext final : public BaseObject {
   bool client_cert_engine_provided_ = false;
   ncrypto::EnginePointer private_key_engine_;
 #endif  // !OPENSSL_NO_ENGINE
+  bool has_own_ca_ = false;
+  bool has_own_crl_ = false;
+#ifdef OPENSSL_IS_BORINGSSL
+  // BoringSSL stores do not expose CRLs for enumeration.
+  bssl::UniquePtr<STACK_OF(X509_CRL)> own_crls_;
+#elif NCRYPTO_USE_OPENSSL3_PROVIDER || NCRYPTO_USE_LEGACY_OPENSSL
+  uint64_t cert_store_generation_ = 0;
+  // Cache for GetStoreWithCRLs(). `crl_store_source_` holds a reference so
+  // that its address cannot be reused while it is part of the cache key.
+  ncrypto::DeleteFnPtr<X509_STORE, X509_STORE_free> crl_store_;
+  ncrypto::DeleteFnPtr<X509_STORE, X509_STORE_free> crl_store_source_;
+  uint64_t crl_store_source_generation_ = 0;
+  uint64_t crl_store_generation_ = 0;
+#else
+#error "Unsupported crypto backend"
+#endif
+  std::string session_id_context_;
 
   unsigned char ticket_key_name_[16];
   unsigned char ticket_key_aes_[16];
